@@ -61,12 +61,13 @@ class UserProfile(models.Model):
         return int(remplis / 8 * 100)
 
     def hud(self):
-        """Indicateurs de présence réelle pour le HUD du profil."""
+        """Indicateurs de présence réelle pour le HUD du profil public.
+        L'Orenda est retiré : son algorithme n'est pas finalisé (widget admin seulement)."""
         from profiles.models import Vouch, ReponseQDJ, Conversation
         from django.db.models import Q
         return {
-            'orenda': self.orenda_score(),
-            'nb_temoignages': Vouch.objects.filter(cible=self.user).count(),
+            'nb_garants': Vouch.objects.filter(cible=self.user).count(),
+            'nb_temoignages': Vouch.objects.filter(cible=self.user).exclude(message='').count(),
             'nb_qdj': ReponseQDJ.objects.filter(user=self.user, publie=True).count(),
             'nb_conversations': Conversation.objects.filter(
                 Q(user1=self.user) | Q(user2=self.user)

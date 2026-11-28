@@ -26,7 +26,7 @@ from profiles.views import (
     notifications, api_notifs_lues,
     api_vouch, api_unvouch,
     api_photo_upload, api_photo_action_upload, api_banniere_upload,
-    api_voute_lire,
+    api_voute_lire, api_voute_init,
 )
 
 DATA             = Path("/opt/almanak/data")
@@ -214,7 +214,7 @@ def rejoindre(request):
     _ecrire_json(REGISTRE_BIDOO, registre)
 
     # Provisionner la voûte via le compte de service
-    creer_voute_pioneer(username)
+    voute_ok = creer_voute_pioneer(username)
 
     # Créer le compte Django et connecter le pionnier directement
     from profiles.models import UserProfile
@@ -227,7 +227,7 @@ def rejoindre(request):
     profile, _ = UserProfile.objects.get_or_create(user=django_user)
     profile.nc_username    = username
     profile.nc_server      = "atelier.neovillage.org"
-    profile.voute_initialisee = True
+    profile.voute_initialisee = voute_ok  # True seulement si les dossiers ont été créés
     profile.save()
     notifier_nouveau_pionnier(django_user)
     auth_login(request, django_user, backend="django.contrib.auth.backends.ModelBackend")
@@ -497,6 +497,7 @@ urlpatterns = [
     path("api/profil/banniere/", api_banniere_upload),
     # API Voûte
     path("api/voute/", api_voute_lire),
+    path("api/voute/init/", api_voute_init),
     # API événements
     path("api/evenements/", api_evenements),
     path("api/evenements/bruts/", api_evenements_bruts),

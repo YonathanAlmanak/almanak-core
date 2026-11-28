@@ -505,7 +505,11 @@ async function chargerVoute() {
   try {
     const r = await fetch('/api/voute/');
     const d = await r.json();
-    if (d.etat !== 'ok' || !d.fichiers.length) {
+    if (d.etat === 'non_liee') {
+      el.innerHTML = '<p class="nc-vide">Voûte non configurée.</p>';
+      return;
+    }
+    if (!d.fichiers.length) {
       el.innerHTML = '<p class="nc-vide">Ta voûte est prête. Ta prochaine note apparaîtra ici.</p>';
       return;
     }

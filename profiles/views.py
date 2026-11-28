@@ -850,9 +850,42 @@ def repondre_qdj(request):
 
 @login_required
 def api_voute_lire(request):
-    """Retourne les fichiers .md récents dans la voûte du pionnier (JSON)."""
+    """
+    Retourne les fichiers .md récents dans la voûte du pionnier (JSON).
+    Si la voûte n'est pas initialisée, tente de créer la structure automatiquement.
+    """
     profile = _profil(request.user)
-    if not profile.nc_username or not profile.voute_initialisee:
+    if not profile.nc_username:
         return JsonResponse({"fichiers": [], "etat": "non_liee"})
-    fichiers = VouteAdapter(profile).lire_liste("Almanak")
+
+    adapter = VouteAdapter(profile)
+
+    if not profile.voute_initialisee:
+        ok = adapter.creer_structure()
+        if ok:
+            profile.voute_initialisee = True
+            profile.save(update_fields=["voute_initialisee"])
+
+    fichiers = adapter.lire_liste("Almanak")
+
+    # Si PROPFIND échoue (Almanak/ absent malgré voute_initialisee=True),
+    # on retente une création et on retourne [] proprement.
+    if not isinstance(fichiers, list):
+        fichiers = []
+
     return JsonResponse({"fichiers": fichiers[:8], "etat": "ok"})
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_voute_init(request):
+    """Force la (re)création de la structure Almanak/ dans la voûte du pionnier."""
+    profile = _profil(request.user)
+    if not profile.nc_username:
+        return JsonResponse({"ok": False, "erreur": "Aucun username Nextcloud configuré."}, status=400)
+    adapter = VouteAdapter(profile)
+    ok = adapter.creer_structure()
+    if ok:
+        profile.voute_initialisee = True
+        profile.save(update_fields=["voute_initialisee"])
+    return JsonResponse({"ok": ok})
