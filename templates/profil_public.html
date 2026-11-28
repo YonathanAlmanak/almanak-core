@@ -16,12 +16,12 @@
 
   /* ── Bannière ── */
   .portrait-banniere {
-    width: 100%; height: 220px;
+    width: 100%; height: 240px;
     background: linear-gradient(135deg, #2a4a30 0%, #3b5e42 35%, #5c7c5e 60%, #8aab72 100%);
     background-size: cover; background-position: center;
     position: relative; overflow: hidden;
   }
-  @media (max-width: 640px) { .portrait-banniere { height: 160px; } }
+  @media (max-width: 640px) { .portrait-banniere { height: 180px; } }
 
   .btn-camera {
     position: absolute;
@@ -40,36 +40,71 @@
   /* ── Héro ── */
   .portrait-hero {
     display: flex; align-items: flex-end; gap: 1.4rem;
-    padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); margin-bottom: 2rem;
+    padding-bottom: 1.8rem; border-bottom: 1px solid var(--line); margin-bottom: 2.2rem;
   }
-  .portrait-avatar-wrap { margin-top: -52px; flex-shrink: 0; position: relative; }
+  .portrait-avatar-wrap { margin-top: -56px; flex-shrink: 0; position: relative; }
   .portrait-avatar {
     width: 130px; height: 130px; border-radius: 50%;
     object-fit: cover; border: 4px solid var(--surface);
-    box-shadow: 0 4px 14px rgba(0,0,0,.12);
+    box-shadow: 0 4px 14px rgba(0,0,0,.14);
   }
   .portrait-avatar-defaut {
     width: 130px; height: 130px; border-radius: 50%;
     background: var(--accent); color: #fff;
     display: flex; align-items: center; justify-content: center;
     font-family: "Fraunces", serif; font-size: 3rem; font-weight: 600;
-    border: 4px solid var(--surface); box-shadow: 0 4px 14px rgba(0,0,0,.12);
+    border: 4px solid var(--surface); box-shadow: 0 4px 14px rgba(0,0,0,.14);
   }
+
+  /* ── Photo en action ── */
+  .portrait-photo-action-wrap { flex-shrink: 0; margin-top: -1.8rem; }
+  .portrait-photo-action {
+    width: 88px; height: 88px;
+    border-radius: 12px;
+    object-fit: cover;
+    border: 3px solid var(--surface);
+    box-shadow: 0 3px 10px rgba(0,0,0,.18);
+    display: block;
+    transform: rotate(1.5deg);
+  }
+
+  /* ── Identité dans le héro ── */
   .portrait-ident { flex: 1; padding-bottom: .4rem; min-width: 0; }
   .portrait-nom {
-    font-family: "Fraunces", serif; font-size: 1.9rem; font-weight: 600;
-    color: var(--ink); margin: 0 0 .3rem; line-height: 1.1;
+    font-family: "Fraunces", serif; font-size: 2rem; font-weight: 600;
+    color: var(--ink); margin: 0 0 .25rem; line-height: 1.1;
   }
   .portrait-lieu {
     display: flex; align-items: center; gap: .35rem;
-    font-size: .88rem; color: var(--ink-soft); margin: 0;
+    font-size: .88rem; color: var(--ink-soft); margin: 0 0 .9rem;
   }
   .portrait-lieu::before { content: "📍"; font-size: .8rem; }
+
+  /* ── Stats style carte de hockey ── */
+  .portrait-stats {
+    display: flex; gap: 1.4rem; flex-wrap: wrap;
+  }
+  .portrait-stat {
+    display: flex; flex-direction: column; align-items: flex-start;
+  }
+  .portrait-stat-chiffre {
+    font-family: "Fraunces", serif; font-size: 1.3rem; font-weight: 600;
+    color: var(--ink); line-height: 1;
+  }
+  .portrait-stat-label {
+    font-size: .68rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .08em; color: var(--ink-soft); margin-top: .15rem;
+  }
+  .portrait-stat + .portrait-stat { border-left: 1px solid var(--line); padding-left: 1.4rem; }
+
   @media (max-width: 540px) {
     .portrait-hero { flex-direction: column; align-items: flex-start; gap: 1rem; }
-    .portrait-avatar-wrap { margin-top: -44px; }
+    .portrait-avatar-wrap { margin-top: -48px; }
     .portrait-avatar, .portrait-avatar-defaut { width: 108px; height: 108px; font-size: 2.4rem; }
-    .portrait-nom { font-size: 1.55rem; }
+    .portrait-nom { font-size: 1.6rem; }
+    .portrait-photo-action-wrap { display: none; }
+    .portrait-stats { gap: 1rem; }
+    .portrait-stat + .portrait-stat { padding-left: 1rem; }
   }
 
   /* ── Corps deux colonnes ── */
@@ -79,19 +114,26 @@
   /* ── Accroche ── */
   .portrait-accroche {
     background: var(--accent-soft); border-left: 3px solid var(--accent);
-    border-radius: 0 8px 8px 0; padding: 1rem 1.2rem; margin-bottom: 2rem;
-    font-family: "Fraunces", serif; font-style: italic; font-size: 1.05rem; line-height: 1.6; color: var(--ink);
+    border-radius: 0 10px 10px 0; padding: 1rem 1.3rem; margin-bottom: 2.2rem;
+    font-family: "Fraunces", serif; font-style: italic; font-size: 1.08rem; line-height: 1.65; color: var(--ink);
   }
 
-  /* ── Tags ── */
-  .portrait-tags { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 2rem; }
-  .portrait-tag {
+  /* ── Chips de rôles (casquettes) ── */
+  .portrait-casquettes { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; }
+  .portrait-casquette {
+    background: #2a4a30; color: #e8f0e9;
+    border-radius: 999px; padding: .3rem .85rem; font-size: .77rem; font-weight: 600;
+  }
+
+  /* ── Chips de spécialités ── */
+  .portrait-specialites { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 2rem; }
+  .portrait-specialite {
     background: var(--accent-soft); color: var(--accent);
     border-radius: 999px; padding: .28rem .8rem; font-size: .77rem; font-weight: 500;
   }
 
   /* ── Sections narratives ── */
-  .portrait-section { margin-bottom: 2.2rem; }
+  .portrait-section { margin-bottom: 2.4rem; }
   .portrait-section-label {
     font-size: .68rem; font-weight: 700; text-transform: uppercase;
     letter-spacing: .13em; color: var(--ink-soft);
@@ -99,12 +141,33 @@
     margin-bottom: 1.2rem; display: block;
   }
   .portrait-about-bloc { margin-bottom: 1.5rem; }
+  .portrait-about-bloc:last-child { margin-bottom: 0; }
   .portrait-about-bloc h3 {
     font-size: .78rem; font-weight: 700; color: var(--accent);
     text-transform: uppercase; letter-spacing: .06em; margin: 0 0 .45rem;
   }
   .portrait-about-bloc p, .portrait-section > p {
     margin: 0; line-height: 1.75; color: var(--ink); font-size: .95rem;
+  }
+
+  /* ── Tags génériques (passions, engagements) ── */
+  .portrait-tags { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .portrait-tag {
+    background: var(--bg); color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 999px; padding: .28rem .8rem; font-size: .77rem;
+  }
+
+  /* ── Projets / Engagements ── */
+  .engagement-grille { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .engagement-puce {
+    display: inline-flex; align-items: center; gap: .4rem;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 8px; padding: .4rem .8rem;
+    font-size: .82rem; color: var(--ink);
+  }
+  .engagement-type {
+    font-size: .7rem; color: var(--ink-soft); font-style: italic;
   }
 
   /* ── Sidebar ── */
@@ -120,6 +183,19 @@
     margin-bottom: 1.1rem;
   }
   .badge-pionnier::before { content: "◆"; font-size: .55rem; }
+
+  /* ── HUD sidebar ── */
+  .hud-row {
+    display: flex; justify-content: space-around;
+    padding: .5rem 0 .9rem; border-bottom: 1px solid var(--line);
+    margin-bottom: .9rem; font-size: .78rem; text-align: center; color: var(--ink-soft);
+  }
+  .hud-item strong {
+    display: block; color: var(--ink);
+    font-family: "Fraunces", serif; font-size: 1.1rem; font-weight: 600; line-height: 1;
+    margin-bottom: .2rem;
+  }
+
   .sidebar-actions { display: flex; flex-direction: column; gap: .6rem; }
   .btn-portrait-primaire {
     display: flex; align-items: center; justify-content: center; gap: .4rem;
@@ -144,54 +220,6 @@
   }
   .btn-rejoindre:hover { background: #2f4c35; }
 
-  /* ── Pionniers du village ── */
-  .portrait-village-section {
-    margin-top: 3rem;
-    padding-top: 2rem;
-    border-top: 1px solid var(--line);
-  }
-  .village-grille {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: .9rem;
-  }
-  .village-carte {
-    display: flex; flex-direction: column; align-items: center; gap: .5rem;
-    padding: 1rem .8rem; background: var(--surface); border: 1px solid var(--line);
-    border-radius: 10px; text-decoration: none; color: inherit;
-    text-align: center; transition: border-color .12s;
-  }
-  .village-carte:hover { border-color: var(--accent); }
-  .village-avatar {
-    width: 52px; height: 52px; border-radius: 50%;
-    object-fit: cover; border: 2px solid var(--line);
-  }
-  .village-avatar-defaut {
-    width: 52px; height: 52px; border-radius: 50%;
-    background: var(--accent); color: #fff;
-    display: flex; align-items: center; justify-content: center;
-    font-family: "Fraunces", serif; font-size: 1.3rem; font-weight: 600;
-  }
-  .village-nom { font-size: .88rem; font-weight: 600; }
-  .village-bio { font-size: .78rem; color: var(--ink-soft); line-height: 1.4; }
-
-  /* ── Orenda Score ── */
-  /* .orenda-score-wrap réservé au tableau de bord admin */
-  .orenda-score-wrap {
-    display: flex; flex-direction: column; align-items: center;
-    gap: .15rem; margin: .6rem 0 1rem;
-  }
-  .orenda-arc { position: relative; width: 60px; height: 60px; }
-  .orenda-svg { width: 60px; height: 60px; }
-  .orenda-chiffre {
-    position: absolute; inset: 0;
-    display: flex; align-items: center; justify-content: center;
-    font-family: "Fraunces", serif; font-size: 1rem; font-weight: 700;
-    color: var(--ink);
-  }
-  .orenda-label { font-size: .68rem; font-weight: 600; text-transform: uppercase;
-    letter-spacing: .1em; color: var(--ink-soft); }
-
   /* ── Bouton vouch ── */
   .btn-vouch {
     display: flex; align-items: center; justify-content: center; gap: .4rem;
@@ -201,19 +229,14 @@
     width: 100%; transition: background .15s, color .15s;
   }
   .btn-vouch:hover { background: var(--accent-soft); }
-  .btn-vouch--actif {
-    background: var(--accent-soft); color: var(--accent);
-    border-color: var(--accent);
-  }
+  .btn-vouch--actif { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
   .btn-vouch--chargement { opacity: .6; pointer-events: none; }
 
-  /* ── Carte des vouches ── */
+  /* ── Carte des garants ── */
   .vouch-carte { padding: 1rem 1.2rem; }
   .vouch-titre { font-size: .82rem; color: var(--ink-soft); margin-bottom: .8rem; line-height: 1.4; }
   .vouch-compteur { font-size: 1.5rem; font-weight: 700; color: var(--ink); font-family: "Fraunces", serif; }
-  .vouch-avatars {
-    display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .6rem;
-  }
+  .vouch-avatars { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .6rem; }
   .vouch-avatar {
     width: 34px; height: 34px; border-radius: 50%;
     object-fit: cover; border: 2px solid var(--surface);
@@ -228,27 +251,11 @@
     border: 2px solid var(--surface); box-shadow: 0 1px 4px rgba(0,0,0,.1);
   }
 
-  /* ── Photo en action ── */
-  .portrait-photo-action-wrap {
-    flex-shrink: 0;
-    margin-top: -1.2rem;
-  }
-  .portrait-photo-action {
-    width: 56px; height: 56px;
-    border-radius: 10px;
-    object-fit: cover;
-    border: 3px solid var(--surface);
-    box-shadow: 0 1px 6px rgba(0,0,0,.12);
-    display: block;
-  }
-
   /* ── Témoignages ── */
   .temoignage-liste { display: flex; flex-direction: column; gap: .9rem; }
   .temoignage-bloc {
-    background: var(--bg);
-    border-left: 3px solid var(--accent);
-    border-radius: 0 10px 10px 0;
-    padding: .8rem 1rem;
+    background: var(--bg); border-left: 3px solid var(--accent);
+    border-radius: 0 10px 10px 0; padding: .8rem 1rem;
   }
   .temoignage-texte {
     font-style: italic; font-size: .9rem; color: var(--ink);
@@ -264,36 +271,58 @@
   .temoignage-auteur-defaut {
     background: var(--accent); color: #fff;
     display: flex; align-items: center; justify-content: center;
-    font-family: "Fraunces", serif; font-size: .68rem; font-weight: 600;
-    flex-shrink: 0;
+    font-family: "Fraunces", serif; font-size: .68rem; font-weight: 600; flex-shrink: 0;
   }
 
   /* ── Réponses QDJ ── */
   .qdj-liste { display: flex; flex-direction: column; gap: 1rem; }
   .qdj-carte {
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: .9rem 1rem;
-    background: var(--surface);
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: .9rem 1rem; background: var(--surface);
   }
   .qdj-question {
     font-size: .78rem; font-weight: 600; text-transform: uppercase;
-    letter-spacing: .03em; color: var(--ink-soft);
-    margin: 0 0 .4rem;
+    letter-spacing: .03em; color: var(--ink-soft); margin: 0 0 .4rem;
   }
   .qdj-reponse {
     font-size: .9rem; color: var(--ink); margin: 0;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   }
 
-  /* ── Message upload ── */
-  .upload-msg {
-    font-size: .78rem; color: var(--ink-soft); font-style: italic;
-    margin-top: .4rem; min-height: 1.1rem;
+  /* ── Liens externes ── */
+  .liens-liste { display: flex; flex-wrap: wrap; gap: .6rem; }
+  .lien-bouton {
+    display: inline-flex; align-items: center; gap: .4rem;
+    padding: .45rem .9rem; background: var(--surface); color: var(--ink);
+    border-radius: 8px; font-size: .82rem; font-weight: 500;
+    text-decoration: none; border: 1px solid var(--line); transition: border-color .12s;
   }
+  .lien-bouton:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── Pionniers du village ── */
+  .portrait-village-section { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--line); }
+  .village-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .9rem; }
+  .village-carte {
+    display: flex; flex-direction: column; align-items: center; gap: .5rem;
+    padding: 1rem .8rem; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; text-decoration: none; color: inherit;
+    text-align: center; transition: border-color .12s;
+  }
+  .village-carte:hover { border-color: var(--accent); }
+  .village-avatar {
+    width: 52px; height: 52px; border-radius: 50%; object-fit: cover; border: 2px solid var(--line);
+  }
+  .village-avatar-defaut {
+    width: 52px; height: 52px; border-radius: 50%;
+    background: var(--accent); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Fraunces", serif; font-size: 1.3rem; font-weight: 600;
+  }
+  .village-nom { font-size: .88rem; font-weight: 600; }
+  .village-bio { font-size: .78rem; color: var(--ink-soft); line-height: 1.4; }
+
+  /* ── Message upload ── */
+  .upload-msg { font-size: .78rem; color: var(--ink-soft); font-style: italic; margin-top: .4rem; min-height: 1.1rem; }
 </style>
 {% endblock %}
 
@@ -323,41 +352,63 @@
         <input type="file" id="input-photo" accept="image/jpeg,image/png,image/webp" style="display:none">
       {% endif %}
     </div>
+
     {% if profil.photo_action %}
     <div class="portrait-photo-action-wrap">
-      <img class="portrait-photo-action" src="{{ profil.photo_action.url }}" alt="En action">
+      <img class="portrait-photo-action" src="{{ profil.photo_action.url }}" alt="{{ profil.nom_artiste|default:pionnier.username }} en action">
     </div>
     {% endif %}
+
     <div class="portrait-ident">
       <h1 class="portrait-nom">{{ profil.nom_artiste|default:pionnier.first_name|default:pionnier.username }}</h1>
       {% if profil.village %}<p class="portrait-lieu">{{ profil.village }}</p>{% endif %}
+
+      <!-- Stats style carte de hockey -->
+      {% with g=hud.nb_garants q=hud.nb_qdj c=hud.nb_conversations %}
+      {% if g or q or c %}
+      <div class="portrait-stats">
+        {% if g %}<div class="portrait-stat"><span class="portrait-stat-chiffre">{{ g }}</span><span class="portrait-stat-label">Garant{% if g != 1 %}s{% endif %}</span></div>{% endif %}
+        {% if q %}<div class="portrait-stat"><span class="portrait-stat-chiffre">{{ q }}</span><span class="portrait-stat-label">Réponses QDJ</span></div>{% endif %}
+        {% if c %}<div class="portrait-stat"><span class="portrait-stat-chiffre">{{ c }}</span><span class="portrait-stat-label">Conversations</span></div>{% endif %}
+      </div>
+      {% endif %}
+      {% endwith %}
     </div>
   </div>
 
   <!-- ── Corps ── -->
   <div class="portrait-corps">
 
-    <!-- Colonne principale -->
+    <!-- ── Colonne principale ── -->
     <div>
 
+      <!-- A. Identité — phrase identitaire -->
       {% if profil.offre_culturelle %}
       <div class="portrait-accroche">{{ profil.offre_culturelle }}</div>
       {% endif %}
 
-      {% if casquettes_tags or specialites_tags %}
-      <div class="portrait-tags" style="margin-bottom:1.8rem;">
+      <!-- D. Casquettes + C. Spécialités -->
+      {% if casquettes_tags %}
+      <div class="portrait-casquettes">
         {% for tag in casquettes_tags %}
-        <span class="portrait-tag" style="background:#e8f0e9;color:#2a4a30;">{{ tag }}</span>
-        {% endfor %}
-        {% for tag in specialites_tags %}
-        <span class="portrait-tag">{{ tag }}</span>
+        <span class="portrait-casquette">{{ tag }}</span>
         {% endfor %}
       </div>
       {% endif %}
+      {% if specialites_tags %}
+      <div class="portrait-specialites">
+        {% for tag in specialites_tags %}
+        <span class="portrait-specialite">{{ tag }}</span>
+        {% endfor %}
+      </div>
+      {% elif casquettes_tags %}
+      <div style="margin-bottom:2rem;"></div>
+      {% endif %}
 
-      {% if profil.bio_courte or profil.experience or profil.passions %}
+      <!-- B. Mon histoire (bio + expérience) -->
+      {% if profil.bio_courte or profil.experience %}
       <div class="portrait-section">
-        <span class="portrait-section-label">À propos</span>
+        <span class="portrait-section-label">Mon histoire</span>
 
         {% if profil.bio_courte %}
         <div class="portrait-about-bloc">
@@ -372,25 +423,26 @@
           <p>{{ profil.experience }}</p>
         </div>
         {% endif %}
+      </div>
+      {% endif %}
 
+      <!-- B. Mon univers (passions) -->
+      {% if passions_tags or profil.passions %}
+      <div class="portrait-section">
+        <span class="portrait-section-label">Mon univers</span>
         {% if passions_tags %}
-        <div class="portrait-about-bloc">
-          <h3>Ce qui m'anime</h3>
-          <div class="portrait-tags">
-            {% for tag in passions_tags %}
-            <span class="portrait-tag">{{ tag }}</span>
-            {% endfor %}
-          </div>
+        <div class="portrait-tags">
+          {% for tag in passions_tags %}
+          <span class="portrait-tag">{{ tag }}</span>
+          {% endfor %}
         </div>
-        {% elif profil.passions %}
-        <div class="portrait-about-bloc">
-          <h3>Ce qui m'anime</h3>
-          <p>{{ profil.passions }}</p>
-        </div>
+        {% else %}
+        <p>{{ profil.passions }}</p>
         {% endif %}
       </div>
       {% endif %}
 
+      <!-- G. Ce que je cherche -->
       {% if profil.relations_cherchees %}
       <div class="portrait-section">
         <span class="portrait-section-label">Ce que je cherche</span>
@@ -398,24 +450,28 @@
       </div>
       {% endif %}
 
+      <!-- E. Mes engagements -->
       {% if engagements %}
       <div class="portrait-section">
-        <span class="portrait-section-label">Engagements récents</span>
-        <div class="portrait-tags">
+        <span class="portrait-section-label">Mes engagements</span>
+        <div class="engagement-grille">
           {% for eng in engagements %}
-          <span class="portrait-tag" style="background:var(--bg);">{{ eng.nom }}{% if eng.type %} · <em>{{ eng.type }}</em>{% endif %}</span>
+          <span class="engagement-puce">
+            {{ eng.nom }}{% if eng.type %}<span class="engagement-type">· {{ eng.type }}</span>{% endif %}
+          </span>
           {% endfor %}
         </div>
       </div>
       {% endif %}
 
+      <!-- A. Liens externes -->
       {% if liens %}
       <div class="portrait-section">
-        <span class="portrait-section-label">Liens</span>
-        <div style="display:flex;flex-wrap:wrap;gap:.6rem;">
+        <span class="portrait-section-label">Mes liens</span>
+        <div class="liens-liste">
           {% for lien in liens %}
-          <a href="{{ lien.url }}" target="_blank" rel="noopener" class="btn-portrait-secondaire" style="width:auto;padding:.45rem .9rem;font-size:.82rem;">
-            {% if lien.type == "video" %}🎬{% elif lien.type == "balado" %}🎙{% else %}🔗{% endif %}
+          <a href="{{ lien.url }}" target="_blank" rel="noopener" class="lien-bouton">
+            {% if lien.type == "video" %}🎬{% elif lien.type == "balado" %}🎙{% elif lien.type == "musique" %}🎵{% elif lien.type == "site" %}🌐{% else %}🔗{% endif %}
             {{ lien.label|default:lien.url|truncatechars:30 }}
           </a>
           {% endfor %}
@@ -423,10 +479,12 @@
       </div>
       {% endif %}
 
+      <!-- Profil vide -->
       {% if not profil.bio_courte and not profil.passions and not profil.experience and not profil.offre_culturelle and not profil.relations_cherchees and not casquettes_tags and not specialites_tags %}
       <p style="color:var(--ink-soft);font-size:.9rem;font-style:italic;">Ce pionnier n'a pas encore complété son portrait.</p>
       {% endif %}
 
+      <!-- H. Ce qu'on dit de lui — témoignages -->
       {% if vouches_avec_message %}
       <div class="portrait-section">
         <span class="portrait-section-label">Ce qu'on dit de {{ profil.nom_artiste|default:pionnier.first_name|default:"lui" }}</span>
@@ -451,6 +509,7 @@
       </div>
       {% endif %}
 
+      <!-- I. Activité — Réponses QDJ -->
       {% if reponses_qdj %}
       <div class="portrait-section">
         <span class="portrait-section-label">Questions du jour</span>
@@ -470,23 +529,28 @@
 
     </div>
 
-    <!-- Sidebar -->
+    <!-- ── Sidebar ── -->
     <div class="portrait-sidebar">
       <div class="sidebar-carte">
         <div class="badge-pionnier">Pionnier Néovillage</div>
-        {% if hud.nb_temoignages or hud.nb_qdj or hud.nb_conversations %}
-        <div style="display:flex;justify-content:space-around;padding:.5rem 0 .9rem;border-bottom:1px solid var(--line);margin-bottom:.9rem;font-size:.78rem;text-align:center;color:var(--ink-soft);">
-          {% if hud.nb_temoignages %}
-          <div><strong style="color:var(--ink);font-size:1rem;">{{ hud.nb_temoignages }}</strong><br>témoignages</div>
+
+        <!-- HUD -->
+        {% with g=hud.nb_garants t=hud.nb_temoignages q=hud.nb_qdj %}
+        {% if g or t or q %}
+        <div class="hud-row">
+          {% if g %}
+          <div class="hud-item"><strong>{{ g }}</strong>garant{% if g != 1 %}s{% endif %}</div>
           {% endif %}
-          {% if hud.nb_qdj %}
-          <div><strong style="color:var(--ink);font-size:1rem;">{{ hud.nb_qdj }}</strong><br>réponses QDJ</div>
+          {% if t %}
+          <div class="hud-item"><strong>{{ t }}</strong>témoignage{% if t != 1 %}s{% endif %}</div>
           {% endif %}
-          {% if hud.nb_conversations %}
-          <div><strong style="color:var(--ink);font-size:1rem;">{{ hud.nb_conversations }}</strong><br>conversations</div>
+          {% if q %}
+          <div class="hud-item"><strong>{{ q }}</strong>QDJ</div>
           {% endif %}
         </div>
         {% endif %}
+        {% endwith %}
+
         <div class="sidebar-actions">
           {% if est_moi %}
             <a href="/profil/" class="btn-portrait-primaire">Mon tableau de bord</a>
@@ -494,8 +558,7 @@
           {% elif est_connecte %}
             <a href="/messages/{{ pionnier.username }}/" class="btn-portrait-primaire">💬 Envoyer un message</a>
             <button class="btn-vouch {% if j_ai_vouche %}btn-vouch--actif{% endif %}"
-                    id="btn-vouch"
-                    onclick="toggleVouch()">
+                    id="btn-vouch" onclick="toggleVouch()">
               <span id="vouch-texte">{% if j_ai_vouche %}✓ Tu as vouchi{% else %}✦ Vouch{% endif %}</span>
             </button>
           {% endif %}
@@ -507,12 +570,12 @@
         {% endif %}
       </div>
 
-      <!-- ── Compteur de vouches ── -->
+      <!-- Garants (avatars) -->
       {% if nb_vouches > 0 or est_connecte %}
       <div class="sidebar-carte vouch-carte">
         <div class="vouch-titre">
           <span class="vouch-compteur" id="vouch-compteur">{{ nb_vouches }}</span>
-          vouch{% if nb_vouches != 1 %}es{% endif %} de confiance
+          garant{% if nb_vouches != 1 %}s{% endif %} de confiance
         </div>
         {% if vouches %}
         <div class="vouch-avatars">
