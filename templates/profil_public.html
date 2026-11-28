@@ -11,68 +11,84 @@
 {% endblock %}
 
 {% block extra_head %}
+{% if og_title %}
+<meta property="og:title" content="{{ og_title }} — Almanak">
+<meta property="og:description" content="{{ og_description }}">
+{% if og_image %}<meta property="og:image" content="{{ og_image }}">{% endif %}
+<meta property="og:type" content="profile">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ og_title }} — Almanak">
+<meta name="twitter:description" content="{{ og_description }}">
+{% if og_image %}<meta name="twitter:image" content="{{ og_image }}">{% endif %}
+{% endif %}
 <style>
-  :root { --or: #E1A43B; --or-pale: #fdf6e3; }
+  :root { --or: #E1A43B; --or-pale: #fdf6e3; --or-doux: #f5e9c8; }
 
-  /* ── Bannière ── */
+  /* ══ BANNIÈRE ══ */
   .portrait-banniere {
     width: 100%; height: 240px;
-    background: linear-gradient(135deg, #2a4a30 0%, #3b5e42 35%, #5c7c5e 60%, #8aab72 100%);
+    background: linear-gradient(135deg, #1e3824 0%, #2a4a30 30%, #3b5e42 60%, #6e9472 100%);
     background-size: cover; background-position: center;
     position: relative; overflow: hidden;
   }
   @media (max-width: 640px) { .portrait-banniere { height: 180px; } }
 
   .btn-camera {
-    position: absolute;
-    background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.7);
-    border-radius: 50%; width: 36px; height: 36px;
-    display: flex; align-items: center; justify-content: center;
-    cursor: pointer; font-size: 1rem; transition: background .15s;
+    position: absolute; background: rgba(0,0,0,.55);
+    border: 2px solid rgba(255,255,255,.7); border-radius: 50%;
+    width: 36px; height: 36px; display: flex; align-items: center;
+    justify-content: center; cursor: pointer; font-size: 1rem; transition: background .15s;
   }
   .btn-camera:hover { background: rgba(0,0,0,.78); }
   .btn-camera-banniere { bottom: .75rem; right: .75rem; }
   .btn-camera-avatar { bottom: 2px; right: 2px; }
 
-  /* ── Conteneur ── */
+  /* ══ CONTENEUR ══ */
   .portrait-wrap { max-width: 980px; margin: 0 auto; padding: 0 1.5rem 3rem; }
 
-  /* ── Héro ── */
+  /* ══ HÉRO ══ */
   .portrait-hero {
-    display: flex; align-items: flex-end; gap: 1.4rem;
-    padding-bottom: 1.8rem; border-bottom: 1px solid var(--line); margin-bottom: 2.2rem;
+    display: flex; align-items: flex-end; gap: 1.5rem;
+    padding-bottom: 1.8rem; border-bottom: 1px solid var(--line); margin-bottom: 2.4rem;
   }
-  .portrait-avatar-wrap { margin-top: -56px; flex-shrink: 0; position: relative; }
+  .portrait-avatar-wrap { margin-top: -58px; flex-shrink: 0; position: relative; }
   .portrait-avatar {
-    width: 130px; height: 130px; border-radius: 50%;
+    width: 132px; height: 132px; border-radius: 50%;
     object-fit: cover; border: 4px solid var(--surface);
-    box-shadow: 0 4px 14px rgba(0,0,0,.14);
+    box-shadow: 0 6px 20px rgba(0,0,0,.18);
   }
   .portrait-avatar-defaut {
-    width: 130px; height: 130px; border-radius: 50%;
+    width: 132px; height: 132px; border-radius: 50%;
     background: var(--accent); color: #fff;
     display: flex; align-items: center; justify-content: center;
     font-family: "Fraunces", serif; font-size: 3rem; font-weight: 600;
-    border: 4px solid var(--surface); box-shadow: 0 4px 14px rgba(0,0,0,.14);
+    border: 4px solid var(--surface); box-shadow: 0 6px 20px rgba(0,0,0,.18);
   }
 
-  /* ── Photo en action ── */
-  .portrait-photo-action-wrap { flex-shrink: 0; margin-top: -1.8rem; }
-  .portrait-photo-action {
-    width: 88px; height: 88px;
-    border-radius: 12px;
-    object-fit: cover;
-    border: 3px solid var(--surface);
-    box-shadow: 0 3px 10px rgba(0,0,0,.18);
-    display: block;
-    transform: rotate(1.5deg);
+  /* ══ PHOTO EN ACTION ══ */
+  .portrait-action-wrap { flex-shrink: 0; margin-top: -2rem; position: relative; }
+  .portrait-action-img {
+    width: 94px; height: 94px; border-radius: 14px; object-fit: cover;
+    border: 3px solid var(--surface); box-shadow: 0 4px 14px rgba(0,0,0,.2);
+    display: block; transform: rotate(2deg); transition: transform .2s;
   }
+  .portrait-action-img:hover { transform: rotate(0deg) scale(1.03); }
+  .portrait-action-vide {
+    width: 94px; height: 94px; border-radius: 14px;
+    border: 2px dashed var(--line); background: var(--or-pale);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: .3rem; cursor: pointer; transform: rotate(2deg); transition: transform .2s, border-color .15s;
+    color: var(--ink-soft); font-size: .68rem; text-align: center; padding: .5rem;
+  }
+  .portrait-action-vide:hover { transform: rotate(0deg); border-color: var(--or); color: var(--or); }
+  .portrait-action-vide span { font-size: 1.3rem; }
+  .btn-camera-action { bottom: -6px; right: -6px; width: 30px; height: 30px; font-size: .82rem; }
 
-  /* ── Identité dans le héro ── */
+  /* ══ IDENTITÉ ══ */
   .portrait-ident { flex: 1; padding-bottom: .4rem; min-width: 0; }
   .portrait-nom {
     font-family: "Fraunces", serif; font-size: 2rem; font-weight: 600;
-    color: var(--ink); margin: 0 0 .25rem; line-height: 1.1;
+    color: var(--ink); margin: 0 0 .22rem; line-height: 1.1;
   }
   .portrait-lieu {
     display: flex; align-items: center; gap: .35rem;
@@ -80,186 +96,150 @@
   }
   .portrait-lieu::before { content: "📍"; font-size: .8rem; }
 
-  /* ── Stats style carte de hockey ── */
-  .portrait-stats {
-    display: flex; gap: 1.4rem; flex-wrap: wrap;
-  }
+  /* ══ STATS CARTE DE HOCKEY ══ */
+  .portrait-stats { display: flex; gap: 0; }
   .portrait-stat {
     display: flex; flex-direction: column; align-items: flex-start;
+    padding-right: 1.4rem;
+  }
+  .portrait-stat + .portrait-stat {
+    padding-left: 1.4rem; border-left: 1px solid var(--line);
   }
   .portrait-stat-chiffre {
-    font-family: "Fraunces", serif; font-size: 1.3rem; font-weight: 600;
-    color: var(--ink); line-height: 1;
+    font-family: "Fraunces", serif; font-size: 1.35rem; font-weight: 600; line-height: 1;
+    color: var(--or);
   }
+  .portrait-stat-chiffre.zero { color: var(--ink-soft); font-size: 1.1rem; }
   .portrait-stat-label {
-    font-size: .68rem; font-weight: 600; text-transform: uppercase;
-    letter-spacing: .08em; color: var(--ink-soft); margin-top: .15rem;
+    font-size: .66rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .08em; color: var(--ink-soft); margin-top: .18rem;
   }
-  .portrait-stat + .portrait-stat { border-left: 1px solid var(--line); padding-left: 1.4rem; }
 
   @media (max-width: 540px) {
     .portrait-hero { flex-direction: column; align-items: flex-start; gap: 1rem; }
-    .portrait-avatar-wrap { margin-top: -48px; }
-    .portrait-avatar, .portrait-avatar-defaut { width: 108px; height: 108px; font-size: 2.4rem; }
-    .portrait-nom { font-size: 1.6rem; }
-    .portrait-photo-action-wrap { display: none; }
-    .portrait-stats { gap: 1rem; }
-    .portrait-stat + .portrait-stat { padding-left: 1rem; }
+    .portrait-avatar-wrap { margin-top: -50px; }
+    .portrait-avatar, .portrait-avatar-defaut { width: 110px; height: 110px; font-size: 2.5rem; }
+    .portrait-nom { font-size: 1.65rem; }
+    .portrait-action-wrap { display: none; }
+    .portrait-stats { gap: 0; flex-wrap: wrap; }
   }
 
-  /* ── Corps deux colonnes ── */
-  .portrait-corps { display: grid; grid-template-columns: 1fr 280px; gap: 2.4rem; align-items: start; }
-  @media (max-width: 720px) { .portrait-corps { grid-template-columns: 1fr; } .portrait-sidebar { order: -1; } }
+  /* ══ BARRE DE COMPLÉTION (est_moi) ══ */
+  .completion-wrap {
+    background: var(--or-pale); border: 1px solid #e8d5a3;
+    border-radius: 10px; padding: .9rem 1.1rem; margin-bottom: 2rem;
+    display: flex; align-items: center; gap: 1rem;
+  }
+  .completion-pct {
+    font-family: "Fraunces", serif; font-size: 1.2rem; font-weight: 600;
+    color: var(--or); flex-shrink: 0; min-width: 3rem;
+  }
+  .completion-droite { flex: 1; }
+  .completion-barre-fond {
+    height: 5px; background: #e8d5a3; border-radius: 999px; overflow: hidden; margin-bottom: .4rem;
+  }
+  .completion-barre-fill {
+    height: 100%; background: var(--or); border-radius: 999px; transition: width .4s ease;
+  }
+  .completion-hint { font-size: .8rem; color: #7a5c1e; margin: 0; }
+  .completion-lien { color: var(--or); font-weight: 600; text-decoration: none; }
+  .completion-lien:hover { text-decoration: underline; }
 
-  /* ── Accroche ── */
+  /* ══ PHRASE IDENTITAIRE ══ */
   .portrait-accroche {
     background: var(--accent-soft); border-left: 3px solid var(--accent);
     border-radius: 0 10px 10px 0; padding: 1rem 1.3rem; margin-bottom: 2.2rem;
-    font-family: "Fraunces", serif; font-style: italic; font-size: 1.08rem; line-height: 1.65; color: var(--ink);
+    font-family: "Fraunces", serif; font-style: italic; font-size: 1.08rem;
+    line-height: 1.65; color: var(--ink);
   }
 
-  /* ── Chips de rôles (casquettes) ── */
-  .portrait-casquettes { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; }
+  /* ══ CASQUETTES & SPÉCIALITÉS ══ */
+  .portrait-roles { margin-bottom: 2rem; }
+  .portrait-roles-label {
+    font-size: .64rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .12em; color: var(--ink-soft); margin-bottom: .5rem; display: block;
+  }
+  .portrait-casquettes { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .5rem; }
   .portrait-casquette {
-    background: #2a4a30; color: #e8f0e9;
-    border-radius: 999px; padding: .3rem .85rem; font-size: .77rem; font-weight: 600;
+    background: #2a4a30; color: #ddebd5;
+    border-radius: 999px; padding: .32rem .9rem; font-size: .78rem; font-weight: 600;
   }
-
-  /* ── Chips de spécialités ── */
-  .portrait-specialites { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 2rem; }
+  .portrait-specialites { display: flex; flex-wrap: wrap; gap: .4rem; }
   .portrait-specialite {
     background: var(--accent-soft); color: var(--accent);
     border-radius: 999px; padding: .28rem .8rem; font-size: .77rem; font-weight: 500;
+    border: 1px solid #c6d9c8;
   }
 
-  /* ── Sections narratives ── */
+  /* ══ ORNEMENT DORÉ (séparateur de sections) ══ */
+  .portrait-ornement {
+    display: flex; align-items: center; gap: .8rem;
+    margin: 2.4rem 0; color: var(--line);
+  }
+  .portrait-ornement::before, .portrait-ornement::after {
+    content: ""; flex: 1; height: 1px; background: var(--line);
+  }
+  .portrait-ornement svg { flex-shrink: 0; opacity: .5; }
+
+  /* ══ SECTIONS ══ */
   .portrait-section { margin-bottom: 2.4rem; }
   .portrait-section-label {
-    font-size: .68rem; font-weight: 700; text-transform: uppercase;
-    letter-spacing: .13em; color: var(--ink-soft);
-    padding-bottom: .55rem; border-bottom: 1px solid var(--line);
+    font-size: .66rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .14em; color: var(--ink-soft);
+    padding-bottom: .5rem; border-bottom: 1px solid var(--line);
     margin-bottom: 1.2rem; display: block;
   }
   .portrait-about-bloc { margin-bottom: 1.5rem; }
   .portrait-about-bloc:last-child { margin-bottom: 0; }
   .portrait-about-bloc h3 {
-    font-size: .78rem; font-weight: 700; color: var(--accent);
+    font-size: .77rem; font-weight: 700; color: var(--accent);
     text-transform: uppercase; letter-spacing: .06em; margin: 0 0 .45rem;
   }
   .portrait-about-bloc p, .portrait-section > p {
-    margin: 0; line-height: 1.75; color: var(--ink); font-size: .95rem;
+    margin: 0; line-height: 1.78; color: var(--ink); font-size: .95rem;
   }
 
-  /* ── Tags génériques (passions, engagements) ── */
-  .portrait-tags { display: flex; flex-wrap: wrap; gap: .4rem; }
-  .portrait-tag {
-    background: var(--bg); color: var(--ink);
-    border: 1px solid var(--line);
-    border-radius: 999px; padding: .28rem .8rem; font-size: .77rem;
+  /* ══ TAGS PASSIONS (couleurs chaudes) ══ */
+  .univers-tags { display: flex; flex-wrap: wrap; gap: .45rem; }
+  .univers-tag {
+    border-radius: 999px; padding: .3rem .85rem; font-size: .78rem; font-weight: 500;
+    border: 1px solid transparent;
   }
+  .univers-tag:nth-child(3n+1) { background: #e8f0e9; color: #2a4a30; border-color: #c6d9c8; }
+  .univers-tag:nth-child(3n+2) { background: var(--or-doux); color: #7a5c1e; border-color: #e0c98a; }
+  .univers-tag:nth-child(3n)   { background: #f0ece0; color: #5b5040; border-color: #d9d2ba; }
 
-  /* ── Projets / Engagements ── */
-  .engagement-grille { display: flex; flex-wrap: wrap; gap: .5rem; }
+  /* ══ ENGAGEMENTS ══ */
+  .engagement-grille { display: flex; flex-wrap: wrap; gap: .55rem; }
   .engagement-puce {
+    display: inline-flex; align-items: center; gap: .5rem;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; padding: .5rem .9rem;
+    font-size: .84rem; color: var(--ink); transition: border-color .12s;
+  }
+  .engagement-puce:hover { border-color: var(--accent); }
+  .engagement-icone { font-size: .9rem; }
+  .engagement-type { font-size: .72rem; color: var(--ink-soft); font-style: italic; margin-left: .2rem; }
+
+  /* ══ LIENS EXTERNES ══ */
+  .liens-liste { display: flex; flex-wrap: wrap; gap: .55rem; }
+  .lien-bouton {
     display: inline-flex; align-items: center; gap: .4rem;
-    background: var(--surface); border: 1px solid var(--line);
-    border-radius: 8px; padding: .4rem .8rem;
-    font-size: .82rem; color: var(--ink);
+    padding: .48rem .95rem; background: var(--surface); color: var(--ink);
+    border-radius: 8px; font-size: .82rem; font-weight: 500;
+    text-decoration: none; border: 1px solid var(--line); transition: border-color .12s, color .12s;
   }
-  .engagement-type {
-    font-size: .7rem; color: var(--ink-soft); font-style: italic;
-  }
+  .lien-bouton:hover { border-color: var(--accent); color: var(--accent); }
 
-  /* ── Sidebar ── */
-  .portrait-sidebar { position: sticky; top: 1.2rem; }
-  .sidebar-carte {
-    background: var(--surface); border: 1px solid var(--line);
-    border-radius: 12px; padding: 1.3rem 1.4rem; margin-bottom: 1.2rem;
-  }
-  .badge-pionnier {
-    display: inline-flex; align-items: center; gap: .3rem;
-    background: var(--or-pale); border: 1px solid #e8d5a3; color: #7a5c1e;
-    border-radius: 999px; padding: .3rem .9rem; font-size: .78rem; font-weight: 600;
-    margin-bottom: 1.1rem;
-  }
-  .badge-pionnier::before { content: "◆"; font-size: .55rem; }
-
-  /* ── HUD sidebar ── */
-  .hud-row {
-    display: flex; justify-content: space-around;
-    padding: .5rem 0 .9rem; border-bottom: 1px solid var(--line);
-    margin-bottom: .9rem; font-size: .78rem; text-align: center; color: var(--ink-soft);
-  }
-  .hud-item strong {
-    display: block; color: var(--ink);
-    font-family: "Fraunces", serif; font-size: 1.1rem; font-weight: 600; line-height: 1;
-    margin-bottom: .2rem;
-  }
-
-  .sidebar-actions { display: flex; flex-direction: column; gap: .6rem; }
-  .btn-portrait-primaire {
-    display: flex; align-items: center; justify-content: center; gap: .4rem;
-    padding: .65rem 1rem; background: var(--accent); color: #fff;
-    border-radius: 8px; font-size: .88rem; font-weight: 600;
-    text-decoration: none; border: none; cursor: pointer; font-family: inherit;
-  }
-  .btn-portrait-primaire:hover { background: #2f4c35; }
-  .btn-portrait-secondaire {
-    display: flex; align-items: center; justify-content: center; gap: .4rem;
-    padding: .6rem 1rem; background: transparent; color: var(--ink);
-    border-radius: 8px; font-size: .88rem; font-weight: 500;
-    text-decoration: none; border: 1px solid var(--line); cursor: pointer; font-family: inherit;
-    width: 100%;
-  }
-  .btn-portrait-secondaire:hover { background: var(--bg); }
-  .sidebar-cta p { font-size: .85rem; color: var(--ink-soft); margin: 0 0 .9rem; line-height: 1.5; }
-  .btn-rejoindre {
-    display: block; padding: .65rem 1rem;
-    background: var(--accent); color: #fff; border-radius: 8px;
-    font-weight: 600; font-size: .9rem; text-decoration: none; text-align: center;
-  }
-  .btn-rejoindre:hover { background: #2f4c35; }
-
-  /* ── Bouton vouch ── */
-  .btn-vouch {
-    display: flex; align-items: center; justify-content: center; gap: .4rem;
-    padding: .6rem 1rem; background: transparent; color: var(--accent);
-    border-radius: 8px; font-size: .88rem; font-weight: 600;
-    border: 1.5px solid var(--accent); cursor: pointer; font-family: inherit;
-    width: 100%; transition: background .15s, color .15s;
-  }
-  .btn-vouch:hover { background: var(--accent-soft); }
-  .btn-vouch--actif { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
-  .btn-vouch--chargement { opacity: .6; pointer-events: none; }
-
-  /* ── Carte des garants ── */
-  .vouch-carte { padding: 1rem 1.2rem; }
-  .vouch-titre { font-size: .82rem; color: var(--ink-soft); margin-bottom: .8rem; line-height: 1.4; }
-  .vouch-compteur { font-size: 1.5rem; font-weight: 700; color: var(--ink); font-family: "Fraunces", serif; }
-  .vouch-avatars { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .6rem; }
-  .vouch-avatar {
-    width: 34px; height: 34px; border-radius: 50%;
-    object-fit: cover; border: 2px solid var(--surface);
-    box-shadow: 0 1px 4px rgba(0,0,0,.1); transition: transform .12s;
-  }
-  .vouch-avatar:hover { transform: scale(1.12); }
-  .vouch-avatar-defaut {
-    width: 34px; height: 34px; border-radius: 50%;
-    background: var(--accent); color: #fff;
-    display: flex; align-items: center; justify-content: center;
-    font-family: "Fraunces", serif; font-size: .85rem; font-weight: 600;
-    border: 2px solid var(--surface); box-shadow: 0 1px 4px rgba(0,0,0,.1);
-  }
-
-  /* ── Témoignages ── */
-  .temoignage-liste { display: flex; flex-direction: column; gap: .9rem; }
+  /* ══ TÉMOIGNAGES ══ */
+  .temoignage-liste { display: flex; flex-direction: column; gap: 1rem; }
   .temoignage-bloc {
-    background: var(--bg); border-left: 3px solid var(--accent);
-    border-radius: 0 10px 10px 0; padding: .8rem 1rem;
+    background: var(--or-pale); border-left: 3px solid var(--or);
+    border-radius: 0 10px 10px 0; padding: .9rem 1.1rem;
   }
   .temoignage-texte {
-    font-style: italic; font-size: .9rem; color: var(--ink);
-    margin: 0 0 .5rem; line-height: 1.55;
+    font-style: italic; font-family: "Fraunces", serif;
+    font-size: .93rem; color: var(--ink); margin: 0 0 .55rem; line-height: 1.6;
   }
   .temoignage-auteur {
     display: flex; align-items: center; gap: .5rem;
@@ -269,37 +249,111 @@
     width: 24px; height: 24px; border-radius: 50%; object-fit: cover;
   }
   .temoignage-auteur-defaut {
-    background: var(--accent); color: #fff;
+    background: var(--accent); color: #fff; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center;
-    font-family: "Fraunces", serif; font-size: .68rem; font-weight: 600; flex-shrink: 0;
+    font-family: "Fraunces", serif; font-size: .68rem; font-weight: 600;
   }
 
-  /* ── Réponses QDJ ── */
+  /* ══ QDJ ══ */
   .qdj-liste { display: flex; flex-direction: column; gap: 1rem; }
   .qdj-carte {
     border: 1px solid var(--line); border-radius: 10px;
     padding: .9rem 1rem; background: var(--surface);
+    transition: border-color .12s;
   }
+  .qdj-carte:hover { border-color: var(--accent); }
   .qdj-question {
-    font-size: .78rem; font-weight: 600; text-transform: uppercase;
-    letter-spacing: .03em; color: var(--ink-soft); margin: 0 0 .4rem;
+    font-size: .75rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .05em; color: var(--accent); margin: 0 0 .45rem;
   }
   .qdj-reponse {
     font-size: .9rem; color: var(--ink); margin: 0;
     display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    line-height: 1.65;
   }
 
-  /* ── Liens externes ── */
-  .liens-liste { display: flex; flex-wrap: wrap; gap: .6rem; }
-  .lien-bouton {
-    display: inline-flex; align-items: center; gap: .4rem;
-    padding: .45rem .9rem; background: var(--surface); color: var(--ink);
-    border-radius: 8px; font-size: .82rem; font-weight: 500;
-    text-decoration: none; border: 1px solid var(--line); transition: border-color .12s;
-  }
-  .lien-bouton:hover { border-color: var(--accent); color: var(--accent); }
+  /* ══ SIDEBAR ══ */
+  .portrait-corps { display: grid; grid-template-columns: 1fr 272px; gap: 2.4rem; align-items: start; }
+  @media (max-width: 720px) { .portrait-corps { grid-template-columns: 1fr; } .portrait-sidebar { order: -1; } }
 
-  /* ── Pionniers du village ── */
+  .portrait-sidebar { position: sticky; top: 1.2rem; }
+  .sidebar-carte {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 12px; padding: 1.3rem 1.4rem; margin-bottom: 1.1rem;
+  }
+  .badge-pionnier {
+    display: inline-flex; align-items: center; gap: .3rem;
+    background: var(--or-pale); border: 1px solid #e8d5a3; color: #7a5c1e;
+    border-radius: 999px; padding: .3rem .9rem; font-size: .77rem; font-weight: 600;
+    margin-bottom: 1.1rem;
+  }
+  .badge-pionnier::before { content: "◆"; font-size: .55rem; }
+
+  /* ══ HUD SIDEBAR ══ */
+  .hud-row {
+    display: flex; justify-content: space-around;
+    padding: .5rem 0 .9rem; border-bottom: 1px solid var(--line);
+    margin-bottom: .9rem; font-size: .77rem; text-align: center; color: var(--ink-soft);
+  }
+  .hud-item strong {
+    display: block; font-family: "Fraunces", serif;
+    font-size: 1.15rem; font-weight: 600; line-height: 1; margin-bottom: .2rem; color: var(--or);
+  }
+  .hud-item strong.zero { color: var(--ink-soft); font-size: .95rem; }
+
+  /* ══ ACTIONS ══ */
+  .sidebar-actions { display: flex; flex-direction: column; gap: .6rem; }
+  .btn-portrait-primaire {
+    display: flex; align-items: center; justify-content: center; gap: .4rem;
+    padding: .65rem 1rem; background: var(--accent); color: #fff;
+    border-radius: 8px; font-size: .88rem; font-weight: 600;
+    text-decoration: none; border: none; cursor: pointer; font-family: inherit;
+    transition: background .15s;
+  }
+  .btn-portrait-primaire:hover { background: #2f4c35; }
+  .btn-portrait-secondaire {
+    display: flex; align-items: center; justify-content: center; gap: .4rem;
+    padding: .6rem 1rem; background: transparent; color: var(--ink);
+    border-radius: 8px; font-size: .88rem; font-weight: 500;
+    text-decoration: none; border: 1px solid var(--line); cursor: pointer; font-family: inherit;
+    width: 100%; transition: background .12s;
+  }
+  .btn-portrait-secondaire:hover { background: var(--bg); }
+  .btn-vouch {
+    display: flex; align-items: center; justify-content: center; gap: .4rem;
+    padding: .62rem 1rem; background: transparent; color: var(--accent);
+    border-radius: 8px; font-size: .88rem; font-weight: 600;
+    border: 1.5px solid var(--accent); cursor: pointer; font-family: inherit;
+    width: 100%; transition: background .15s;
+  }
+  .btn-vouch:hover { background: var(--accent-soft); }
+  .btn-vouch--actif { background: var(--accent-soft); }
+  .btn-vouch--chargement { opacity: .6; pointer-events: none; }
+
+  /* ══ GARANTS AVATARS ══ */
+  .vouch-carte { padding: 1rem 1.2rem; }
+  .vouch-titre { font-size: .82rem; color: var(--ink-soft); margin-bottom: .8rem; }
+  .vouch-compteur { font-family: "Fraunces", serif; font-size: 1.5rem; font-weight: 700; color: var(--ink); }
+  .vouch-avatars { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .6rem; }
+  .vouch-avatar {
+    width: 34px; height: 34px; border-radius: 50%; object-fit: cover;
+    border: 2px solid var(--surface); box-shadow: 0 1px 4px rgba(0,0,0,.1); transition: transform .12s;
+  }
+  .vouch-avatar:hover { transform: scale(1.12); }
+  .vouch-avatar-defaut {
+    width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Fraunces", serif; font-size: .85rem; font-weight: 600;
+    border: 2px solid var(--surface); box-shadow: 0 1px 4px rgba(0,0,0,.1);
+  }
+  .sidebar-cta p { font-size: .85rem; color: var(--ink-soft); margin: 0 0 .9rem; line-height: 1.5; }
+  .btn-rejoindre {
+    display: block; padding: .65rem 1rem; background: var(--accent); color: #fff;
+    border-radius: 8px; font-weight: 600; font-size: .9rem; text-decoration: none; text-align: center;
+  }
+  .btn-rejoindre:hover { background: #2f4c35; }
+
+  /* ══ VILLAGE ══ */
   .portrait-village-section { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--line); }
   .village-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .9rem; }
   .village-carte {
@@ -309,26 +363,104 @@
     text-align: center; transition: border-color .12s;
   }
   .village-carte:hover { border-color: var(--accent); }
-  .village-avatar {
-    width: 52px; height: 52px; border-radius: 50%; object-fit: cover; border: 2px solid var(--line);
-  }
+  .village-avatar { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; border: 2px solid var(--line); }
   .village-avatar-defaut {
-    width: 52px; height: 52px; border-radius: 50%;
-    background: var(--accent); color: #fff;
+    width: 52px; height: 52px; border-radius: 50%; background: var(--accent); color: #fff;
     display: flex; align-items: center; justify-content: center;
     font-family: "Fraunces", serif; font-size: 1.3rem; font-weight: 600;
   }
   .village-nom { font-size: .88rem; font-weight: 600; }
   .village-bio { font-size: .78rem; color: var(--ink-soft); line-height: 1.4; }
 
-  /* ── Message upload ── */
   .upload-msg { font-size: .78rem; color: var(--ink-soft); font-style: italic; margin-top: .4rem; min-height: 1.1rem; }
+
+  /* ══ CAROUSEL MÉDIAS ══ */
+  .media-section { margin-bottom: 2.2rem; }
+  .media-carousel-track {
+    display: flex; gap: .75rem;
+    overflow-x: auto; scroll-snap-type: x mandatory;
+    padding-bottom: .6rem; -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .media-carousel-track::-webkit-scrollbar { display: none; }
+  .media-carte {
+    flex: 0 0 148px; height: 196px; border-radius: 14px; overflow: hidden;
+    scroll-snap-align: start; position: relative;
+    background: #1e3824; border: 1px solid var(--line);
+    cursor: pointer; transition: transform .18s, box-shadow .18s;
+    text-decoration: none; display: block;
+  }
+  .media-carte:hover { transform: scale(1.03); box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+  .media-carte img, .media-carte video {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+  .media-carte-overlay {
+    position: absolute; inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,.72) 0%, transparent 55%);
+    padding: .7rem .75rem; display: flex; flex-direction: column; justify-content: flex-end;
+    color: #fff;
+  }
+  .media-carte-type {
+    font-size: .6rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em;
+    background: rgba(255,255,255,.18); border-radius: 999px;
+    padding: .18rem .55rem; align-self: flex-start; margin-bottom: .4rem;
+    backdrop-filter: blur(4px);
+  }
+  .media-carte-type.video-qdj { background: rgba(225,164,59,.35); }
+  .media-carte-type.lien-musique { background: rgba(70,180,120,.3); }
+  .media-carte-type.lien-balado { background: rgba(100,130,220,.3); }
+  .media-carte-label {
+    font-size: .78rem; font-weight: 600; line-height: 1.3;
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  }
+  .media-play-btn {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    width: 44px; height: 44px; border-radius: 50%;
+    background: rgba(255,255,255,.9); display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem; box-shadow: 0 2px 10px rgba(0,0,0,.2);
+    transition: transform .15s;
+  }
+  .media-carte:hover .media-play-btn { transform: translate(-50%,-50%) scale(1.1); }
+  .media-carte-vide {
+    flex: 0 0 148px; height: 196px; border-radius: 14px; scroll-snap-align: start;
+    background: var(--or-pale); border: 2px dashed #e8d5a3;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: .4rem; cursor: pointer; color: #7a5c1e; text-align: center; padding: .8rem;
+    transition: border-color .15s; font-size: .8rem;
+  }
+  .media-carte-vide:hover { border-color: var(--or); }
+  .media-carte-vide span { font-size: 1.5rem; }
+  .media-vide-bg {
+    flex: 0 0 148px; height: 196px; border-radius: 14px; scroll-snap-align: start;
+    background: linear-gradient(135deg, #1e3824, #2a4a30);
+    display: flex; align-items: center; justify-content: center;
+    color: rgba(255,255,255,.25); font-size: 2rem;
+  }
+
+  /* Modal vidéo */
+  .media-modal {
+    display: none; position: fixed; inset: 0; z-index: 1000;
+    background: rgba(0,0,0,.88); align-items: center; justify-content: center;
+    padding: 1.2rem;
+  }
+  .media-modal.actif { display: flex; }
+  .media-modal-inner {
+    position: relative; max-width: 680px; width: 100%;
+    border-radius: 14px; overflow: hidden;
+  }
+  .media-modal-inner video { width: 100%; display: block; max-height: 80vh; }
+  .media-modal-fermer {
+    position: absolute; top: .6rem; right: .6rem;
+    background: rgba(0,0,0,.55); border: none; color: #fff;
+    width: 34px; height: 34px; border-radius: 50%; font-size: 1.1rem;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
 </style>
 {% endblock %}
 
 {% block content %}
 
-<!-- ── Bannière ── -->
+<!-- ══ BANNIÈRE ══ -->
 <div class="portrait-banniere" id="banniere-el"
   {% if profil.photo_banniere %}style="background-image: url('{{ profil.photo_banniere.url }}')"{% endif %}>
   {% if est_moi %}
@@ -339,11 +471,13 @@
 
 <div class="portrait-wrap">
 
-  <!-- ── Héro ── -->
+  <!-- ══ HÉRO ══ -->
   <div class="portrait-hero">
+
+    <!-- Avatar -->
     <div class="portrait-avatar-wrap">
       {% if profil.photo %}
-        <img class="portrait-avatar" src="{{ profil.photo.url }}" alt="Photo de {{ profil.nom_artiste|default:pionnier.username }}" id="avatar-img">
+        <img class="portrait-avatar" src="{{ profil.photo.url }}" alt="{{ profil.nom_artiste|default:pionnier.username }}" id="avatar-img">
       {% else %}
         <div class="portrait-avatar-defaut" id="avatar-defaut">{{ profil.nom_artiste|default:pionnier.first_name|default:pionnier.username|first|upper }}</div>
       {% endif %}
@@ -353,70 +487,152 @@
       {% endif %}
     </div>
 
-    {% if profil.photo_action %}
-    <div class="portrait-photo-action-wrap">
-      <img class="portrait-photo-action" src="{{ profil.photo_action.url }}" alt="{{ profil.nom_artiste|default:pionnier.username }} en action">
+    <!-- Photo en action -->
+    <div class="portrait-action-wrap">
+      {% if profil.photo_action %}
+        <img class="portrait-action-img" src="{{ profil.photo_action.url }}" alt="{{ profil.nom_artiste|default:pionnier.username }} en action" id="action-img">
+        {% if est_moi %}
+          <button class="btn-camera btn-camera-action" onclick="document.getElementById('input-action').click()" title="Changer la photo en action">📷</button>
+        {% endif %}
+      {% elif est_moi %}
+        <div class="portrait-action-vide" onclick="document.getElementById('input-action').click()" title="Ajouter une photo en action">
+          <span>📸</span>
+          En action
+        </div>
+      {% endif %}
+      {% if est_moi %}
+        <input type="file" id="input-action" accept="image/jpeg,image/png,image/webp" style="display:none">
+      {% endif %}
     </div>
-    {% endif %}
 
+    <!-- Nom + stats -->
     <div class="portrait-ident">
       <h1 class="portrait-nom">{{ profil.nom_artiste|default:pionnier.first_name|default:pionnier.username }}</h1>
       {% if profil.village %}<p class="portrait-lieu">{{ profil.village }}</p>{% endif %}
-
-      <!-- Stats style carte de hockey -->
       {% with g=hud.nb_garants q=hud.nb_qdj c=hud.nb_conversations %}
       {% if g or q or c %}
       <div class="portrait-stats">
-        {% if g %}<div class="portrait-stat"><span class="portrait-stat-chiffre">{{ g }}</span><span class="portrait-stat-label">Garant{% if g != 1 %}s{% endif %}</span></div>{% endif %}
-        {% if q %}<div class="portrait-stat"><span class="portrait-stat-chiffre">{{ q }}</span><span class="portrait-stat-label">Réponses QDJ</span></div>{% endif %}
-        {% if c %}<div class="portrait-stat"><span class="portrait-stat-chiffre">{{ c }}</span><span class="portrait-stat-label">Conversations</span></div>{% endif %}
+        {% if g %}<div class="portrait-stat"><span class="portrait-stat-chiffre {% if not g %}zero{% endif %}">{{ g }}</span><span class="portrait-stat-label">Garant{% if g != 1 %}s{% endif %}</span></div>{% endif %}
+        {% if q %}<div class="portrait-stat"><span class="portrait-stat-chiffre {% if not q %}zero{% endif %}">{{ q }}</span><span class="portrait-stat-label">QDJ</span></div>{% endif %}
+        {% if c %}<div class="portrait-stat"><span class="portrait-stat-chiffre {% if not c %}zero{% endif %}">{{ c }}</span><span class="portrait-stat-label">Conversations</span></div>{% endif %}
       </div>
       {% endif %}
       {% endwith %}
     </div>
   </div>
 
-  <!-- ── Corps ── -->
+  <!-- ══ BARRE DE COMPLÉTION (est_moi seulement) ══ -->
+  {% if est_moi and pourcentage < 100 %}
+  <div class="completion-wrap">
+    <div class="completion-pct">{{ pourcentage }}%</div>
+    <div class="completion-droite">
+      <div class="completion-barre-fond">
+        <div class="completion-barre-fill" style="width:{{ pourcentage }}%"></div>
+      </div>
+      {% if prochaine_etape %}
+      <p class="completion-hint">
+        Prochaine étape : <a href="/onboarding/" class="completion-lien">{{ prochaine_etape.1 }}</a>
+      </p>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- ══ CORPS ══ -->
   <div class="portrait-corps">
 
-    <!-- ── Colonne principale ── -->
+    <!-- Colonne principale -->
     <div>
 
-      <!-- A. Identité — phrase identitaire -->
+      <!-- Phrase identitaire -->
       {% if profil.offre_culturelle %}
       <div class="portrait-accroche">{{ profil.offre_culturelle }}</div>
       {% endif %}
 
-      <!-- D. Casquettes + C. Spécialités -->
-      {% if casquettes_tags %}
-      <div class="portrait-casquettes">
-        {% for tag in casquettes_tags %}
-        <span class="portrait-casquette">{{ tag }}</span>
-        {% endfor %}
+      <!-- D. Casquettes & C. Spécialités -->
+      {% if casquettes_tags or specialites_tags %}
+      <div class="portrait-roles">
+        {% if casquettes_tags %}
+        <div class="portrait-casquettes">
+          {% for tag in casquettes_tags %}<span class="portrait-casquette">{{ tag }}</span>{% endfor %}
+        </div>
+        {% endif %}
+        {% if specialites_tags %}
+        <div class="portrait-specialites" {% if casquettes_tags %}style="margin-top:.5rem"{% endif %}>
+          {% for tag in specialites_tags %}<span class="portrait-specialite">{{ tag }}</span>{% endfor %}
+        </div>
+        {% endif %}
       </div>
-      {% endif %}
-      {% if specialites_tags %}
-      <div class="portrait-specialites">
-        {% for tag in specialites_tags %}
-        <span class="portrait-specialite">{{ tag }}</span>
-        {% endfor %}
-      </div>
-      {% elif casquettes_tags %}
-      <div style="margin-bottom:2rem;"></div>
       {% endif %}
 
-      <!-- B. Mon histoire (bio + expérience) -->
+      <!-- F. Carousel médias -->
+      {% with has_videos=reponses_qdj|length has_liens=liens|length %}
+      {% if has_videos or has_liens or est_moi %}
+      <div class="media-section">
+        <span class="portrait-section-label">Mes créations</span>
+        <div class="media-carousel-track" id="media-carousel">
+
+          {% for rep in reponses_qdj %}{% if rep.video %}
+          <div class="media-carte" onclick="ouvrirMedia('{{ rep.video.url }}')">
+            {% if rep.thumbnail %}
+              <img src="{{ rep.thumbnail.url }}" alt="">
+            {% else %}
+              <div style="background:linear-gradient(135deg,#1e3824,#3b5d42);width:100%;height:100%"></div>
+            {% endif %}
+            <div class="media-play-btn">▶</div>
+            <div class="media-carte-overlay">
+              <span class="media-carte-type video-qdj">QDJ</span>
+              <span class="media-carte-label">{{ rep.question_texte|truncatechars:48 }}</span>
+            </div>
+          </div>
+          {% endif %}{% endfor %}
+
+          {% for lien in liens %}
+          {% if lien.type == "video" or lien.type == "musique" or lien.type == "balado" %}
+          <a class="media-carte" href="{{ lien.url }}" target="_blank" rel="noopener">
+            <div style="background:linear-gradient(135deg,#1a2e1e,#2a4a30);width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:2.4rem;">
+              {% if lien.type == "video" %}🎬{% elif lien.type == "musique" %}🎵{% else %}🎙{% endif %}
+            </div>
+            <div class="media-carte-overlay">
+              <span class="media-carte-type lien-{{ lien.type }}">{{ lien.type }}</span>
+              <span class="media-carte-label">{{ lien.label|default:lien.url|truncatechars:36 }}</span>
+            </div>
+          </a>
+          {% elif lien.type == "substack" or lien.type == "site" %}
+          <a class="media-carte" href="{{ lien.url }}" target="_blank" rel="noopener" style="background:#f8f5ed">
+            <div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:2.4rem;">
+              {% if lien.type == "substack" %}✉️{% else %}🌐{% endif %}
+            </div>
+            <div class="media-carte-overlay">
+              <span class="media-carte-type" style="background:rgba(0,0,0,.35)">{{ lien.type }}</span>
+              <span class="media-carte-label">{{ lien.label|default:lien.url|truncatechars:36 }}</span>
+            </div>
+          </a>
+          {% endif %}
+          {% endfor %}
+
+          {% if est_moi %}
+          <a href="/reglages/?section=agence" class="media-carte-vide" title="Ajouter une création">
+            <span>+</span>
+            Ajouter une création
+          </a>
+          {% endif %}
+
+        </div>
+      </div>
+      {% endif %}
+      {% endwith %}
+
+      <!-- B. Mon histoire -->
       {% if profil.bio_courte or profil.experience %}
       <div class="portrait-section">
         <span class="portrait-section-label">Mon histoire</span>
-
         {% if profil.bio_courte %}
         <div class="portrait-about-bloc">
           <h3>Parcours</h3>
           <p>{{ profil.bio_courte }}</p>
         </div>
         {% endif %}
-
         {% if profil.experience %}
         <div class="portrait-about-bloc">
           <h3>Ce que j'apporte</h3>
@@ -426,15 +642,13 @@
       </div>
       {% endif %}
 
-      <!-- B. Mon univers (passions) -->
+      <!-- B. Mon univers -->
       {% if passions_tags or profil.passions %}
       <div class="portrait-section">
         <span class="portrait-section-label">Mon univers</span>
         {% if passions_tags %}
-        <div class="portrait-tags">
-          {% for tag in passions_tags %}
-          <span class="portrait-tag">{{ tag }}</span>
-          {% endfor %}
+        <div class="univers-tags">
+          {% for tag in passions_tags %}<span class="univers-tag">{{ tag }}</span>{% endfor %}
         </div>
         {% else %}
         <p>{{ profil.passions }}</p>
@@ -457,6 +671,12 @@
         <div class="engagement-grille">
           {% for eng in engagements %}
           <span class="engagement-puce">
+            {% if eng.type == "musique" %}<span class="engagement-icone">🎵</span>
+            {% elif eng.type == "art" %}<span class="engagement-icone">🎨</span>
+            {% elif eng.type == "entreprise" %}<span class="engagement-icone">🏗</span>
+            {% elif eng.type == "communauté" or eng.type == "communaute" %}<span class="engagement-icone">🌿</span>
+            {% elif eng.type == "éducation" or eng.type == "education" %}<span class="engagement-icone">📚</span>
+            {% else %}<span class="engagement-icone">✦</span>{% endif %}
             {{ eng.nom }}{% if eng.type %}<span class="engagement-type">· {{ eng.type }}</span>{% endif %}
           </span>
           {% endfor %}
@@ -471,7 +691,12 @@
         <div class="liens-liste">
           {% for lien in liens %}
           <a href="{{ lien.url }}" target="_blank" rel="noopener" class="lien-bouton">
-            {% if lien.type == "video" %}🎬{% elif lien.type == "balado" %}🎙{% elif lien.type == "musique" %}🎵{% elif lien.type == "site" %}🌐{% else %}🔗{% endif %}
+            {% if lien.type == "video" %}🎬
+            {% elif lien.type == "balado" %}🎙
+            {% elif lien.type == "musique" %}🎵
+            {% elif lien.type == "site" %}🌐
+            {% elif lien.type == "substack" %}✉️
+            {% else %}🔗{% endif %}
             {{ lien.label|default:lien.url|truncatechars:30 }}
           </a>
           {% endfor %}
@@ -481,10 +706,27 @@
 
       <!-- Profil vide -->
       {% if not profil.bio_courte and not profil.passions and not profil.experience and not profil.offre_culturelle and not profil.relations_cherchees and not casquettes_tags and not specialites_tags %}
-      <p style="color:var(--ink-soft);font-size:.9rem;font-style:italic;">Ce pionnier n'a pas encore complété son portrait.</p>
+        {% if est_moi %}
+        <div style="background:var(--or-pale);border:1px solid #e8d5a3;border-radius:12px;padding:1.5rem;text-align:center;margin-bottom:2rem;">
+          <p style="font-family:'Fraunces',serif;font-size:1.05rem;color:#7a5c1e;margin:0 0 .8rem;">Ton portrait est encore vide.</p>
+          <p style="font-size:.88rem;color:var(--ink-soft);margin:0 0 1rem;">Commence par quelques mots — les autres pionniers veulent te découvrir.</p>
+          <a href="/onboarding/" style="display:inline-block;padding:.6rem 1.2rem;background:var(--or);color:#fff;border-radius:8px;font-weight:600;font-size:.88rem;text-decoration:none;">Compléter mon portrait →</a>
+        </div>
+        {% else %}
+        <p style="color:var(--ink-soft);font-size:.9rem;font-style:italic;">Ce pionnier n'a pas encore complété son portrait.</p>
+        {% endif %}
       {% endif %}
 
-      <!-- H. Ce qu'on dit de lui — témoignages -->
+      <!-- Ornement -->
+      {% if vouches_avec_message or reponses_qdj %}
+      <div class="portrait-ornement">
+        <svg width="18" height="18" viewBox="35 55 30 30" fill="none">
+          <circle stroke="#E1A43B" stroke-width="3.96" cx="50" cy="70.5" r="9.75"/>
+        </svg>
+      </div>
+      {% endif %}
+
+      <!-- H. Témoignages -->
       {% if vouches_avec_message %}
       <div class="portrait-section">
         <span class="portrait-section-label">Ce qu'on dit de {{ profil.nom_artiste|default:pionnier.first_name|default:"lui" }}</span>
@@ -498,9 +740,7 @@
               {% else %}
                 <div class="temoignage-auteur-defaut">{{ v.source.profile.nom_artiste|default:v.source.first_name|default:v.source.username|first|upper }}</div>
               {% endif %}
-              <a href="/p/{{ v.source.username }}/" style="color:inherit;text-decoration:none;font-weight:600;">
-                {{ v.source.profile.nom_artiste|default:v.source.first_name|default:v.source.username }}
-              </a>
+              <a href="/p/{{ v.source.username }}/" style="color:inherit;text-decoration:none;font-weight:600;">{{ v.source.profile.nom_artiste|default:v.source.first_name|default:v.source.username }}</a>
               {% if v.source.profile.village %}· {{ v.source.profile.village }}{% endif %}
             </div>
           </blockquote>
@@ -509,7 +749,7 @@
       </div>
       {% endif %}
 
-      <!-- I. Activité — Réponses QDJ -->
+      <!-- I. Questions du jour -->
       {% if reponses_qdj %}
       <div class="portrait-section">
         <span class="portrait-section-label">Questions du jour</span>
@@ -521,15 +761,13 @@
           </div>
           {% endfor %}
         </div>
-        <a href="/questions/?user={{ pionnier.username }}" style="display:inline-block;margin-top:.7rem;font-size:.82rem;color:var(--accent);">
-          Voir toutes les réponses →
-        </a>
+        <a href="/questions/?user={{ pionnier.username }}" style="display:inline-block;margin-top:.7rem;font-size:.82rem;color:var(--accent);">Voir toutes les réponses →</a>
       </div>
       {% endif %}
 
     </div>
 
-    <!-- ── Sidebar ── -->
+    <!-- ══ SIDEBAR ══ -->
     <div class="portrait-sidebar">
       <div class="sidebar-carte">
         <div class="badge-pionnier">Pionnier Néovillage</div>
@@ -538,15 +776,9 @@
         {% with g=hud.nb_garants t=hud.nb_temoignages q=hud.nb_qdj %}
         {% if g or t or q %}
         <div class="hud-row">
-          {% if g %}
-          <div class="hud-item"><strong>{{ g }}</strong>garant{% if g != 1 %}s{% endif %}</div>
-          {% endif %}
-          {% if t %}
-          <div class="hud-item"><strong>{{ t }}</strong>témoignage{% if t != 1 %}s{% endif %}</div>
-          {% endif %}
-          {% if q %}
-          <div class="hud-item"><strong>{{ q }}</strong>QDJ</div>
-          {% endif %}
+          {% if g %}<div class="hud-item"><strong>{{ g }}</strong>garant{% if g != 1 %}s{% endif %}</div>{% endif %}
+          {% if t %}<div class="hud-item"><strong>{{ t }}</strong>témoignage{% if t != 1 %}s{% endif %}</div>{% endif %}
+          {% if q %}<div class="hud-item"><strong>{{ q }}</strong>QDJ</div>{% endif %}
         </div>
         {% endif %}
         {% endwith %}
@@ -557,20 +789,17 @@
             <a href="/onboarding/" class="btn-portrait-secondaire">Modifier mon portrait</a>
           {% elif est_connecte %}
             <a href="/messages/{{ pionnier.username }}/" class="btn-portrait-primaire">💬 Envoyer un message</a>
-            <button class="btn-vouch {% if j_ai_vouche %}btn-vouch--actif{% endif %}"
-                    id="btn-vouch" onclick="toggleVouch()">
+            <button class="btn-vouch {% if j_ai_vouche %}btn-vouch--actif{% endif %}" id="btn-vouch" onclick="toggleVouch()">
               <span id="vouch-texte">{% if j_ai_vouche %}✓ Tu as vouchi{% else %}✦ Vouch{% endif %}</span>
             </button>
           {% endif %}
           <a href="/questions/?user={{ pionnier.username }}" class="btn-portrait-secondaire">✦ Questions du jour</a>
           <button class="btn-portrait-secondaire" onclick="partager()">↑ Partager</button>
         </div>
-        {% if est_moi %}
-          <p class="upload-msg" id="msg-upload"></p>
-        {% endif %}
+        {% if est_moi %}<p class="upload-msg" id="msg-upload"></p>{% endif %}
       </div>
 
-      <!-- Garants (avatars) -->
+      <!-- Garants -->
       {% if nb_vouches > 0 or est_connecte %}
       <div class="sidebar-carte vouch-carte">
         <div class="vouch-titre">
@@ -579,19 +808,15 @@
         </div>
         {% if vouches %}
         <div class="vouch-avatars">
-          {% for v in vouches %}
-            {% with vp=v.source.profile %}
-            <a href="/p/{{ v.source.username }}/" title="{{ vp.nom_artiste|default:v.source.username }}">
-              {% if vp.photo %}
-                <img class="vouch-avatar" src="{{ vp.photo.url }}" alt="">
-              {% else %}
-                <div class="vouch-avatar vouch-avatar-defaut">
-                  {{ vp.nom_artiste|default:v.source.first_name|default:v.source.username|first|upper }}
-                </div>
-              {% endif %}
-            </a>
-            {% endwith %}
-          {% endfor %}
+          {% for v in vouches %}{% with vp=v.source.profile %}
+          <a href="/p/{{ v.source.username }}/" title="{{ vp.nom_artiste|default:v.source.username }}">
+            {% if vp.photo %}
+              <img class="vouch-avatar" src="{{ vp.photo.url }}" alt="">
+            {% else %}
+              <div class="vouch-avatar vouch-avatar-defaut">{{ vp.nom_artiste|default:v.source.first_name|default:v.source.username|first|upper }}</div>
+            {% endif %}
+          </a>
+          {% endwith %}{% endfor %}
         </div>
         {% endif %}
       </div>
@@ -606,27 +831,19 @@
     </div>
 
   </div>
-  <!-- fin portrait-corps -->
 
 </div>
-<!-- fin portrait-wrap -->
 
+<!-- Pionniers du village -->
 {% if meme_village %}
 <div class="portrait-wrap" style="padding-top:0">
   <div class="portrait-village-section">
-    <span class="portrait-section-label" style="display:block;margin-bottom:1rem;">
-      Autres pionniers de {{ profil.village }}
-    </span>
+    <span class="portrait-section-label" style="display:block;margin-bottom:1rem;">Autres pionniers de {{ profil.village }}</span>
     <div class="village-grille">
       {% for p in meme_village %}
       <a class="village-carte" href="/p/{{ p.user.username }}/">
-        {% if p.photo %}
-          <img class="village-avatar" src="{{ p.photo.url }}" alt="">
-        {% else %}
-          <div class="village-avatar village-avatar-defaut">
-            {{ p.nom_artiste|default:p.user.first_name|default:p.user.username|first|upper }}
-          </div>
-        {% endif %}
+        {% if p.photo %}<img class="village-avatar" src="{{ p.photo.url }}" alt="">
+        {% else %}<div class="village-avatar village-avatar-defaut">{{ p.nom_artiste|default:p.user.first_name|default:p.user.username|first|upper }}</div>{% endif %}
         <div class="village-nom">{{ p.nom_artiste|default:p.user.first_name|default:p.user.username }}</div>
         {% if p.bio_courte %}<div class="village-bio">{{ p.bio_courte|truncatechars:60 }}</div>{% endif %}
       </a>
@@ -636,21 +853,23 @@
 </div>
 {% endif %}
 
+<!-- Modal vidéo QDJ -->
+<div class="media-modal" id="media-modal" onclick="if(event.target===this)fermerMedia()">
+  <div class="media-modal-inner">
+    <video id="media-modal-video" controls playsinline></video>
+    <button class="media-modal-fermer" onclick="fermerMedia()">✕</button>
+  </div>
+</div>
+
 <script>
 function getCsrf() {
   return document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith('csrftoken='))?.split('=')[1] || '';
 }
-
 function partager() {
   const url = window.location.href;
-  if (navigator.share) {
-    navigator.share({ title: document.title, url });
-  } else if (navigator.clipboard) {
-    navigator.clipboard.writeText(url);
-    afficherMsg('Lien copié !');
-  }
+  if (navigator.share) navigator.share({ title: document.title, url });
+  else if (navigator.clipboard) { navigator.clipboard.writeText(url); afficherMsg('Lien copié !'); }
 }
-
 function afficherMsg(txt) {
   const el = document.getElementById('msg-upload');
   if (el) { el.textContent = txt; setTimeout(() => el.textContent = '', 3000); }
@@ -673,17 +892,32 @@ async function toggleVouch() {
       texte.textContent = _jaiVouche ? '✓ Tu as vouchi' : '✦ Vouch';
       if (compteur) compteur.textContent = d.nb_vouches;
     }
-  } finally {
-    btn.classList.remove('btn-vouch--chargement');
-  }
+  } finally { btn.classList.remove('btn-vouch--chargement'); }
 }
 {% endif %}
 
+// Modal vidéo
+function ouvrirMedia(url) {
+  const modal = document.getElementById('media-modal');
+  const vid = document.getElementById('media-modal-video');
+  if (!modal || !vid) return;
+  vid.src = url;
+  modal.classList.add('actif');
+  vid.play().catch(() => {});
+}
+function fermerMedia() {
+  const modal = document.getElementById('media-modal');
+  const vid = document.getElementById('media-modal-video');
+  if (vid) { vid.pause(); vid.src = ''; }
+  if (modal) modal.classList.remove('actif');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fermerMedia(); });
+
 {% if est_moi %}
+// Photo de profil
 document.getElementById('input-photo').addEventListener('change', async function() {
   if (!this.files[0]) return;
-  const fd = new FormData();
-  fd.append('photo', this.files[0]);
+  const fd = new FormData(); fd.append('photo', this.files[0]);
   afficherMsg('Envoi en cours…');
   const r = await fetch('/api/profil/photo/', { method: 'POST', headers: {'X-CSRFToken': getCsrf()}, body: fd });
   const d = await r.json();
@@ -693,28 +927,42 @@ document.getElementById('input-photo').addEventListener('change', async function
     const def = document.getElementById('avatar-defaut');
     if (img) img.src = d.url + '?t=' + Date.now();
     else if (def) {
-      const newImg = document.createElement('img');
-      newImg.className = 'portrait-avatar'; newImg.id = 'avatar-img'; newImg.src = d.url;
-      def.replaceWith(newImg);
+      const n = document.createElement('img'); n.className = 'portrait-avatar'; n.id = 'avatar-img'; n.src = d.url;
+      def.replaceWith(n);
     }
-  } else {
-    afficherMsg(d.erreur || 'Erreur lors de l\'envoi');
-  }
+  } else afficherMsg(d.erreur || 'Erreur');
 });
 
+// Photo en action
+document.getElementById('input-action').addEventListener('change', async function() {
+  if (!this.files[0]) return;
+  const fd = new FormData(); fd.append('photo_action', this.files[0]);
+  afficherMsg('Envoi en cours…');
+  const r = await fetch('/api/profil/photo-action/', { method: 'POST', headers: {'X-CSRFToken': getCsrf()}, body: fd });
+  const d = await r.json();
+  if (d.ok) {
+    afficherMsg('Photo en action mise à jour ✓');
+    const img = document.getElementById('action-img');
+    const vide = document.querySelector('.portrait-action-vide');
+    if (img) { img.src = d.url + '?t=' + Date.now(); }
+    else if (vide) {
+      const n = document.createElement('img');
+      n.className = 'portrait-action-img'; n.id = 'action-img'; n.src = d.url;
+      n.alt = 'En action';
+      vide.replaceWith(n);
+    }
+  } else afficherMsg(d.erreur || 'Erreur');
+});
+
+// Bannière
 document.getElementById('input-banniere').addEventListener('change', async function() {
   if (!this.files[0]) return;
-  const fd = new FormData();
-  fd.append('banniere', this.files[0]);
+  const fd = new FormData(); fd.append('banniere', this.files[0]);
   afficherMsg('Envoi en cours…');
   const r = await fetch('/api/profil/banniere/', { method: 'POST', headers: {'X-CSRFToken': getCsrf()}, body: fd });
   const d = await r.json();
-  if (d.ok) {
-    afficherMsg('Bannière mise à jour ✓');
-    document.getElementById('banniere-el').style.backgroundImage = `url('${d.url}?t=${Date.now()}')`;
-  } else {
-    afficherMsg(d.erreur || 'Erreur lors de l\'envoi');
-  }
+  if (d.ok) { afficherMsg('Bannière mise à jour ✓'); document.getElementById('banniere-el').style.backgroundImage = `url('${d.url}?t=${Date.now()}')`; }
+  else afficherMsg(d.erreur || 'Erreur');
 });
 {% endif %}
 </script>

@@ -14,7 +14,7 @@ from django.views.decorators.http import require_http_methods
 from config.nextcloud import (nouvelles_groupe, sur_la_table, ecrire_dans_voute,
                               creer_voute_pioneer, creer_dossier_dans_voute, deposer_dans_voute,
                               VouteAdapter)
-from .models import UserProfile, Notification, Vouch, Conversation, MessageDirect, ReponseQDJ, QUESTIONS_QDJ
+from .models import UserProfile, Notification, Vouch, Conversation, MessageDirect, ReponseQDJ, QUESTIONS_QDJ, Evenement
 
 PIONNIER_ROOM = "b5zpbo3j"
 
@@ -144,6 +144,64 @@ def _profil_vers_md(profile) -> str:
     return "\n".join(lignes)
 
 
+def _ecrire_alma_contexte(user):
+    """Met à jour alma-contexte.md dans la voûte — mémoire persistante d'Alma pour ce pionnier."""
+    try:
+        profile = user.profile
+    except Exception:
+        return
+    if not profile.nc_username or not profile.voute_initialisee:
+        return
+    from django.utils.timezone import localdate
+    from profiles.models import Vouch, ReponseQDJ
+    aujourd_hui = localdate().isoformat()
+    nb_vouches = Vouch.objects.filter(cible=user).count()
+    reponses = list(ReponseQDJ.objects.filter(user=user, publie=True).values_list('question_id', 'citation')[:10])
+
+    md = f"""---
+type: alma-contexte
+mis_a_jour: {aujourd_hui}
+---
+
+# Contexte Alma — {profile.nom_artiste or user.username}
+
+## Identité
+- **Nom** : {profile.nom_artiste or user.username}
+- **Village** : {profile.village or '—'}
+- **Bio** : {profile.bio_courte or '—'}
+
+## Ce qu'il/elle est
+- **Casquettes** : {profile.casquettes or '—'}
+- **Spécialités** : {profile.specialites or '—'}
+- **Peut enseigner** : {profile.peut_enseigner or '—'}
+
+## Ce qu'il/elle cherche
+{profile.je_cherche or profile.relations_cherchees or '—'}
+
+## Ce qu'il/elle offre
+{profile.offre_culturelle or '—'}
+
+## Ce qui l'anime
+{profile.passions or '—'}
+
+## Son parcours
+{profile.experience or '—'}
+
+## Indicateurs de présence
+- Garants : {nb_vouches}
+- Réponses QDJ publiées : {len(reponses)}
+
+## Réponses aux Questions du jour
+"""
+    for qid, citation in reponses:
+        if citation:
+            md += f"- **{qid}** : « {citation} »\n"
+
+    adapter = VouteAdapter(profile)
+    adapter.creer_dossier("Almanak")
+    adapter.ecrire("Almanak/alma-contexte.md", md)
+
+
 def _notifier(destinataires, type_notif, texte, lien=""):
     Notification.objects.bulk_create([
         Notification(user=u, type=type_notif, texte=texte, lien=lien)
@@ -167,7 +225,10 @@ def notifier_nouveau_pionnier(nouveau_user):
 
 @login_required
 def profil(request):
+    from django.utils import timezone as _tz
     profile = _profil(request.user)
+    profile.derniere_activite = _tz.now()
+    profile.save(update_fields=['derniere_activite'])
     pionniers_recents = (
         UserProfile.objects
         .filter(onboarding_etape__gte=1)
@@ -278,6 +339,29 @@ def profil_public(request, username):
         .filter(user=pionnier, publie=True)
         .order_by('-created')[:5]
     )
+    pourcentage = profil_obj.pourcentage_profil()
+    # Prochaine étape suggérée pour compléter le profil (visible uniquement pour est_moi)
+    prochaine_etape = None
+    if est_moi and pourcentage < 100:
+        if not profil_obj.photo:
+            prochaine_etape = ("photo", "Ajoute une photo de profil")
+        elif not profil_obj.photo_action:
+            prochaine_etape = ("photo_action", "Ajoute une photo « en action »")
+        elif not profil_obj.bio_courte:
+            prochaine_etape = ("bio", "Raconte ton parcours en quelques mots")
+        elif not profil_obj.casquettes:
+            prochaine_etape = ("casquettes", "Quels rôles portes-tu dans la vie ?")
+        elif not profil_obj.specialites:
+            prochaine_etape = ("specialites", "Quelles sont tes spécialités ?")
+        elif not profil_obj.passions:
+            prochaine_etape = ("passions", "Qu'est-ce qui t'anime ?")
+        elif not profil_obj.offre_culturelle:
+            prochaine_etape = ("offre", "Dis en une phrase ce que tu apportes")
+    peut_enseigner_tags = profil_obj.peut_enseigner_liste()
+    og_title = profil_obj.nom_artiste or pionnier.username
+    og_description = profil_obj.bio_courte or profil_obj.offre_culturelle or f"Pionnier du réseau Almanak — {profil_obj.village or 'Québec'}"
+    og_image = request.build_absolute_uri(profil_obj.photo.url) if profil_obj.photo else ""
+
     return render(request, "profil_public.html", {
         "pionnier": pionnier,
         "profil": profil_obj,
@@ -288,6 +372,7 @@ def profil_public(request, username):
         "passions_tags": passions_tags,
         "casquettes_tags": casquettes_tags,
         "specialites_tags": specialites_tags,
+        "peut_enseigner_tags": peut_enseigner_tags,
         "engagements": profil_obj.engagements or [],
         "liens": profil_obj.liens or [],
         "hud": profil_obj.hud(),
@@ -297,6 +382,11 @@ def profil_public(request, username):
         "nb_vouches": nb_vouches,
         "j_ai_vouche": j_ai_vouche,
         "reponses_qdj": reponses_qdj,
+        "pourcentage": pourcentage,
+        "prochaine_etape": prochaine_etape,
+        "og_title": og_title,
+        "og_description": og_description,
+        "og_image": og_image,
     })
 
 
@@ -591,15 +681,39 @@ def api_envoyer_message(request, username):
 
 
 def pionniers(request):
-    profils = (
+    qs = (
         UserProfile.objects
         .filter(onboarding_etape__gte=1)
         .select_related("user")
         .order_by("-id")
     )
+    q_specialite = request.GET.get("specialite", "").strip()
+    q_village = request.GET.get("village", "").strip()
+    q_enseigne = request.GET.get("enseigne", "").strip()
+
+    if q_specialite:
+        qs = qs.filter(specialites__icontains=q_specialite)
+    if q_village:
+        qs = qs.filter(village__icontains=q_village)
+    if q_enseigne:
+        qs = qs.filter(peut_enseigner__icontains=q_enseigne)
+
+    villages = (
+        UserProfile.objects
+        .filter(onboarding_etape__gte=1)
+        .exclude(village="")
+        .values_list("village", flat=True)
+        .distinct()
+        .order_by("village")
+    )
+
     return render(request, "pionniers.html", {
-        "profils": profils,
+        "profils": qs,
         "est_connecte": request.user.is_authenticated,
+        "q_specialite": q_specialite,
+        "q_village": q_village,
+        "q_enseigne": q_enseigne,
+        "villages": villages,
     })
 
 
@@ -711,7 +825,7 @@ def reglages(request):
             if profile.nc_externe_url and profile.nc_externe_token and not profile.voute_initialisee:
                 from config.nextcloud import VouteAdapter
                 adapter = VouteAdapter(profile)
-                if adapter.creer_structure():
+                if adapter.creer_structure(prenom=request.user.first_name):
                     profile.voute_initialisee = True
                     profile.save()
             flash.success(request, "Voûte externe enregistrée.")
@@ -721,6 +835,8 @@ def reglages(request):
             import json as _json
             profile.casquettes = request.POST.get("casquettes", "").strip()[:300]
             profile.specialites = request.POST.get("specialites", "").strip()[:300]
+            profile.peut_enseigner = request.POST.get("peut_enseigner", "").strip()[:300]
+            profile.je_cherche = request.POST.get("je_cherche", "").strip()[:500]
             try:
                 profile.engagements = _json.loads(request.POST.get("engagements", "[]"))
             except Exception:
@@ -730,6 +846,7 @@ def reglages(request):
             except Exception:
                 profile.liens = []
             profile.save()
+            _ecrire_alma_contexte(request.user)
             flash.success(request, "Profil d'artiste enregistré.")
             return redirect("/reglages/?section=agence")
 
@@ -835,6 +952,10 @@ def repondre_qdj(request):
             rep.save()
 
         _ecrire_qdj_dans_voute(request.user, rep)
+        _ecrire_alma_contexte(request.user)
+        from django.utils import timezone as _tz
+        _profil(request.user).derniere_activite = _tz.now()
+        _profil(request.user).save(update_fields=['derniere_activite'])
 
         flash.success(request, "Réponse publiée ✦")
         return redirect('/questions/')
@@ -861,7 +982,7 @@ def api_voute_lire(request):
     adapter = VouteAdapter(profile)
 
     if not profile.voute_initialisee:
-        ok = adapter.creer_structure()
+        ok = adapter.creer_structure(prenom=request.user.first_name)
         if ok:
             profile.voute_initialisee = True
             profile.save(update_fields=["voute_initialisee"])
@@ -876,6 +997,46 @@ def api_voute_lire(request):
     return JsonResponse({"fichiers": fichiers[:8], "etat": "ok"})
 
 
+def mes_droits(request):
+    return render(request, "mes_droits.html", {
+        "est_connecte": request.user.is_authenticated,
+    })
+
+
+@login_required
+def api_exporter_profil(request):
+    """Exporte le profil du pionnier en JSON (souveraineté — ses données lui appartiennent)."""
+    profile = _profil(request.user)
+    from django.utils.timezone import now as _now
+    data = {
+        "username": request.user.username,
+        "email": request.user.email,
+        "first_name": request.user.first_name,
+        "exporte_le": _now().isoformat(),
+        "profil": {
+            "nom_artiste": profile.nom_artiste,
+            "village": profile.village,
+            "bio_courte": profile.bio_courte,
+            "passions": profile.passions,
+            "experience": profile.experience,
+            "relations_cherchees": profile.relations_cherchees,
+            "offre_culturelle": profile.offre_culturelle,
+            "casquettes": profile.casquettes,
+            "specialites": profile.specialites,
+            "peut_enseigner": profile.peut_enseigner,
+            "je_cherche": profile.je_cherche,
+            "engagements": profile.engagements,
+            "liens": profile.liens,
+        },
+        "stats": profile.hud(),
+        "orenda_score": profile.orenda_score(),
+    }
+    import json as _json
+    response = JsonResponse(data, json_dumps_params={"ensure_ascii": False, "indent": 2})
+    response["Content-Disposition"] = f'attachment; filename="almanak-{request.user.username}.json"'
+    return response
+
+
 @login_required
 @require_http_methods(["POST"])
 def api_voute_init(request):
@@ -884,7 +1045,7 @@ def api_voute_init(request):
     if not profile.nc_username:
         return JsonResponse({"ok": False, "erreur": "Aucun username Nextcloud configuré."}, status=400)
     adapter = VouteAdapter(profile)
-    ok = adapter.creer_structure()
+    ok = adapter.creer_structure(prenom=request.user.first_name)
     if ok:
         profile.voute_initialisee = True
         profile.save(update_fields=["voute_initialisee"])

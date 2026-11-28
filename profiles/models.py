@@ -52,13 +52,25 @@ class UserProfile(models.Model):
     # Champ privé (jamais affiché publiquement)
     saboteur = models.TextField(blank=True)
 
+    # Grille d'incarnation — dimensions académie, économie, mécénat
+    peut_enseigner = models.TextField(blank=True)   # CSV : "Guitare, Comptabilité créative"
+    je_cherche = models.TextField(blank=True)       # Ce que le pionnier cherche dans le réseau
+    est_en_vedette = models.BooleanField(default=False)  # Pionnier mis en avant sur la page d'accueil
+    derniere_activite = models.DateTimeField(null=True, blank=True)  # Pour le signal de décrochage
+
+    def peut_enseigner_liste(self):
+        return [t.strip() for t in self.peut_enseigner.split(',') if t.strip()]
+
     def pourcentage_profil(self):
         champs_texte = ['nom_artiste', 'village', 'bio_courte', 'passions',
-                        'experience', 'relations_cherchees', 'offre_culturelle']
+                        'experience', 'relations_cherchees', 'offre_culturelle',
+                        'casquettes', 'specialites', 'peut_enseigner', 'je_cherche']
         remplis = sum(1 for c in champs_texte if getattr(self, c, '').strip())
         if self.photo:
             remplis += 1
-        return int(remplis / 8 * 100)
+        if self.photo_action:
+            remplis += 1
+        return int(remplis / 13 * 100)
 
     def hud(self):
         """Indicateurs de présence réelle pour le HUD du profil public.
@@ -204,6 +216,24 @@ class Notification(models.Model):
 
     def __str__(self):
         return f"[{self.type}] {self.user.username} — {self.texte[:60]}"
+
+
+class Evenement(models.Model):
+    """Rassemblement physique ou virtuel — présence physique et culturelle."""
+    titre = models.CharField(max_length=200)
+    lieu = models.CharField(max_length=200, blank=True)
+    date_debut = models.DateField()
+    lien = models.CharField(max_length=500, blank=True)
+    description = models.CharField(max_length=400, blank=True)
+    cree_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name='evenements_crees')
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['date_debut']
+
+    def __str__(self):
+        return f"{self.date_debut} — {self.titre}"
 
 
 class Vouch(models.Model):
