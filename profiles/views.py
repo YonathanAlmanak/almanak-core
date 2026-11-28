@@ -38,25 +38,6 @@ def _profil(user):
 NC_BASE = "https://atelier.neovillage.org"
 
 
-def _talk_iframe_ok(nc_server: str) -> bool:
-    """Renvoie True si atelier.neovillage.org accepte l'embedding dans un iframe.
-    Résultat mis en cache 1 heure pour éviter la latence à chaque requête."""
-    cache_key = f"talk_iframe_ok_{nc_server}"
-    cached = cache.get(cache_key)
-    if cached is not None:
-        return cached
-    try:
-        r = _http.head(
-            f"https://{nc_server}/apps/spreed/",
-            timeout=3, allow_redirects=True,
-        )
-        xfo = r.headers.get("X-Frame-Options", "").upper()
-        result = "DENY" not in xfo and "SAMEORIGIN" not in xfo
-    except Exception:
-        result = False
-    cache.set(cache_key, result, 3600)
-    return result
-
 
 VOUTE_STRUCTURE = ["1-Inbox", "2-Projects", "3-Casquettes", "4-Resources", "5-Archives"]
 
@@ -243,7 +224,6 @@ def profil(request):
         "pionniers_recents": pionniers_recents,
         "sur_la_table": sur_la_table(),
         "nouvelles_groupe": nouvelles_groupe(PIONNIER_ROOM),
-        "talk_url": f"{NC_BASE}/apps/spreed/#/call/{PIONNIER_ROOM}",
         "talk_room_lien": f"{NC_BASE}/call/{PIONNIER_ROOM}",
         "widgets_caches": widgets_caches,
     })
