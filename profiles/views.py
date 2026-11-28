@@ -12,7 +12,8 @@ from django.shortcuts import get_object_or_404, render, redirect
 from django.views.decorators.http import require_http_methods
 
 from config.nextcloud import (nouvelles_groupe, sur_la_table, ecrire_dans_voute,
-                              creer_voute_pioneer, creer_dossier_dans_voute, deposer_dans_voute)
+                              creer_voute_pioneer, creer_dossier_dans_voute, deposer_dans_voute,
+                              VouteAdapter)
 from .models import UserProfile, Notification, Vouch, Conversation, MessageDirect, ReponseQDJ, QUESTIONS_QDJ
 
 PIONNIER_ROOM = "b5zpbo3j"
@@ -69,13 +70,13 @@ def _ecrire_qdj_dans_voute(user, rep):
     if not profile.nc_username or not profile.voute_initialisee:
         return
 
-    nc = profile.nc_username
+    adapter = VouteAdapter(profile)
     date_str = rep.created.strftime('%Y-%m-%d')
 
     # Dossiers
-    creer_dossier_dans_voute(nc, "Almanak/Questions du jour")
+    adapter.creer_dossier("Almanak/Questions du jour")
     if rep.video:
-        creer_dossier_dans_voute(nc, "Almanak/Questions du jour/videos")
+        adapter.creer_dossier("Almanak/Questions du jour/videos")
 
     # Vidéo — upload binaire
     video_ref = ""
@@ -86,7 +87,7 @@ def _ecrire_qdj_dans_voute(user, rep):
             rep.video.open('rb')
             octets = rep.video.read()
             rep.video.close()
-            if deposer_dans_voute(nc, video_chemin, octets, "video/mp4"):
+            if adapter.deposer(video_chemin, octets, "video/mp4"):
                 video_ref = f"\n[▶ Vidéo](videos/{video_nom})\n"
         except Exception:
             pass
@@ -109,7 +110,7 @@ publie: {"true" if rep.publie else "false"}
     md += video_ref
 
     chemin = f"Almanak/Questions du jour/{date_str} — {rep.question_id}.md"
-    ecrire_dans_voute(nc, chemin, md)
+    adapter.ecrire(chemin, md)
 
 
 def _profil_vers_md(profile) -> str:
@@ -211,7 +212,7 @@ def onboarding(request):
         if prochaine > 8:
             if profile.nc_username:
                 contenu = _profil_vers_md(profile)
-                ecrire_dans_voute(profile.nc_username, "2-Projects/Mon profil Almanak.md", contenu)
+                VouteAdapter(profile).ecrire("Almanak/2-Projects/Mon profil Almanak.md", contenu)
             flash.success(request, "Ton profil est maintenant configuré !")
             return redirect("/profil/")
         return redirect(f"/onboarding/?etape={prochaine}")
@@ -845,3 +846,13 @@ def repondre_qdj(request):
         'toutes_questions': QUESTIONS_QDJ,
         'existante': existante,
     })
+
+
+@login_required
+def api_voute_lire(request):
+    """Retourne les fichiers .md récents dans la voûte du pionnier (JSON)."""
+    profile = _profil(request.user)
+    if not profile.nc_username or not profile.voute_initialisee:
+        return JsonResponse({"fichiers": [], "etat": "non_liee"})
+    fichiers = VouteAdapter(profile).lire_liste("Almanak")
+    return JsonResponse({"fichiers": fichiers[:8], "etat": "ok"})

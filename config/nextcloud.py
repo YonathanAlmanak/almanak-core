@@ -223,6 +223,90 @@ class VouteAdapter:
             logger.warning("VouteAdapter.creer_dossier %s/%s : %s", self.nc_username, dossier, exc)
             return False
 
+    def deposer(self, chemin_relatif, contenu: bytes, content_type: str = "application/octet-stream") -> bool:
+        """Dépose un fichier binaire dans la voûte du pionnier."""
+        if not self.base_url:
+            return False
+        try:
+            resp = requests.put(
+                self._url(chemin_relatif),
+                data=contenu,
+                auth=self._auth,
+                headers={"Content-Type": content_type},
+                timeout=60,
+            )
+            if resp.status_code not in (200, 201, 204):
+                logger.warning("VouteAdapter.deposer %s/%s → HTTP %s",
+                               self.nc_username, chemin_relatif, resp.status_code)
+                return False
+            return True
+        except Exception as exc:
+            logger.warning("VouteAdapter.deposer erreur : %s", exc)
+            return False
+
+    def lire_liste(self, dossier="Almanak", depth="infinity") -> list:
+        """
+        Liste les fichiers .md dans la voûte via PROPFIND WebDAV.
+        Retourne une liste de dicts {nom, chemin, modifie} triée par date desc.
+        Retourne [] si erreur ou PROPFIND non supporté.
+        """
+        if not self.base_url:
+            return []
+        try:
+            import xml.etree.ElementTree as ET
+            import urllib.parse as _up
+            from email.utils import parsedate_to_datetime
+            DAV = "DAV:"
+            url = self._url(dossier) + "/"
+            body = (
+                '<?xml version="1.0"?>'
+                '<d:propfind xmlns:d="DAV:">'
+                '<d:prop><d:displayname/><d:getlastmodified/><d:resourcetype/></d:prop>'
+                '</d:propfind>'
+            )
+            resp = requests.request(
+                "PROPFIND", url,
+                data=body.encode("utf-8"),
+                auth=self._auth,
+                headers={"Content-Type": "application/xml; charset=utf-8", "Depth": depth},
+                timeout=10,
+            )
+            if resp.status_code != 207:
+                logger.warning("VouteAdapter.lire_liste PROPFIND %s → HTTP %s", dossier, resp.status_code)
+                return []
+            root_xml = ET.fromstring(resp.text)
+            prefix = f"/remote.php/dav/files/{_up.quote(self.nc_username, safe='')}/"
+            raw = []
+            for response in root_xml.findall(f"{{{DAV}}}response"):
+                is_collection = response.find(f".//{{{DAV}}}resourcetype/{{{DAV}}}collection") is not None
+                if is_collection:
+                    continue
+                href = response.findtext(f"{{{DAV}}}href", "")
+                displayname = response.findtext(f".//{{{DAV}}}displayname", "")
+                modifie_raw = response.findtext(f".//{{{DAV}}}getlastmodified", "")
+                chemin_relatif = _up.unquote(href[len(prefix):] if href.startswith(prefix) else href)
+                nom = displayname or chemin_relatif.rsplit("/", 1)[-1]
+                if not nom.endswith(".md"):
+                    continue
+                nom_propre = nom[:-3]
+                dt_sort = None
+                date_str = ""
+                if modifie_raw:
+                    try:
+                        dt_sort = parsedate_to_datetime(modifie_raw)
+                        date_str = dt_sort.strftime("%d %b %Y").lstrip("0")
+                    except Exception:
+                        date_str = modifie_raw[:10]
+                raw.append((dt_sort, {"nom": nom_propre, "chemin": chemin_relatif, "modifie": date_str}))
+            raw.sort(
+                key=lambda x: x[0] if x[0] is not None else datetime(1970, 1, 1, tzinfo=timezone.utc),
+                reverse=True,
+            )
+            return [item for _, item in raw]
+        except Exception as exc:
+            logger.warning("VouteAdapter.lire_liste %s : %s", dossier, exc)
+            return []
+
     def creer_structure(self):
         """Crée la structure standard Almanak/ dans la voûte du pionnier."""
         from datetime import datetime, timezone as tz

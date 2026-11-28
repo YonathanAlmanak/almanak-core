@@ -213,6 +213,21 @@
   }
   .voute-ouvrir:hover { text-decoration: underline; }
 
+  /* ── Fichiers de la voûte (widget vivant) ── */
+  .voute-fichiers-liste { margin-bottom: .9rem; }
+  .voute-fichier {
+    display: flex; align-items: baseline; gap: .5rem;
+    padding: .28rem 0; border-bottom: 1px solid var(--line);
+    font-size: .88rem;
+  }
+  .voute-fichier:last-child { border-bottom: none; }
+  .voute-fichier-nom {
+    flex: 1; min-width: 0; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; color: var(--ink);
+  }
+  .voute-fichier-date { font-size: .75rem; color: var(--ink-soft); flex-shrink: 0; }
+  .voute-nb { font-size: .78rem; color: var(--ink-soft); font-weight: 600; margin-bottom: .4rem; }
+
   /* ── Placeholder "bientôt" ── */
   .placeholder-bientot {
     font-size: .88rem; color: var(--ink-soft);
@@ -347,20 +362,15 @@
   <div class="tb-widget {% if not profile.nc_username %}tb-widget--bientot{% endif %}">
     <h2>Ma voûte</h2>
     {% if profile.nc_username %}
-      {% with nc="https://"|add:profile.nc_server %}
-      <div class="voute-dossiers">
-        {% for dossier in voute_dossiers %}
-        <a class="voute-dossier-lien" href="{{ nc }}/apps/files/?dir=/Almanak/{{ dossier }}" target="_blank" rel="noopener">
-          <span class="voute-dossier-icone">{{ dossier|slice:"2:3" }}</span>
-          {{ dossier|slice:"2:" }}
-        </a>
-        {% endfor %}
+      <div id="voute-fichiers" class="voute-fichiers-liste">
+        <p class="nc-vide" style="font-style:italic">Chargement…</p>
       </div>
+      {% with nc="https://"|add:profile.nc_server %}
       <a class="voute-ouvrir" href="{{ nc }}/apps/files/?dir=/Almanak" target="_blank" rel="noopener">Ouvrir ma voûte →</a>
       {% endwith %}
     {% else %}
       <p class="placeholder-bientot">
-        Lie ta voûte Nextcloud dans <a href="/reglages/">les Réglages</a>.
+        Ta voûte est créée automatiquement à l'inscription.
       </p>
     {% endif %}
   </div>
@@ -486,6 +496,34 @@ function getCsrf() {
 
 chargerQdj();
 chargerBabillard();
+
+/* ── Voûte ── */
+{% if profile.nc_username %}
+async function chargerVoute() {
+  const el = document.getElementById('voute-fichiers');
+  if (!el) return;
+  try {
+    const r = await fetch('/api/voute/');
+    const d = await r.json();
+    if (d.etat !== 'ok' || !d.fichiers.length) {
+      el.innerHTML = '<p class="nc-vide">Ta voûte est prête. Ta prochaine note apparaîtra ici.</p>';
+      return;
+    }
+    const nb = d.fichiers.length;
+    let html = `<p class="voute-nb">${nb} note${nb > 1 ? 's' : ''} dans ta voûte</p>`;
+    html += d.fichiers.map(f =>
+      `<div class="voute-fichier">
+        <span class="voute-fichier-nom">✦ ${f.nom}</span>
+        <span class="voute-fichier-date">${f.modifie}</span>
+      </div>`
+    ).join('');
+    el.innerHTML = html;
+  } catch(e) {
+    el.innerHTML = '<p class="nc-vide">Voûte inaccessible pour l\'instant.</p>';
+  }
+}
+chargerVoute();
+{% endif %}
 
 /* ── Salon Talk : fallback si l'iframe est bloquée ── */
 (function() {

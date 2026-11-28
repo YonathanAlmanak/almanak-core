@@ -1,3 +1,4 @@
+import base64
 import json
 import re
 import secrets
@@ -25,6 +26,7 @@ from profiles.views import (
     notifications, api_notifs_lues,
     api_vouch, api_unvouch,
     api_photo_upload, api_photo_action_upload, api_banniere_upload,
+    api_voute_lire,
 )
 
 DATA             = Path("/opt/almanak/data")
@@ -493,6 +495,8 @@ urlpatterns = [
     path("api/profil/photo/", api_photo_upload),
     path("api/profil/photo-action/", api_photo_action_upload),
     path("api/profil/banniere/", api_banniere_upload),
+    # API Voûte
+    path("api/voute/", api_voute_lire),
     # API événements
     path("api/evenements/", api_evenements),
     path("api/evenements/bruts/", api_evenements_bruts),
