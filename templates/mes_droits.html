@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Mes droits — Almanak{% endblock %}
+
+{% block content %}
+<div style="max-width:640px;margin:0 auto;padding:2.5rem 1rem 4rem;">
+
+  <h1 style="font-family:'Fraunces',serif;font-size:1.8rem;font-weight:600;margin:0 0 .4rem;">Mes droits</h1>
+  <p style="color:var(--ink-soft);font-size:.9rem;margin:0 0 2.5rem;">Almanak est un écosystème qui te rend plus autonome — pas plus dépendant de lui.</p>
+
+  <div style="display:flex;flex-direction:column;gap:1.4rem;">
+
+    <div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1.3rem 1.5rem;">
+      <h2 style="font-size:.95rem;font-weight:700;margin:0 0 .5rem;color:var(--ink);">✦ Tes données t'appartiennent</h2>
+      <p style="font-size:.88rem;color:var(--ink-soft);margin:0;line-height:1.65;">
+        Ton profil, tes réponses, tes fichiers dans ta voûte — tout ce que tu crées sur Almanak t'appartient entièrement. Almanak ne vend pas tes données, ne les partage pas avec des tiers et ne les utilise pas à des fins publicitaires.
+      </p>
+    </div>
+
+    <div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1.3rem 1.5rem;">
+      <h2 style="font-size:.95rem;font-weight:700;margin:0 0 .5rem;color:var(--ink);">⬇ Exporter tes données</h2>
+      <p style="font-size:.88rem;color:var(--ink-soft);margin:0 0 .9rem;line-height:1.65;">
+        Tu peux télécharger une copie complète de ton profil à tout moment, en format JSON lisible et réutilisable.
+      </p>
+      {% if est_connecte %}
+      <a href="/api/profil/exporter/" style="display:inline-block;padding:.5rem 1.1rem;background:var(--accent);color:#fff;border-radius:7px;font-size:.88rem;font-weight:600;text-decoration:none;">Télécharger mon profil (JSON)</a>
+      {% else %}
+      <a href="/connexion/" style="display:inline-block;padding:.5rem 1.1rem;background:var(--accent);color:#fff;border-radius:7px;font-size:.88rem;font-weight:600;text-decoration:none;">Se connecter pour exporter</a>
+      {% endif %}
+    </div>
+
+    <div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1.3rem 1.5rem;">
+      <h2 style="font-size:.95rem;font-weight:700;margin:0 0 .5rem;color:var(--ink);">🚪 Si tu pars, tu pars avec tout</h2>
+      <p style="font-size:.88rem;color:var(--ink-soft);margin:0;line-height:1.65;">
+        Si tu choisis un jour de quitter le réseau, tu emportes ton profil exporté, l'accès à ta voûte Nextcloud (qui reste la tienne), et toutes les connexions que tu as créées. Almanak ne retient rien contre ta volonté.
+      </p>
+    </div>
+
+    <div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1.3rem 1.5rem;">
+      <h2 style="font-size:.95rem;font-weight:700;margin:0 0 .5rem;color:var(--ink);">🔒 Infrastructure souveraine</h2>
+      <p style="font-size:.88rem;color:var(--ink-soft);margin:0;line-height:1.65;">
+        Almanak roule sur un serveur OVH basé au Canada, avec Nextcloud en logiciel libre. Tes fichiers ne transitent pas par des services américains tiers (AWS, Google, Azure). Tu peux aussi connecter ton propre serveur Nextcloud — dans ce cas, Almanak s'y branche avec ta permission, et tu restes l'administrateur de tes données.
+      </p>
+    </div>
+
+    <div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1.3rem 1.5rem;">
+      <h2 style="font-size:.95rem;font-weight:700;margin:0 0 .5rem;color:var(--ink);">🤝 Visibilité configurable</h2>
+      <p style="font-size:.88rem;color:var(--ink-soft);margin:0;line-height:1.65;">
+        Tu contrôles ce qui apparaît sur ton profil public. Chaque section peut être laissée vide. Almanak ne force aucune divulgation. Ce que tu partages, c'est ce que tu choisis de partager.
+      </p>
+    </div>
+
+  </div>
+
+  {% if est_connecte %}
+  <div style="margin-top:2rem;">
+    <a href="/reglages/?section=ma_voute" style="font-size:.88rem;color:var(--accent);text-decoration:none;">← Retour aux réglages</a>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

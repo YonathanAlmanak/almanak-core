@@ -1,9 +1,66 @@
 {% extends "base.html" %}
 {% block title %}Almanak — Bienvenue{% endblock %}
 {% block content %}
-<h1>Bienvenue sur Almanak</h1>
-<p>Plateforme collaborative pour la régénération culturelle, économique et territoriale.</p>
-{% if not user.is_authenticated %}
-<p><a href="/connexion/">Se connecter</a></p>
-{% endif %}
+
+<div style="max-width:860px;margin:0 auto;">
+
+  <div style="text-align:center;padding:3.5rem 1rem 2.5rem;">
+    <h1 style="font-family:'Fraunces',serif;font-size:2.4rem;font-weight:600;margin:0 0 .8rem;color:var(--ink);">Bienvenue sur Almanak</h1>
+    <p style="font-size:1.05rem;color:var(--ink-soft);max-width:500px;margin:0 auto 1.8rem;line-height:1.65;">
+      Un réseau de confiance pour les créateurs, artisans et bâtisseurs de nos villages.
+    </p>
+    {% if not user.is_authenticated %}
+    <a href="/connexion/" style="display:inline-block;padding:.65rem 1.6rem;background:var(--accent);color:#fff;border-radius:8px;font-weight:600;text-decoration:none;font-size:.95rem;">Se connecter</a>
+    {% endif %}
+  </div>
+
+  {% if vedette %}
+  <!-- Pionnier en vedette -->
+  <div style="background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:2rem;">
+    <div style="padding:.5rem 1.1rem;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-soft);border-bottom:1px solid var(--line);">✦ Pionnier en vedette</div>
+    <a href="/p/{{ vedette.user.username }}/" style="display:flex;gap:1.2rem;padding:1.1rem 1.3rem;text-decoration:none;color:inherit;align-items:center;">
+      {% if vedette.photo %}
+        <img src="{{ vedette.photo.url }}" style="width:70px;height:70px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="">
+      {% else %}
+        <div style="width:70px;height:70px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Fraunces',serif;font-size:1.8rem;font-weight:600;flex-shrink:0;">
+          {{ vedette.nom_artiste|default:vedette.user.first_name|default:vedette.user.username|first|upper }}
+        </div>
+      {% endif %}
+      <div>
+        <p style="font-weight:600;font-size:1rem;margin:0 0 .2rem;">{{ vedette.nom_artiste|default:vedette.user.first_name|default:vedette.user.username }}</p>
+        {% if vedette.village %}<p style="font-size:.82rem;color:var(--ink-soft);margin:0 0 .4rem;">📍 {{ vedette.village }}</p>{% endif %}
+        {% if vedette.bio_courte %}<p style="font-size:.88rem;color:var(--ink-soft);margin:0;line-height:1.5;">{{ vedette.bio_courte }}</p>{% endif %}
+      </div>
+    </a>
+  </div>
+  {% endif %}
+
+  {% if evenements %}
+  <!-- Prochains rassemblements -->
+  <div style="margin-bottom:2rem;">
+    <h2 style="font-family:'Fraunces',serif;font-size:1.1rem;font-weight:600;margin:0 0 .9rem;color:var(--ink);">Prochains rassemblements</h2>
+    <div style="display:flex;flex-direction:column;gap:.6rem;">
+      {% for ev in evenements %}
+      <div style="background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.85rem 1.1rem;display:flex;gap:1rem;align-items:flex-start;">
+        <div style="flex-shrink:0;text-align:center;min-width:48px;">
+          <div style="font-family:'Fraunces',serif;font-size:1.3rem;font-weight:600;color:var(--accent);line-height:1;">{{ ev.date_debut|date:"j" }}</div>
+          <div style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);">{{ ev.date_debut|date:"M" }}</div>
+        </div>
+        <div style="flex:1;min-width:0;">
+          {% if ev.lien %}
+          <a href="{{ ev.lien }}" target="_blank" rel="noopener" style="font-weight:600;font-size:.9rem;color:var(--ink);text-decoration:none;">{{ ev.titre }}</a>
+          {% else %}
+          <p style="font-weight:600;font-size:.9rem;margin:0;">{{ ev.titre }}</p>
+          {% endif %}
+          {% if ev.lieu %}<p style="font-size:.8rem;color:var(--ink-soft);margin:.15rem 0 0;">📍 {{ ev.lieu }}</p>{% endif %}
+          {% if ev.description %}<p style="font-size:.82rem;color:var(--ink-soft);margin:.3rem 0 0;">{{ ev.description }}</p>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+
 {% endblock %}

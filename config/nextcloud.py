@@ -307,32 +307,182 @@ class VouteAdapter:
             logger.warning("VouteAdapter.lire_liste %s : %s", dossier, exc)
             return []
 
-    def creer_structure(self):
-        """Crée la structure standard Almanak/ dans la voûte du pionnier."""
+    def creer_structure(self, prenom: str = "") -> bool:
+        """
+        Crée la structure standard Almanak/ dans la voûte du pionnier.
+        Sème les _Contexte.md dans chaque dossier pour que Alma comprenne
+        la voûte dès la première interaction.
+        """
         from datetime import datetime, timezone as tz
+        aujourd_hui = datetime.now(tz.utc).strftime('%Y-%m-%d')
+        nom = prenom or self.nc_username
+
         for dossier in [
             "Almanak", "Almanak/1-Inbox", "Almanak/2-Projects",
             "Almanak/3-Casquettes", "Almanak/4-Resources", "Almanak/5-Archives",
         ]:
             self.creer_dossier(dossier)
-        bienvenue = f"""---
+
+        # ── Bienvenue ────────────────────────────────────────────────────────
+        self.ecrire("Almanak/Bienvenue.md", f"""---
 type: bienvenue
-created: {datetime.now(tz.utc).strftime('%Y-%m-%d')}
+created: {aujourd_hui}
+status: actif
 ---
 
-# Bienvenue dans ta voûte, {self.nc_username} !
+# Bienvenue dans ta voûte, {nom} !
 
-Ta voûte Almanak est maintenant prête.
+Ta voûte Almanak est un second cerveau personnel — un espace où tes idées, projets et rôles prennent forme.
 
-- **1-Inbox/** — tes captures rapides, idées brutes, notes à trier
-- **2-Projects/** — tes projets actifs (un sous-dossier par projet)
-- **3-Casquettes/** — tes rôles récurrents (Artiste, Entrepreneur, Parent…)
-- **4-Resources/** — tes références externes, lectures, inspirations
-- **5-Archives/** — tes projets terminés ou en pause
+## Structure
 
-Une idée par note. Une note = un concept.
-"""
-        self.ecrire("Almanak/Bienvenue.md", bienvenue)
+| Dossier | Rôle |
+|---|---|
+| **1-Inbox/** | Captures rapides, non triées — idées brutes, notes vocales, liens |
+| **2-Projects/** | Projets actifs — un sous-dossier par projet |
+| **3-Casquettes/** | Tes rôles récurrents — Artiste, Entrepreneur, Parent… |
+| **4-Resources/** | Références externes — lectures, inspirations, ressources |
+| **5-Archives/** | Projets terminés ou en pause |
+
+## Règle fondamentale
+
+**Une note = une idée.** Si une note contient plusieurs concepts reliés par « et », la scinder.
+
+Chaque dossier contient un `_Contexte.md` qui explique comment l'utiliser.
+""")
+
+        # ── 1-Inbox ───────────────────────────────────────────────────────────
+        self.ecrire("Almanak/1-Inbox/_Contexte.md", f"""---
+type: contexte
+tags: [inbox, almanak]
+created: {aujourd_hui}
+status: actif
+---
+
+# Boîte de réception
+
+Toutes les captures rapides arrivent ici : idées brutes, pensées en transit, notes à trier.
+
+**Principe GTD** : ne pas trier ici — capturer, puis traiter.
+
+## Convention de nommage
+- Date + concept : `2026-11-28 Idée pour le salon.md`
+- Ou titre libre si l'idée est claire
+
+## Frontmatter attendu
+```yaml
+type: capture
+tags: []
+created: YYYY-MM-DD
+status: à trier
+```
+
+## Traitement
+Chaque semaine : lire chaque note, décider → Projets, Casquettes, Ressources ou Archives.
+""")
+
+        # ── 2-Projects ────────────────────────────────────────────────────────
+        self.ecrire("Almanak/2-Projects/_Contexte.md", f"""---
+type: contexte
+tags: [projets, almanak]
+created: {aujourd_hui}
+status: actif
+---
+
+# Projets actifs
+
+Un sous-dossier par projet. Chaque projet contient :
+
+- `_Hub.md` — vue d'ensemble et liens vers les notes atomiques
+- `CONTEXT.md` — état d'esprit, enjeux, parties prenantes *(à remplir par {nom})*
+- Notes atomiques — une idée par note, reliée au hub
+
+## Frontmatter attendu
+```yaml
+type: note-projet | hub-projet | contexte-projet
+tags: []
+created: YYYY-MM-DD
+status: actif | hypothèse | à trier | archivé
+```
+
+## Règle
+Ne jamais mettre le détail dans `_Hub.md` — seulement la vue d'ensemble et les liens.
+""")
+
+        # ── 3-Casquettes ──────────────────────────────────────────────────────
+        self.ecrire("Almanak/3-Casquettes/_Contexte.md", f"""---
+type: contexte
+tags: [casquettes, roles, almanak]
+created: {aujourd_hui}
+status: actif
+---
+
+# Casquettes — rôles récurrents de {nom}
+
+Même structure que `2-Projects/` : un sous-dossier par rôle, avec `_Hub.md` + `CONTEXT.md`.
+
+## Casquettes à créer (suggestions)
+- Artiste et créateur
+- Entrepreneur
+- Parent
+- Partenaire de vie
+- Citoyen et néovillageois
+
+Chaque casquette est un rôle qui revient régulièrement. Les projets ponctuels vont dans `2-Projects/`.
+
+## Frontmatter attendu
+```yaml
+type: hub-casquette | note-casquette
+tags: []
+created: YYYY-MM-DD
+status: actif
+```
+""")
+
+        # ── 4-Resources ───────────────────────────────────────────────────────
+        self.ecrire("Almanak/4-Resources/_Contexte.md", f"""---
+type: contexte
+tags: [ressources, references, almanak]
+created: {aujourd_hui}
+status: actif
+---
+
+# Ressources — références externes
+
+Lectures, inspirations, outils, personnes-ressources. Structure plate (pas de sous-dossiers nécessaires).
+
+## Convention
+- Titre = nom de la ressource ou de la personne
+- Tags pour retrouver facilement
+
+## Frontmatter attendu
+```yaml
+type: ressource | reference | personne
+tags: []
+created: YYYY-MM-DD
+source: url ou titre du livre
+```
+""")
+
+        # ── 5-Archives ────────────────────────────────────────────────────────
+        self.ecrire("Almanak/5-Archives/_Contexte.md", f"""---
+type: contexte
+tags: [archives, almanak]
+created: {aujourd_hui}
+status: actif
+---
+
+# Archives
+
+Projets terminés ou en pause. Même structure que `2-Projects/` — les sous-dossiers sont déplacés ici.
+
+## Quand archiver
+- Projet livré ou abandonné
+- Casquette temporairement inactive
+
+Les notes archivées restent lisibles et consultables. Rien n'est effacé.
+""")
+
         return True
 
 

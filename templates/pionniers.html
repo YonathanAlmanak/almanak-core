@@ -152,8 +152,34 @@
   <p class="page-sous-titre">Les bâtisseurs du réseau de confiance — les visages de nos villages.</p>
 </div>
 
+<form method="get" action="/pionniers/" style="display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1.5rem;align-items:flex-end;">
+  <div style="display:flex;flex-direction:column;gap:.2rem;">
+    <label style="font-size:.72rem;font-weight:600;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.07em;">Spécialité</label>
+    <input type="text" name="specialite" value="{{ q_specialite }}"
+           placeholder="Guitare, menuiserie…"
+           style="padding:.45rem .75rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:.88rem;color:var(--ink);outline:none;width:170px;">
+  </div>
+  <div style="display:flex;flex-direction:column;gap:.2rem;">
+    <label style="font-size:.72rem;font-weight:600;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.07em;">Territoire</label>
+    <input type="text" name="village" value="{{ q_village }}"
+           placeholder="Sainte-Émélie…"
+           style="padding:.45rem .75rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:.88rem;color:var(--ink);outline:none;width:170px;">
+  </div>
+  <div style="display:flex;flex-direction:column;gap:.2rem;">
+    <label style="font-size:.72rem;font-weight:600;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.07em;">Peut enseigner</label>
+    <input type="text" name="enseigne" value="{{ q_enseigne }}"
+           placeholder="Écriture, jardinage…"
+           style="padding:.45rem .75rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:.88rem;color:var(--ink);outline:none;width:170px;">
+  </div>
+  <button type="submit"
+          style="padding:.45rem 1rem;background:var(--accent);color:#fff;border:none;border-radius:6px;font-size:.88rem;font-weight:600;cursor:pointer;height:36px;align-self:flex-end;">Filtrer</button>
+  {% if q_specialite or q_village or q_enseigne %}
+  <a href="/pionniers/" style="padding:.45rem .8rem;border:1px solid var(--line);border-radius:6px;font-size:.82rem;color:var(--ink-soft);text-decoration:none;height:36px;display:flex;align-items:center;align-self:flex-end;">✕ Effacer</a>
+  {% endif %}
+</form>
+
 {% if profils %}
-  <p class="compteur">{{ profils|length }} pionnier{% if profils|length > 1 %}s{% endif %}</p>
+  <p class="compteur">{{ profils|length }} pionnier{% if profils|length > 1 %}s{% endif %}{% if q_specialite or q_village or q_enseigne %} trouvé{% if profils|length > 1 %}s{% endif %}{% endif %}</p>
   <div class="pionniers-grille">
     {% for p in profils %}
     <a class="pionnier-carte" href="/p/{{ p.user.username }}/">

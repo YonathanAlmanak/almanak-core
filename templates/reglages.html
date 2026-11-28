@@ -152,6 +152,7 @@
     <a href="/reglages/?section=agence" class="reglages-nav-item {% if section_active == 'agence' %}active{% endif %}">Profil d'artiste</a>
     <a href="/reglages/?section=widgets" class="reglages-nav-item {% if section_active == 'widgets' %}active{% endif %}">Mes widgets</a>
     <a href="/reglages/?section=motdepasse" class="reglages-nav-item {% if section_active == 'motdepasse' %}active{% endif %}">Mot de passe</a>
+    <a href="/mes-droits/" class="reglages-nav-item" style="color:var(--ink-soft);font-size:.82rem;">Mes droits →</a>
   </nav>
 
   <!-- Panneau Ma voûte -->
@@ -164,6 +165,10 @@
     {% else %}
     <div class="nc-status non-liee">Voûte non encore initialisée.</div>
     {% endif %}
+
+    <p style="margin-bottom:.6rem;font-size:.88rem;font-weight:600;color:var(--ink);">Tes données t'appartiennent.</p>
+    <p style="color:var(--ink-soft);font-size:.82rem;margin-bottom:.8rem">Exporte ton profil complet en JSON à tout moment. Si tu pars, tu pars avec tout.</p>
+    <a href="/api/profil/exporter/" class="btn-primary" style="display:inline-block;text-decoration:none;margin-bottom:1.5rem;">⬇ Exporter mon profil</a>
 
     <p style="color:var(--ink-soft);font-size:.88rem;margin:1rem 0 1.5rem">
       Ta voûte est hébergée chez Néovillage par défaut. Si tu as déjà ton propre
@@ -240,6 +245,21 @@
                   placeholder='[{"type": "site", "label": "Mon site", "url": "https://…"}]'
                   style="font-family:monospace;font-size:.82rem;">{{ profile.liens|default:"[]" }}</textarea>
         <span class="form-hint">Types : site, video, balado. Format JSON.</span>
+      </div>
+
+      <div class="form-row">
+        <label class="form-label" for="id_peut_enseigner">Ce que je peux enseigner</label>
+        <input class="form-input" type="text" name="peut_enseigner" id="id_peut_enseigner"
+               value="{{ profile.peut_enseigner }}"
+               placeholder="Guitare classique, Écriture de chansons, Maraîchage…">
+        <span class="form-hint">Valeurs séparées par des virgules — ce que tu peux transmettre à d'autres pionniers.</span>
+      </div>
+
+      <div class="form-row">
+        <label class="form-label" for="id_je_cherche">Ce que je cherche dans le réseau</label>
+        <textarea class="form-input" name="je_cherche" id="id_je_cherche" rows="3"
+                  placeholder="Je cherche un collaborateur pour un projet de musique, ou quelqu'un qui peut m'aider avec la comptabilité…">{{ profile.je_cherche }}</textarea>
+        <span class="form-hint">Visible sur ton profil — aide les autres pionniers à comprendre comment ils peuvent t'aider.</span>
       </div>
 
       <button type="submit" class="btn-primary">Enregistrer</button>

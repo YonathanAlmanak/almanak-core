@@ -18,7 +18,6 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from django.conf import settings
 from django.conf.urls.static import static
-from config.nextcloud import creer_voute_pioneer
 from profiles.views import (
     profil, voutes, reglages, onboarding, profil_public,
     pionniers, mixer, messages, conversation, api_envoyer_message,
@@ -27,6 +26,7 @@ from profiles.views import (
     api_vouch, api_unvouch,
     api_photo_upload, api_photo_action_upload, api_banniere_upload,
     api_voute_lire, api_voute_init,
+    mes_droits, api_exporter_profil,
 )
 
 DATA             = Path("/opt/almanak/data")
@@ -106,7 +106,11 @@ def _nc_creer_utilisateur(username, password, display_name="", email=""):
 def home(request):
     if request.user.is_authenticated:
         return redirect("/profil/")
-    return render(request, "home.html")
+    from profiles.models import UserProfile, Evenement
+    from django.utils.timezone import now as _now
+    vedette = UserProfile.objects.filter(est_en_vedette=True).select_related("user").first()
+    evenements = Evenement.objects.filter(date_debut__gte=_now().date()).order_by("date_debut")[:4]
+    return render(request, "home.html", {"vedette": vedette, "evenements": evenements})
 
 
 GLYPHES = ['∅', '|', '∧', '✕', '⊏', '⋈']
@@ -213,22 +217,25 @@ def rejoindre(request):
     entree["temp_pass"]   = ""
     _ecrire_json(REGISTRE_BIDOO, registre)
 
-    # Provisionner la voûte via le compte de service
-    voute_ok = creer_voute_pioneer(username)
-
     # Créer le compte Django et connecter le pionnier directement
     from profiles.models import UserProfile
     from profiles.views import notifier_nouveau_pionnier
+    from config.nextcloud import VouteAdapter
     django_user = User.objects.create_user(
         username=username, email=email,
         password=password,
         first_name=prenom or username,
     )
     profile, _ = UserProfile.objects.get_or_create(user=django_user)
-    profile.nc_username    = username
-    profile.nc_server      = "atelier.neovillage.org"
-    profile.voute_initialisee = voute_ok  # True seulement si les dossiers ont été créés
+    profile.nc_username = username
+    profile.nc_server   = "atelier.neovillage.org"
     profile.save()
+
+    # Provisionner la voûte via VouteAdapter (méthode canonique — crée les _Contexte.md)
+    voute_ok = VouteAdapter(profile).creer_structure(prenom=prenom or username)
+    if voute_ok:
+        profile.voute_initialisee = True
+        profile.save(update_fields=["voute_initialisee"])
     notifier_nouveau_pionnier(django_user)
     auth_login(request, django_user, backend="django.contrib.auth.backends.ModelBackend")
     return redirect("/onboarding/?etape=1")
@@ -495,6 +502,9 @@ urlpatterns = [
     path("api/profil/photo/", api_photo_upload),
     path("api/profil/photo-action/", api_photo_action_upload),
     path("api/profil/banniere/", api_banniere_upload),
+    # Souveraineté & droits
+    path("mes-droits/", mes_droits, name="mes_droits"),
+    path("api/profil/exporter/", api_exporter_profil, name="api_exporter_profil"),
     # API Voûte
     path("api/voute/", api_voute_lire),
     path("api/voute/init/", api_voute_init),

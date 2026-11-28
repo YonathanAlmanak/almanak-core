@@ -80,13 +80,15 @@ class OnboardingTest(TestCase):
         self.assertGreaterEqual(profile.onboarding_etape, 1)
 
     def test_profil_completion_calcule_correctement(self):
+        # Dénominateur actuel = 13 (11 champs texte + photo + photo_action)
+        # 2 champs remplis → int(2/13 * 100) = 15
         from profiles.models import UserProfile
         profile, _ = UserProfile.objects.get_or_create(user=self.user)
         self.assertEqual(profile.pourcentage_profil(), 0)
         profile.nom_artiste = 'Alice'
         profile.village = 'Sainte-Émélie'
         profile.save()
-        self.assertEqual(profile.pourcentage_profil(), 25)
+        self.assertEqual(profile.pourcentage_profil(), 15)
 
     def test_completion_100_avec_tous_les_champs(self):
         from profiles.models import UserProfile
@@ -98,7 +100,12 @@ class OnboardingTest(TestCase):
         profile.experience = '10 ans de scène'
         profile.relations_cherchees = 'Collaborateurs'
         profile.offre_culturelle = 'Concerts et ateliers'
+        profile.casquettes = 'Artiste, Entrepreneur'
+        profile.specialites = 'Guitare, Menuiserie'
+        profile.peut_enseigner = 'Guitare, Comptabilité créative'
+        profile.je_cherche = 'Collaborateurs créatifs'
         profile.photo = _image_jpeg()
+        profile.photo_action = _image_jpeg()
         profile.save()
         self.assertEqual(profile.pourcentage_profil(), 100)
 

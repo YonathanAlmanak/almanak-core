@@ -657,10 +657,20 @@
       {% endif %}
 
       <!-- G. Ce que je cherche -->
-      {% if profil.relations_cherchees %}
+      {% if profil.je_cherche or profil.relations_cherchees %}
       <div class="portrait-section">
         <span class="portrait-section-label">Ce que je cherche</span>
-        <p>{{ profil.relations_cherchees }}</p>
+        <p>{{ profil.je_cherche|default:profil.relations_cherchees }}</p>
+      </div>
+      {% endif %}
+
+      <!-- H. Ce que je peux enseigner -->
+      {% if peut_enseigner_tags %}
+      <div class="portrait-section">
+        <span class="portrait-section-label">Ce que je peux enseigner</span>
+        <div class="portrait-specialites">
+          {% for tag in peut_enseigner_tags %}<span class="portrait-specialite" style="background:#f5e9c8;color:#7a5c1e;border-color:#e0c98a;">{{ tag }}</span>{% endfor %}
+        </div>
       </div>
       {% endif %}
 
