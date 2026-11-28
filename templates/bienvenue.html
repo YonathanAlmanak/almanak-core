@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}Bienvenue — Almanak{% endblock %}
+
+{% block extra_head %}
+<style>
+  .bv-wrap {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 3rem 1rem 5rem;
+    text-align: center;
+  }
+
+  .bv-surtitre {
+    font-size: .78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    color: var(--ink-soft);
+    margin: 0 0 .6rem;
+  }
+
+  .bv-titre {
+    font-family: "Fraunces", Georgia, serif;
+    font-size: clamp(1.8rem, 5vw, 2.4rem);
+    font-weight: 600;
+    color: var(--ink);
+    margin: 0 0 .4rem;
+    line-height: 1.2;
+  }
+
+  .bv-sous-titre {
+    font-size: .95rem;
+    color: var(--ink-soft);
+    margin: 0 0 2.4rem;
+  }
+
+  /* Carte portrait */
+  .bv-carte {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 2rem 1.6rem 1.6rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .7rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .bv-photo {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid var(--bg);
+    box-shadow: 0 0 0 2px var(--line);
+  }
+
+  .bv-photo-vide {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    background: var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    color: var(--ink-soft);
+  }
+
+  .bv-nom {
+    font-family: "Fraunces", Georgia, serif;
+    font-size: 1.4rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .bv-village {
+    font-size: .88rem;
+    color: var(--ink-soft);
+    margin-top: -.3rem;
+  }
+
+  .bv-bio {
+    font-style: italic;
+    font-size: .9rem;
+    color: var(--ink-soft);
+    margin: .3rem 0 0;
+    line-height: 1.5;
+  }
+
+  /* Lien neovillage */
+  .bv-visible {
+    font-size: .88rem;
+    color: var(--ink-soft);
+    margin: 0 0 2rem;
+  }
+
+  .bv-visible a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 3px;
+  }
+
+  .bv-visible a:hover {
+    text-decoration-color: var(--accent);
+  }
+
+  /* CTAs */
+  .bv-actions {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+  }
+
+  .bv-btn-principal {
+    display: block;
+    padding: .85rem 1.6rem;
+    background: var(--accent);
+    color: #fff;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 1rem;
+    text-decoration: none;
+    transition: background .2s;
+  }
+
+  .bv-btn-principal:hover {
+    background: #2f4c35;
+  }
+
+  .bv-btn-secondaire {
+    display: block;
+    padding: .75rem 1.6rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: .95rem;
+    color: var(--ink-soft);
+    text-decoration: none;
+    transition: border-color .2s, color .2s;
+  }
+
+  .bv-btn-secondaire:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* Anneau décoratif au-dessus du titre */
+  .bv-anneau {
+    margin: 0 auto 1.4rem;
+    width: 56px;
+    height: 56px;
+  }
+
+  @keyframes bv-entree {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: none; }
+  }
+  .bv-wrap { animation: bv-entree .5s ease-out both; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="bv-wrap">
+
+  <svg class="bv-anneau" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="50" cy="50" r="47" stroke="#2E4A33" stroke-width="3.6"/>
+    <path d="M15.79 69.75L50 10.5L84.21 69.75" stroke="#2E4A33" stroke-width="3.6"/>
+    <circle cx="50" cy="70.5" r="9.75" stroke="#E1A43B" stroke-width="3.96"/>
+  </svg>
+
+  <p class="bv-surtitre">Tu fais partie du réseau</p>
+  <h1 class="bv-titre">
+    Bienvenue,&nbsp;{{ profile.nom_artiste|default:request.user.first_name }}&#8202;!
+  </h1>
+  <p class="bv-sous-titre">Ton profil est prêt. Tu peux l'enrichir à tout moment.</p>
+
+  <div class="bv-carte">
+    {% if profile.photo %}
+      <img src="{{ profile.photo.url }}" alt="" class="bv-photo">
+    {% else %}
+      <div class="bv-photo-vide">◎</div>
+    {% endif %}
+    <span class="bv-nom">{{ profile.nom_artiste|default:request.user.first_name }}</span>
+    {% if profile.village %}
+      <span class="bv-village">{{ profile.village }}</span>
+    {% endif %}
+    {% if profile.bio_courte %}
+      <p class="bv-bio">« {{ profile.bio_courte }} »</p>
+    {% endif %}
+  </div>
+
+  {% if profile.photo and profile.village and profile.bio_courte %}
+    <p class="bv-visible">
+      Tu apparais maintenant sur
+      <a href="https://neovillage.org/portraits/" target="_blank" rel="noopener">neovillage.org/portraits</a>.
+    </p>
+  {% else %}
+    <p class="bv-visible">
+      Complète ta photo, ton village et ta bio pour apparaître sur
+      <a href="https://neovillage.org/portraits/" target="_blank" rel="noopener">neovillage.org/portraits</a>.
+    </p>
+  {% endif %}
+
+  <div class="bv-actions">
+    <a href="/profil/" class="bv-btn-principal">Découvrir mon tableau de bord →</a>
+    <a href="/pionniers/" class="bv-btn-secondaire">Rencontrer les autres pionniers</a>
+  </div>
+
+</div>
+{% endblock %}

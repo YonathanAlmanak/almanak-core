@@ -254,8 +254,7 @@ def onboarding(request):
             if profile.nc_username:
                 contenu = _profil_vers_md(profile)
                 VouteAdapter(profile).ecrire("Almanak/2-Projects/Mon profil Almanak.md", contenu)
-            flash.success(request, "Ton profil est maintenant configuré !")
-            return redirect("/profil/")
+            return redirect("/bienvenue/")
         return redirect(f"/onboarding/?etape={prochaine}")
 
     # GET : naviguer à une étape précise ou reprendre là où on en était
@@ -1030,3 +1029,37 @@ def api_voute_init(request):
         profile.voute_initialisee = True
         profile.save(update_fields=["voute_initialisee"])
     return JsonResponse({"ok": ok})
+
+
+def api_portraits(request):
+    """Profils publics pour neovillage.org/portraits — CORS ouvert, cache 5 min."""
+    profils = (
+        UserProfile.objects
+        .filter(onboarding_etape__gte=2)
+        .exclude(village='')
+        .exclude(bio_courte='')
+        .select_related('user')
+        .order_by('-id')
+    )
+    portraits = []
+    for p in profils:
+        if not p.photo:
+            continue
+        portraits.append({
+            'id': p.user.username,
+            'nom': p.nom_artiste or p.user.first_name or p.user.username,
+            'village': p.village,
+            'citation': p.bio_courte,
+            'lien': f'https://almanak.neovillage.org/p/{p.user.username}/',
+            'photo': request.build_absolute_uri(p.photo.url),
+        })
+    resp = JsonResponse({'portraits': portraits}, json_dumps_params={'ensure_ascii': False})
+    resp['Access-Control-Allow-Origin'] = '*'
+    resp['Cache-Control'] = 'public, max-age=300'
+    return resp
+
+
+@login_required
+def bienvenue(request):
+    profile = _profil(request.user)
+    return render(request, 'bienvenue.html', {'profile': profile})

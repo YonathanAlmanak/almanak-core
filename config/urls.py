@@ -27,6 +27,7 @@ from profiles.views import (
     api_photo_upload, api_photo_action_upload, api_banniere_upload,
     api_voute_lire, api_voute_init,
     mes_droits, api_exporter_profil,
+    api_portraits, bienvenue,
 )
 
 DATA             = Path("/opt/almanak/data")
@@ -508,6 +509,10 @@ urlpatterns = [
     # API Voûte
     path("api/voute/", api_voute_lire),
     path("api/voute/init/", api_voute_init),
+    # API Portraits (neovillage.org)
+    path("api/portraits/", api_portraits),
+    # Bienvenue (fin d'onboarding)
+    path("bienvenue/", bienvenue, name="bienvenue"),
     # API événements
     path("api/evenements/", api_evenements),
     path("api/evenements/bruts/", api_evenements_bruts),
