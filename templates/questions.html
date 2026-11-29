@@ -492,8 +492,8 @@
   <p class="qdj-section-titre">Toutes les questions</p>
   <div class="qdj-carrousel">
     {% for q in toutes_questions %}
-    <a href="/questions/?q={{ q.id }}"
-       class="qdj-q-carte qdj-q-carte--{{ forloop.counter }}{% if q_active == q.id %} qdj-q-active{% endif %}">
+    <div onclick="window.location='/questions/?q={{ q.id }}'"
+         class="qdj-q-carte qdj-q-carte--{{ forloop.counter }}{% if q_active == q.id %} qdj-q-active{% endif %}">
       <span class="qdj-q-num-bg">{{ forloop.counter|stringformat:"02d" }}</span>
       <p class="qdj-q-texte">{{ q.texte }}</p>
       <div class="qdj-q-bas">
@@ -509,7 +509,7 @@
           🎙
         </a>
       </div>
-    </a>
+    </div>
     {% endfor %}
   </div>
 </section>
