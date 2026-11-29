@@ -374,7 +374,7 @@
 
   .upload-msg { font-size: .78rem; color: var(--ink-soft); font-style: italic; margin-top: .4rem; min-height: 1.1rem; }
 
-  /* ══ CAROUSEL MÉDIAS ══ */
+  /* ══ CAROUSEL MÉDIAS (top — vidéos QDJ uniquement) ══ */
   .media-section { margin-bottom: 2.2rem; }
   .media-carousel-track {
     display: flex; gap: .75rem;
@@ -407,8 +407,6 @@
     backdrop-filter: blur(4px);
   }
   .media-carte-type.video-qdj { background: rgba(225,164,59,.35); }
-  .media-carte-type.lien-musique { background: rgba(70,180,120,.3); }
-  .media-carte-type.lien-balado { background: rgba(100,130,220,.3); }
   .media-carte-label {
     font-size: .78rem; font-weight: 600; line-height: 1.3;
     overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
@@ -421,21 +419,65 @@
     transition: transform .15s;
   }
   .media-carte:hover .media-play-btn { transform: translate(-50%,-50%) scale(1.1); }
-  .media-carte-vide {
-    flex: 0 0 148px; height: 196px; border-radius: 14px; scroll-snap-align: start;
+
+  /* ══ CAROUSEL BAS (liens statiques, pleine largeur) ══ */
+  .media-bas-section {
+    padding-top: 0; padding-bottom: 1.8rem;
+    border-top: 1px solid var(--line); margin-top: .4rem;
+  }
+  .media-bas-entete {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 1rem; padding-top: 1.6rem;
+  }
+  .media-bas-editer {
+    font-size: .8rem; color: var(--accent); text-decoration: none;
+  }
+  .media-bas-editer:hover { text-decoration: underline; }
+  .media-bas-fil {
+    display: flex; gap: .8rem;
+    overflow-x: auto; scroll-snap-type: x mandatory;
+    padding-bottom: .6rem; -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .media-bas-fil::-webkit-scrollbar { display: none; }
+  .media-bas-carte {
+    flex: 0 0 160px; height: 200px; border-radius: 14px; overflow: hidden;
+    scroll-snap-align: start; position: relative;
+    text-decoration: none; display: flex; flex-direction: column;
+    border: 1px solid var(--line);
+    transition: transform .18s, box-shadow .18s;
+  }
+  .media-bas-carte:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,.14); }
+  .media-bas-fond {
+    flex: 1; display: flex; align-items: center; justify-content: center; font-size: 2.4rem;
+  }
+  .media-bas-fond--video   { background: linear-gradient(135deg, #1a1a2e, #3b2d8a); }
+  .media-bas-fond--musique { background: linear-gradient(135deg, #1a2e1e, #2a7a4a); }
+  .media-bas-fond--balado  { background: linear-gradient(135deg, #1e1a2e, #5a3080); }
+  .media-bas-fond--substack{ background: linear-gradient(135deg, #2e1a1a, #8a3030); }
+  .media-bas-fond--site    { background: linear-gradient(135deg, #1a252e, #2a5070); }
+  .media-bas-fond--autre   { background: linear-gradient(135deg, #252520, #4a4a30); }
+  .media-bas-corps {
+    padding: .6rem .75rem .75rem;
+    background: var(--surface); border-top: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: .2rem;
+  }
+  .media-bas-type {
+    font-size: .6rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--ink-soft);
+  }
+  .media-bas-label {
+    font-size: .78rem; font-weight: 600; color: var(--ink); line-height: 1.3;
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  }
+  .media-bas-ajouter {
+    flex: 0 0 160px; height: 200px; border-radius: 14px; scroll-snap-align: start;
     background: var(--or-pale); border: 2px dashed #e8d5a3;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: .4rem; cursor: pointer; color: #7a5c1e; text-align: center; padding: .8rem;
-    transition: border-color .15s; font-size: .8rem;
+    gap: .4rem; text-decoration: none; color: #7a5c1e; text-align: center; padding: .8rem;
+    font-size: .82rem; font-weight: 500; transition: border-color .15s;
   }
-  .media-carte-vide:hover { border-color: var(--or); }
-  .media-carte-vide span { font-size: 1.5rem; }
-  .media-vide-bg {
-    flex: 0 0 148px; height: 196px; border-radius: 14px; scroll-snap-align: start;
-    background: linear-gradient(135deg, #1e3824, #2a4a30);
-    display: flex; align-items: center; justify-content: center;
-    color: rgba(255,255,255,.25); font-size: 2rem;
-  }
+  .media-bas-ajouter:hover { border-color: var(--or); }
 
   /* Modal vidéo */
   .media-modal {
@@ -654,13 +696,12 @@
       </div>
       {% endif %}
 
-      <!-- F. Carousel médias -->
-      {% with has_videos=reponses_qdj|length has_liens=liens|length %}
-      {% if has_videos or has_liens or est_moi %}
+      <!-- F. Carousel vidéos QDJ -->
+      {% with has_videos=reponses_qdj|length %}
+      {% if has_videos %}
       <div class="media-section">
-        <span class="portrait-section-label">Mes créations</span>
+        <span class="portrait-section-label">Vidéos</span>
         <div class="media-carousel-track" id="media-carousel">
-
           {% for rep in reponses_qdj %}{% if rep.video %}
           <div class="media-carte" onclick="ouvrirMedia('{{ rep.video.url }}')">
             {% if rep.thumbnail %}
@@ -675,38 +716,6 @@
             </div>
           </div>
           {% endif %}{% endfor %}
-
-          {% for lien in liens %}
-          {% if lien.type == "video" or lien.type == "musique" or lien.type == "balado" %}
-          <a class="media-carte" href="{{ lien.url }}" target="_blank" rel="noopener">
-            <div style="background:linear-gradient(135deg,#1a2e1e,#2a4a30);width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:2.4rem;">
-              {% if lien.type == "video" %}🎬{% elif lien.type == "musique" %}🎵{% else %}🎙{% endif %}
-            </div>
-            <div class="media-carte-overlay">
-              <span class="media-carte-type lien-{{ lien.type }}">{{ lien.type }}</span>
-              <span class="media-carte-label">{{ lien.label|default:lien.url|truncatechars:36 }}</span>
-            </div>
-          </a>
-          {% elif lien.type == "substack" or lien.type == "site" %}
-          <a class="media-carte" href="{{ lien.url }}" target="_blank" rel="noopener" style="background:#f8f5ed">
-            <div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:2.4rem;">
-              {% if lien.type == "substack" %}✉️{% else %}🌐{% endif %}
-            </div>
-            <div class="media-carte-overlay">
-              <span class="media-carte-type" style="background:rgba(0,0,0,.35)">{{ lien.type }}</span>
-              <span class="media-carte-label">{{ lien.label|default:lien.url|truncatechars:36 }}</span>
-            </div>
-          </a>
-          {% endif %}
-          {% endfor %}
-
-          {% if est_moi %}
-          <a href="/reglages/?section=agence" class="media-carte-vide" title="Ajouter une création">
-            <span>+</span>
-            Ajouter une création
-          </a>
-          {% endif %}
-
         </div>
       </div>
       {% endif %}
@@ -783,25 +792,6 @@
       </div>
       {% endif %}
 
-      <!-- A. Liens externes -->
-      {% if liens %}
-      <div class="portrait-section">
-        <span class="portrait-section-label">Mes liens</span>
-        <div class="liens-liste">
-          {% for lien in liens %}
-          <a href="{{ lien.url }}" target="_blank" rel="noopener" class="lien-bouton">
-            {% if lien.type == "video" %}🎬
-            {% elif lien.type == "balado" %}🎙
-            {% elif lien.type == "musique" %}🎵
-            {% elif lien.type == "site" %}🌐
-            {% elif lien.type == "substack" %}✉️
-            {% else %}🔗{% endif %}
-            {{ lien.label|default:lien.url|truncatechars:30 }}
-          </a>
-          {% endfor %}
-        </div>
-      </div>
-      {% endif %}
 
       <!-- Profil vide -->
       {% if not profil.bio_courte and not profil.passions and not profil.experience and not profil.offre_culturelle and not profil.relations_cherchees and not casquettes_tags and not specialites_tags %}
@@ -971,6 +961,43 @@
   </div>
 
 </div>
+
+<!-- Carousel médias (bas) -->
+{% if liens or est_moi %}
+<div class="portrait-wrap media-bas-section">
+  <div class="media-bas-entete">
+    <span class="portrait-section-label" style="border:none;padding:0;margin:0;">Mes créations</span>
+    {% if est_moi %}
+    <a href="/reglages/?section=agence" class="media-bas-editer">Modifier →</a>
+    {% endif %}
+  </div>
+  <div class="media-bas-fil">
+    {% for lien in liens %}
+    <a class="media-bas-carte" href="{{ lien.url }}" target="_blank" rel="noopener">
+      <div class="media-bas-fond media-bas-fond--{{ lien.type|default:'autre' }}">
+        {% if lien.type == "video" %}🎬
+        {% elif lien.type == "musique" %}🎵
+        {% elif lien.type == "balado" %}🎙
+        {% elif lien.type == "substack" %}✉️
+        {% elif lien.type == "site" %}🌐
+        {% else %}🔗{% endif %}
+      </div>
+      <div class="media-bas-corps">
+        <span class="media-bas-type">{{ lien.type }}</span>
+        <span class="media-bas-label">{{ lien.label|default:lien.url|truncatechars:40 }}</span>
+      </div>
+    </a>
+    {% empty %}
+    {% if est_moi %}
+    <a href="/reglages/?section=agence" class="media-bas-ajouter">
+      <span style="font-size:1.5rem">+</span>
+      Ajouter une création
+    </a>
+    {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
 
 <!-- Pionniers du village -->
 {% if meme_village %}
