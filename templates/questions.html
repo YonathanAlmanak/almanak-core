@@ -267,181 +267,12 @@
 }
 .qdj-q-mic:hover { background: rgba(255,255,255,.26); }
 
-/* ─── Filtres du feed ─── */
-.qdj-filtres {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .4rem;
-  margin-bottom: 1.3rem;
-}
-.qdj-filtre {
-  display: inline-block;
-  padding: .28rem .75rem;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink-soft);
-  font-size: .76rem;
-  text-decoration: none;
-  transition: all .12s;
-  white-space: nowrap;
-}
-.qdj-filtre:hover { border-color: var(--accent); color: var(--accent); }
-.qdj-filtre.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-  font-weight: 600;
-}
-
-/* ─── Grille des réponses ─── */
-.qdj-grille {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 1.1rem;
-}
-
-/* ─── Carte réponse ─── */
-.qdj-carte {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  transition: transform .15s, box-shadow .15s;
-}
-.qdj-carte:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 24px rgba(43,74,50,.1);
-}
-.qdj-media {
-  position: relative;
-  aspect-ratio: 9/5;
-  background: #1a120c;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-.qdj-media video {
-  width: 100%; height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.qdj-media-placeholder {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  background: linear-gradient(135deg, #e8f0e9 0%, var(--or-pale) 100%);
-}
-.qdj-citation-grande {
-  font-family: "Fraunces", Georgia, serif;
-  font-style: italic;
-  font-size: 1rem;
-  color: var(--ink);
-  text-align: center;
-  padding: 1.2rem;
-  line-height: 1.5;
-  max-width: 240px;
-  position: relative;
-}
-.qdj-citation-grande::before {
-  content: "«";
-  display: block;
-  font-size: 2.4rem;
-  color: var(--accent);
-  line-height: .8;
-  margin-bottom: .3rem;
-  font-style: normal;
-}
-.qdj-corps {
-  padding: 1rem 1.1rem .8rem;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: .55rem;
-}
-.qdj-question-label {
-  font-size: .68rem;
-  font-weight: 600;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-.qdj-question-texte {
-  font-size: .84rem;
-  color: var(--ink-soft);
-  line-height: 1.4;
-  font-style: italic;
-  margin: 0;
-}
-.qdj-texte-reponse {
-  font-size: .9rem;
-  color: var(--ink);
-  line-height: 1.6;
-  flex: 1;
-  margin: 0;
-}
-.qdj-pied {
-  display: flex;
-  align-items: center;
-  gap: .6rem;
-  padding: .7rem 1.1rem;
-  border-top: 1px solid var(--line);
-  background: var(--bg);
-}
-.qdj-avatar {
-  width: 30px; height: 30px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-.qdj-avatar-initiale {
-  width: 30px; height: 30px;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  border: 1px solid var(--line);
-  display: flex; align-items: center; justify-content: center;
-  font-weight: 600; font-size: .75rem; color: var(--accent);
-  flex-shrink: 0;
-}
-.qdj-pied-info { flex: 1; min-width: 0; }
-.qdj-pied-nom {
-  font-weight: 600;
-  font-size: .82rem;
-  color: var(--ink);
-  text-decoration: none;
-}
-.qdj-pied-nom:hover { color: var(--accent); }
-.qdj-pied-village { font-size: .7rem; color: var(--ink-soft); }
-.qdj-pied-date { font-size: .68rem; color: var(--ink-soft); white-space: nowrap; }
-
-/* ─── État vide du feed ─── */
-.qdj-feed-vide {
-  grid-column: 1 / -1;
-  text-align: center;
-  padding: 3rem 1rem 2rem;
-  color: var(--ink-soft);
-}
-.qdj-feed-vide-icone {
-  font-size: 2rem;
-  margin-bottom: .6rem;
-}
-.qdj-feed-vide p { font-size: .92rem; margin: .4rem 0; }
-.qdj-feed-vide a {
-  color: var(--accent);
-  font-weight: 600;
-  text-decoration: none;
-}
-.qdj-feed-vide a:hover { text-decoration: underline; }
-
 /* ─── Responsive ─── */
 @media (max-width: 600px) {
   .qdj-titre        { font-size: 1.6rem; }
   .qdj-hero-contenu { padding: 1.6rem 1.3rem 1.6rem; }
   .qdj-hero-nb      { font-size: 7rem; }
   .qdj-q-carte      { flex: 0 0 190px; min-height: 200px; }
-  .qdj-grille       { grid-template-columns: 1fr; }
 }
 
 </style>
@@ -514,91 +345,941 @@
   </div>
 </section>
 
-{# ── Feed des réponses ─────────────────────────────────── #}
-<section>
-  <p class="qdj-section-titre">Les pionniers répondent</p>
+{# ── Les pionniers répondent : mur des réponses ───────── #}
+<style>
+.pr { margin-top: .4rem; }
 
-  <div class="qdj-filtres">
-    <a href="/questions/" class="qdj-filtre {% if not q_active %}active{% endif %}">Toutes</a>
-    {% for q in toutes_questions %}
-    <a href="/questions/?q={{ q.id }}"
-       class="qdj-filtre {% if q_active == q.id %}active{% endif %}">
-      {{ q.texte|truncatechars:30 }}
-    </a>
-    {% endfor %}
-  </div>
+/* En-tête : le filtre actif vit dans le titre, le carrousel sert de navigation */
+.pr-entete {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-bottom: 1rem;
+  margin-bottom: 1.4rem;
+  border-bottom: 1px solid var(--line);
+}
+.pr-titre {
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 600;
+  font-size: clamp(1.45rem, 3vw, 1.85rem);
+  line-height: 1.1;
+  margin: 0;
+  color: var(--ink);
+}
+.pr-titre em { font-style: italic; font-weight: 400; color: var(--accent); }
+.pr-contexte {
+  margin: .5rem 0 0;
+  font-size: .84rem;
+  color: var(--ink-soft);
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+.pr-puce-filtre {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  max-width: 100%;
+  padding: .3rem .4rem .3rem .85rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.pr-puce-filtre > span {
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-size: .86rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 42ch;
+}
+.pr-puce-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px; height: 22px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: rgba(59,93,66,.14);
+  color: var(--accent);
+  font-size: .9rem;
+  line-height: 1;
+  text-decoration: none;
+  transition: background .15s, color .15s;
+}
+.pr-puce-x:hover { background: var(--accent); color: #fff; }
+.pr-compte {
+  font-size: .74rem;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
 
-  <div class="qdj-grille">
-    {% for rep in reponses %}
-    {% with profil=rep.user.profile %}
+/* Mur : grille à rangées fixes, les vidéos prennent 3 rangées (≈ 9/16) */
+.pr-mur {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 172px;
+  grid-auto-flow: row dense;
+  gap: 1rem;
+}
 
-    <article class="qdj-carte">
+.pr-carte {
+  --pr-texte: var(--ink);
+  --pr-doux: var(--ink-soft);
+  --pr-accent: var(--accent);
+  --pr-filet: rgba(35,38,32,.1);
+  --pr-ombre: 0 0 0 0 transparent;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  isolation: isolate;
+  grid-row: span 2;
+  border-radius: 18px;
+  color: var(--pr-texte);
+  box-shadow: var(--pr-ombre);
+  transition: transform .28s cubic-bezier(.2,.7,.2,1), box-shadow .28s;
+}
+@media (hover: hover) {
+  .pr-carte:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--pr-ombre), 0 16px 40px rgba(35,38,32,.18);
+  }
+}
+.pr-carte--video,
+.pr-carte--longue { grid-row: span 3; }
 
-      {% if rep.video %}
-      <div class="qdj-media">
-        <video
-          src="{{ rep.video.url }}"
-          preload="none"
-          {% if rep.thumbnail %}poster="{{ rep.thumbnail.url }}"{% endif %}
-          controls
-          playsinline
-          aria-label="Vidéo de {{ profil.nom_artiste|default:rep.user.username }}"
-        ></video>
-      </div>
-      {% elif rep.citation %}
-      <div class="qdj-media">
-        <div class="qdj-media-placeholder">
-          <div class="qdj-citation-grande">{{ rep.citation }}</div>
-        </div>
-      </div>
-      {% endif %}
+/* Tons clairs (citations) */
+.pr-ton--creme  { background: var(--or-pale); --pr-accent: #b8862f; }
+.pr-ton--sauge  { background: var(--accent-soft); --pr-accent: #3b5d42; }
+.pr-ton--argile { background: #f4e6da; --pr-accent: #a0522d; }
+.pr-ton--lin    { background: var(--surface); --pr-accent: #5b3a5e; --pr-ombre: inset 0 0 0 1px var(--line); }
 
-      <div class="qdj-corps">
-        <div>
-          <span class="qdj-question-label">Question</span>
-          <p class="qdj-question-texte">{{ rep.question_texte }}</p>
-        </div>
-        {% if rep.corps %}
-        <p class="qdj-texte-reponse">{{ rep.corps|linebreaksbr|truncatechars_html:300 }}</p>
-        {% endif %}
-      </div>
+/* Teintes Retribalize (vocaux et vidéos) */
+.pr-carte--video,
+.pr-carte--voix {
+  --pr-texte: #f4eedf;
+  --pr-doux: rgba(244,238,223,.68);
+  --pr-accent: #e0ab42;
+  --pr-filet: rgba(255,255,255,.14);
+}
+.pr-carte--video { background: #14110d; }
+.pr-carte--voix {
+  background-image:
+    radial-gradient(ellipse 85% 55% at 90% 0%, rgba(224,171,66,.16), transparent 62%),
+    radial-gradient(ellipse 70% 50% at 0% 100%, rgba(255,255,255,.05), transparent 60%);
+}
+.pr-teinte--foret    { background-color: #2b3d2e; }
+.pr-teinte--prune    { background-color: #2a1f3d; }
+.pr-teinte--sarcelle { background-color: #0f3028; }
+.pr-teinte--bordeaux { background-color: #3a1a24; }
+.pr-teinte--indigo   { background-color: #1a243d; }
 
-      <div class="qdj-pied">
-        {% if profil.photo %}
-          <img src="{{ profil.photo.url }}" alt="" class="qdj-avatar">
+/* Question rappelée sur chaque carte */
+.pr-q {
+  position: relative;
+  z-index: 2;
+  margin: 1.15rem 1.25rem 0;
+  font-size: .68rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  line-height: 1.5;
+  color: var(--pr-doux);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.pr-q-type { display: block; color: var(--pr-accent); margin-bottom: .15rem; }
+
+/* Bloc de texte principal */
+.pr-carte-texte {
+  position: relative;
+  z-index: 2;
+  margin-top: auto;
+  padding: 0 1.25rem;
+  min-height: 0;
+}
+.pr-carte-texte--centre {
+  flex: 1;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: .6rem 1.5rem;
+  overflow: hidden;
+}
+.pr-guillemet {
+  display: block;
+  height: 2.1rem;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 4.4rem;
+  line-height: .85;
+  color: var(--pr-accent);
+  opacity: .85;
+}
+.pr-citation {
+  margin: 0;
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.3rem;
+  line-height: 1.38;
+  color: var(--pr-texte);
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+.pr-citation--courte { font-size: 1.6rem; line-height: 1.28; -webkit-line-clamp: 5; }
+.pr-citation--longue { font-size: 1.08rem; line-height: 1.5; -webkit-line-clamp: 10; }
+.pr-corps {
+  margin: .9rem 0 0;
+  font-size: .86rem;
+  line-height: 1.6;
+  color: var(--pr-doux);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+
+/* Auteur */
+.pr-auteur {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin: .9rem 1.25rem 0;
+  padding: .85rem 0 1.05rem;
+  border-top: 1px solid var(--pr-filet);
+}
+.pr-avatar {
+  width: 34px; height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px var(--pr-filet);
+}
+.pr-avatar--initiale {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 600;
+  font-size: .9rem;
+}
+.pr-carte--video .pr-avatar--initiale,
+.pr-carte--voix .pr-avatar--initiale { background: rgba(255,255,255,.14); color: #f4eedf; }
+.pr-auteur-info { min-width: 0; display: flex; flex-direction: column; gap: .1rem; }
+.pr-auteur-nom {
+  font-weight: 600;
+  font-size: .86rem;
+  color: var(--pr-texte);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pr-auteur-nom:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--pr-accent);
+  text-underline-offset: 3px;
+}
+.pr-auteur-meta {
+  display: flex;
+  min-width: 0;
+  font-size: .72rem;
+  color: var(--pr-doux);
+  white-space: nowrap;
+}
+.pr-village { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pr-sep { margin: 0 .4rem; flex-shrink: 0; }
+.pr-auteur-meta time { flex-shrink: 0; }
+
+/* Carte vidéo plein cadre */
+.pr-video {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.pr-voile {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg,
+    rgba(12,10,7,.5) 0%, rgba(12,10,7,0) 24%,
+    rgba(12,10,7,0) 46%, rgba(12,10,7,.88) 100%);
+}
+.pr-lecture {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+}
+.pr-lecture:focus-visible { outline: 3px solid #e0ab42; outline-offset: -3px; border-radius: 18px; }
+.pr-lecture-icone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px; height: 64px;
+  border-radius: 50%;
+  background: rgba(20,17,13,.42);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,.22);
+  transition: opacity .25s, transform .25s;
+}
+.pr-lecture-icone svg { width: 22px; height: 22px; }
+.pr-icone-pause { display: none; }
+.pr-carte--video.is-playing .pr-lecture-icone { opacity: 0; transform: scale(.85); }
+.pr-carte--video.is-engagee.is-playing .pr-icone-lire { display: none; }
+.pr-carte--video.is-engagee.is-playing .pr-icone-pause { display: block; }
+.pr-carte--video.is-engagee.is-playing:hover .pr-lecture-icone,
+.pr-carte--video.is-engagee.is-playing .pr-lecture:focus-visible .pr-lecture-icone { opacity: .9; transform: none; }
+.pr-haut {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .6rem;
+  padding: .9rem .9rem 0;
+  pointer-events: none;
+}
+.pr-q--verre {
+  margin: 0;
+  padding: .42rem .75rem;
+  max-width: calc(100% - 3rem);
+  border-radius: 12px;
+  background: rgba(20,17,13,.38);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,.14);
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: .82rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #f4eedf;
+  -webkit-line-clamp: 2;
+}
+.pr-son {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px; height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(20,17,13,.38);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,.18);
+  color: #f4eedf;
+  cursor: pointer;
+  transition: background .15s;
+}
+.pr-son:hover { background: rgba(20,17,13,.62); }
+.pr-son:focus-visible { outline: 2px solid #e0ab42; outline-offset: 2px; }
+.pr-son svg { width: 17px; height: 17px; }
+.pr-son-on { display: none; }
+.pr-carte--video:not(.is-muted) .pr-son-on { display: block; }
+.pr-carte--video:not(.is-muted) .pr-son-off { display: none; }
+.pr-carte--video .pr-carte-texte { pointer-events: none; }
+.pr-citation--video {
+  font-size: 1.12rem;
+  line-height: 1.4;
+  -webkit-line-clamp: 4;
+  text-wrap: pretty;
+  text-shadow: 0 1px 14px rgba(0,0,0,.4);
+}
+.pr-citation--video::before { content: "« "; color: var(--pr-accent); font-style: normal; }
+.pr-citation--video::after  { content: " »"; color: var(--pr-accent); font-style: normal; }
+.pr-carte--video .pr-auteur { border-top-color: transparent; padding-top: .5rem; }
+.pr-progres {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  z-index: 3;
+  height: 3px;
+  background: rgba(255,255,255,.12);
+  opacity: 0;
+  transition: opacity .25s;
+}
+.pr-carte--video.is-playing .pr-progres { opacity: 1; }
+.pr-progres span {
+  display: block;
+  height: 100%;
+  background: #e0ab42;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+/* Carte vocale */
+.pr-carte--voix .pr-citation { font-size: 1.18rem; -webkit-line-clamp: 5; }
+.pr-lecteur { display: flex; align-items: center; gap: .8rem; margin-top: 1.1rem; }
+.pr-voix-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48px; height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #e0ab42;
+  color: #1a0f00;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0,0,0,.25);
+  transition: transform .15s, background .15s;
+}
+.pr-voix-btn:hover { background: #ecbd5c; transform: scale(1.05); }
+.pr-voix-btn:focus-visible { outline: 3px solid #f4eedf; outline-offset: 2px; }
+.pr-voix-btn svg { width: 18px; height: 18px; }
+.pr-carte--voix.is-playing .pr-icone-lire { display: none; }
+.pr-carte--voix.is-playing .pr-icone-pause { display: block; }
+.pr-onde {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  overflow: hidden;
+  color: var(--pr-texte);
+}
+.pr-onde i {
+  flex: 1;
+  min-width: 2px;
+  max-width: 4px;
+  height: 40%;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: .42;
+}
+.pr-onde i:nth-child(7n+1) { height: 35%; }
+.pr-onde i:nth-child(7n+2) { height: 70%; }
+.pr-onde i:nth-child(7n+3) { height: 50%; }
+.pr-onde i:nth-child(7n+4) { height: 95%; }
+.pr-onde i:nth-child(7n+5) { height: 60%; }
+.pr-onde i:nth-child(7n+6) { height: 30%; }
+.pr-onde i:nth-child(7n)   { height: 80%; }
+@keyframes pr-onde {
+  0%, 100% { transform: scaleY(.55); }
+  50%      { transform: scaleY(1); }
+}
+.pr-carte--voix.is-playing .pr-onde i { opacity: .85; animation: pr-onde 1.1s ease-in-out infinite; }
+.pr-carte--voix.is-playing .pr-onde i:nth-child(3n+1) { animation-delay: -.2s; }
+.pr-carte--voix.is-playing .pr-onde i:nth-child(3n+2) { animation-delay: -.55s; }
+.pr-carte--voix.is-playing .pr-onde i:nth-child(3n)   { animation-delay: -.85s; }
+.pr-duree {
+  min-width: 2.6rem;
+  text-align: right;
+  font-size: .74rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--pr-doux);
+}
+
+/* État vide : ta carte, déjà prête */
+.pr-vide {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr 1fr;
+  gap: 1rem;
+  align-items: center;
+}
+.pr-fantome {
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+  min-height: 360px;
+  padding: 1.1rem;
+  border-radius: 18px;
+  border: 1.5px dashed var(--line);
+  opacity: .8;
+}
+.pr-fantome-media {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: rgba(217,210,186,.32);
+  color: var(--line);
+}
+.pr-fantome-media svg { width: 34px; height: 34px; }
+.pr-fantome-guillemet {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 5rem;
+  line-height: 1;
+  color: var(--line);
+}
+.pr-ligne { height: 9px; border-radius: 5px; background: var(--line); opacity: .7; }
+.pr-ligne--90 { width: 90%; }
+.pr-ligne--70 { width: 70%; }
+.pr-ligne--50 { width: 50%; }
+.pr-fantome-auteur { display: flex; align-items: center; gap: .55rem; margin-top: .4rem; }
+.pr-fantome-auteur::before {
+  content: "";
+  width: 28px; height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--line);
+  opacity: .7;
+}
+.pr-fantome-auteur .pr-ligne { flex: 1; max-width: 60%; }
+
+.pr-vide-carte {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 430px;
+  padding: 1.5rem 1.6rem 1.2rem;
+  border-radius: 20px;
+  background: #1a2f1e;
+  color: #f0ead8;
+  box-shadow: 0 18px 50px rgba(26,47,30,.28);
+}
+.pr-vide-carte::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 55% at 85% 8%, rgba(201,151,58,.26), transparent 62%),
+    radial-gradient(ellipse 60% 50% at 8% 95%, rgba(58,120,80,.28), transparent 60%);
+}
+.pr-vide-carte > * { position: relative; }
+.pr-vide-puce {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  margin: 0;
+  font-size: .68rem;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #c9973a;
+}
+.pr-vide-puce .qdj-dot { background: #c9973a; }
+.pr-vide-centre {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  padding: 1.4rem .3rem;
+}
+.pr-vide-guillemet {
+  height: 2rem;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 4.5rem;
+  line-height: .85;
+  color: #c9973a;
+}
+.pr-vide-question {
+  margin: .9rem 0 .8rem;
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-size: clamp(1.3rem, 2.6vw, 1.65rem);
+  line-height: 1.32;
+  text-wrap: balance;
+}
+.pr-vide-texte {
+  max-width: 32ch;
+  margin: 0 auto 1.4rem;
+  font-size: .86rem;
+  line-height: 1.6;
+  color: rgba(240,234,216,.72);
+}
+.pr-vide-cta {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .75rem 1.5rem;
+  border-radius: 999px;
+  background: #c9973a;
+  color: #1a0f00;
+  font-size: .92rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 8px 22px rgba(201,151,58,.32);
+  transition: background .15s, transform .15s;
+}
+.pr-vide-cta:hover { background: #e0ab42; transform: translateY(-1px); }
+.pr-vide-cta:focus-visible { outline: 3px solid #f0ead8; outline-offset: 3px; }
+.pr-vide-auteur {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding-top: .9rem;
+  border-top: 1px dashed rgba(240,234,216,.22);
+}
+.pr-vide-avatar {
+  width: 34px; height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.pr-vide-avatar--vide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed rgba(240,234,216,.45);
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-size: .74rem;
+  color: rgba(240,234,216,.8);
+}
+.pr-vide-nom { display: block; font-weight: 600; font-size: .86rem; }
+.pr-vide-meta { display: block; font-size: .72rem; color: rgba(240,234,216,.6); }
+
+/* Responsive */
+@media (max-width: 860px) {
+  .pr-mur { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pr-vide { grid-template-columns: 1fr 1.4fr; }
+  .pr-fantome--droite { display: none; }
+}
+@media (max-width: 600px) {
+  .pr-mur { grid-template-columns: 1fr; grid-auto-rows: auto; }
+  .pr-carte,
+  .pr-carte--video,
+  .pr-carte--longue { grid-row: auto; }
+  .pr-carte--video { aspect-ratio: 4 / 5; }
+  .pr-carte--citation,
+  .pr-carte--voix { min-height: 280px; }
+  .pr-citation--longue { -webkit-line-clamp: 8; }
+  .pr-vide { grid-template-columns: 1fr; }
+  .pr-fantome { display: none; }
+  .pr-vide-carte { min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pr-carte, .pr-lecture-icone, .pr-vide-cta { transition: none; }
+  .pr-carte:hover, .pr-vide-cta:hover { transform: none; }
+  .pr-carte--voix.is-playing .pr-onde i { animation: none; }
+}
+</style>
+
+<section class="pr" aria-labelledby="pr-titre">
+
+  <header class="pr-entete">
+    <div>
+      <h2 class="pr-titre" id="pr-titre">Les pionniers <em>répondent</em></h2>
+      <p class="pr-contexte">
+        {% if q_active %}
+          {% for q in toutes_questions %}{% if q.id == q_active %}
+          <span class="pr-puce-filtre">
+            <span>{{ q.texte }}</span>
+            <a href="/questions/" class="pr-puce-x" aria-label="Voir les réponses à toutes les questions">×</a>
+          </span>
+          {% endif %}{% endfor %}
+        {% elif u_active %}
+          <span class="pr-puce-filtre">
+            <span>Les réponses de {{ u_active }}</span>
+            <a href="/questions/" class="pr-puce-x" aria-label="Voir les réponses de tous les pionniers">×</a>
+          </span>
         {% else %}
-          <div class="qdj-avatar-initiale">
-            {{ profil.nom_artiste|default:rep.user.username|slice:":1"|upper }}
-          </div>
+          Touche une question plus haut pour ne voir que ses réponses.
         {% endif %}
-        <div class="qdj-pied-info">
-          <a href="/p/{{ rep.user.username }}/" class="qdj-pied-nom">
-            {{ profil.nom_artiste|default:rep.user.username }}
-          </a>
-          {% if profil.village %}
-          <div class="qdj-pied-village">📍 {{ profil.village }}</div>
-          {% endif %}
-        </div>
-        <span class="qdj-pied-date">{{ rep.created|date:"j M Y" }}</span>
+      </p>
+    </div>
+    {% if reponses %}
+    <span class="pr-compte">{{ reponses|length }} réponse{{ reponses|length|pluralize }}</span>
+    {% endif %}
+  </header>
+
+  {% if reponses %}
+  <div class="pr-mur" data-pr-mur>
+    {% for rep in reponses %}
+    {% with profil=rep.user.profile nom=rep.user.profile.nom_artiste|default:rep.user.username %}
+
+    {% if rep.video %}
+    <article class="pr-carte pr-carte--video is-muted" data-pr-video>
+      <video class="pr-video"
+             src="{{ rep.video.url }}{% if not rep.thumbnail %}#t=0.1{% endif %}"
+             {% if rep.thumbnail %}poster="{{ rep.thumbnail.url }}" preload="none"{% else %}preload="metadata"{% endif %}
+             muted loop playsinline></video>
+      <div class="pr-voile" aria-hidden="true"></div>
+      <button type="button" class="pr-lecture" data-pr-lecture data-nom="{{ nom }}"
+              aria-label="Lire la réponse de {{ nom }}">
+        <span class="pr-lecture-icone" aria-hidden="true">
+          <svg class="pr-icone-lire" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+          <svg class="pr-icone-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>
+        </span>
+      </button>
+      <div class="pr-haut">
+        <p class="pr-q pr-q--verre">{{ rep.question_texte }}</p>
+        <button type="button" class="pr-son" data-pr-son aria-pressed="false" aria-label="Activer le son">
+          <svg class="pr-son-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>
+          <svg class="pr-son-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+        </button>
+      </div>
+      <div class="pr-carte-texte">
+        {% if rep.citation %}
+        <blockquote class="pr-citation pr-citation--video">{{ rep.citation }}</blockquote>
+        {% elif rep.corps %}
+        <blockquote class="pr-citation pr-citation--video">{{ rep.corps|truncatechars:140 }}</blockquote>
+        {% endif %}
       </div>
 
+    {% elif rep.audio %}
+    <article class="pr-carte pr-carte--voix pr-teinte--{% cycle 'foret' 'prune' 'sarcelle' 'bordeaux' 'indigo' %}" data-pr-voix>
+      <p class="pr-q"><span class="pr-q-type">🎙 Vocal</span>{{ rep.question_texte }}</p>
+      <div class="pr-carte-texte">
+        {% if rep.citation %}
+        <blockquote class="pr-citation">{{ rep.citation }}</blockquote>
+        {% elif rep.corps %}
+        <blockquote class="pr-citation">{{ rep.corps|truncatechars:160 }}</blockquote>
+        {% endif %}
+        <div class="pr-lecteur">
+          <button type="button" class="pr-voix-btn" data-pr-voix-btn data-nom="{{ nom }}"
+                  aria-label="Écouter la réponse de {{ nom }}">
+            <svg class="pr-icone-lire" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+            <svg class="pr-icone-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>
+          </button>
+          <div class="pr-onde" aria-hidden="true">{% for _ in "........................" %}<i></i>{% endfor %}</div>
+          <span class="pr-duree" data-pr-duree>—</span>
+        </div>
+        <audio src="{{ rep.audio.url }}" preload="metadata"></audio>
+      </div>
+
+    {% else %}
+    <article class="pr-carte pr-carte--citation pr-ton--{% cycle 'creme' 'sauge' 'argile' 'lin' %}{% if rep.citation and rep.corps or rep.citation|length > 150 or not rep.citation and rep.corps|length > 180 %} pr-carte--longue{% endif %}">
+      <p class="pr-q">{{ rep.question_texte }}</p>
+      <div class="pr-carte-texte pr-carte-texte--centre">
+        <span class="pr-guillemet" aria-hidden="true">«</span>
+        {% if rep.citation %}
+        <blockquote class="pr-citation{% if rep.citation|length <= 80 %} pr-citation--courte{% elif rep.citation|length > 180 %} pr-citation--longue{% endif %}">{{ rep.citation }}</blockquote>
+        {% if rep.corps %}<p class="pr-corps">{{ rep.corps|truncatechars:320 }}</p>{% endif %}
+        {% else %}
+        <blockquote class="pr-citation pr-citation--longue">{{ rep.corps|truncatechars:260 }}</blockquote>
+        {% endif %}
+      </div>
+    {% endif %}
+
+      <footer class="pr-auteur">
+        {% if profil.photo %}
+        <img src="{{ profil.photo.url }}" alt="" class="pr-avatar" width="34" height="34" loading="lazy">
+        {% else %}
+        <span class="pr-avatar pr-avatar--initiale" aria-hidden="true">{{ nom|slice:":1"|upper }}</span>
+        {% endif %}
+        <div class="pr-auteur-info">
+          <a href="/p/{{ rep.user.username }}/" class="pr-auteur-nom">{{ nom }}</a>
+          <span class="pr-auteur-meta">
+            {% if profil.village %}<span class="pr-village">📍 {{ profil.village }}</span><span class="pr-sep" aria-hidden="true">·</span>{% endif %}
+            <time datetime="{{ rep.created|date:'c' }}">{{ rep.created|date:"j M Y" }}</time>
+          </span>
+        </div>
+      </footer>
+      {% if rep.video %}<div class="pr-progres" aria-hidden="true"><span data-pr-progres></span></div>{% endif %}
     </article>
 
     {% endwith %}
-    {% empty %}
-    <div class="qdj-feed-vide">
-      <div class="qdj-feed-vide-icone">✦</div>
-      <p>Aucune réponse pour l'instant{% if q_active %} à cette question{% endif %}.</p>
-      {% if user.is_authenticated %}
-      <p>
-        <a href="/questions/repondre/{% if q_active %}?q={{ q_active }}{% endif %}">
-          🎙 Être le premier à répondre →
-        </a>
-      </p>
-      {% endif %}
-    </div>
     {% endfor %}
   </div>
+
+  {% else %}
+  <div class="pr-vide">
+    <div class="pr-fantome pr-fantome--gauche" aria-hidden="true">
+      <div class="pr-fantome-media">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+      </div>
+      <div class="pr-ligne pr-ligne--90"></div>
+      <div class="pr-ligne pr-ligne--50"></div>
+      <div class="pr-fantome-auteur"><div class="pr-ligne"></div></div>
+    </div>
+
+    <article class="pr-vide-carte">
+      <p class="pr-vide-puce"><span class="qdj-dot"></span>Le micro t'attend</p>
+      <div class="pr-vide-centre">
+        <span class="pr-vide-guillemet" aria-hidden="true">«</span>
+        <p class="pr-vide-question">{% if q_active %}{% for q in toutes_questions %}{% if q.id == q_active %}{{ q.texte }}{% endif %}{% endfor %}{% else %}{{ prochaine_question.texte }}{% endif %}</p>
+        <p class="pr-vide-texte">Personne n'a encore répondu. Quelques mots, un vocal ou une courte vidéo : la première réponse donne le ton au village.</p>
+        <a href="/questions/repondre/?q={% if q_active %}{{ q_active }}{% else %}{{ prochaine_question.id }}{% endif %}" class="pr-vide-cta">
+          🎙 Prendre le micro
+        </a>
+      </div>
+      <div class="pr-vide-auteur">
+        {% if user.is_authenticated %}
+          {% if user.profile.photo %}
+          <img src="{{ user.profile.photo.url }}" alt="" class="pr-vide-avatar" width="34" height="34">
+          {% else %}
+          <span class="pr-vide-avatar pr-vide-avatar--vide" aria-hidden="true">{{ user.profile.nom_artiste|default:user.username|slice:":1"|upper }}</span>
+          {% endif %}
+          <div>
+            <span class="pr-vide-nom">{{ user.profile.nom_artiste|default:user.username }}</span>
+            <span class="pr-vide-meta">{% if user.profile.village %}📍 {{ user.profile.village }} · {% endif %}aujourd'hui</span>
+          </div>
+        {% else %}
+          <span class="pr-vide-avatar pr-vide-avatar--vide" aria-hidden="true">toi</span>
+          <div>
+            <span class="pr-vide-nom">Ton nom ici</span>
+            <span class="pr-vide-meta">📍 Ton village · aujourd'hui</span>
+          </div>
+        {% endif %}
+      </div>
+    </article>
+
+    <div class="pr-fantome pr-fantome--droite" aria-hidden="true">
+      <div class="pr-fantome-guillemet">«</div>
+      <div class="pr-ligne pr-ligne--90"></div>
+      <div class="pr-ligne pr-ligne--70"></div>
+      <div class="pr-ligne pr-ligne--50"></div>
+      <div class="pr-fantome-auteur"><div class="pr-ligne"></div></div>
+    </div>
+  </div>
+  {% endif %}
+
 </section>
+
+<script>
+(function () {
+  var mur = document.querySelector('[data-pr-mur]');
+  if (!mur) return;
+
+  var apercuAuSurvol = window.matchMedia('(hover: hover) and (pointer: fine)').matches &&
+                       !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var medias = Array.prototype.slice.call(mur.querySelectorAll('video, audio'));
+
+  function pauserLesAutres(courant) {
+    medias.forEach(function (m) { if (m !== courant && !m.paused) m.pause(); });
+  }
+  function lancer(m) {
+    var p = m.play();
+    if (p && typeof p.catch === 'function') p.catch(function () {});
+  }
+  function formater(s) {
+    s = Math.max(0, Math.round(s));
+    var r = s % 60;
+    return Math.floor(s / 60) + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  /* Vidéos : aperçu muet au survol (souris seulement), lecture avec son au toucher/clic */
+  mur.querySelectorAll('[data-pr-video]').forEach(function (carte) {
+    var video = carte.querySelector('video');
+    var lecture = carte.querySelector('[data-pr-lecture]');
+    var son = carte.querySelector('[data-pr-son]');
+    var barre = carte.querySelector('[data-pr-progres]');
+    var nom = lecture.getAttribute('data-nom');
+
+    function engagee() { return carte.classList.contains('is-engagee'); }
+    function majEtat() {
+      var joue = !video.paused;
+      carte.classList.toggle('is-playing', joue);
+      carte.classList.toggle('is-muted', video.muted);
+      son.setAttribute('aria-pressed', video.muted ? 'false' : 'true');
+      son.setAttribute('aria-label', video.muted ? 'Activer le son' : 'Couper le son');
+      lecture.setAttribute('aria-label',
+        (joue && engagee() ? 'Mettre en pause la réponse de ' : 'Lire la réponse de ') + nom);
+    }
+
+    video.addEventListener('play', majEtat);
+    video.addEventListener('pause', majEtat);
+    video.addEventListener('volumechange', majEtat);
+    video.addEventListener('timeupdate', function () {
+      if (video.duration) barre.style.transform = 'scaleX(' + (video.currentTime / video.duration) + ')';
+    });
+
+    lecture.addEventListener('click', function () {
+      if (engagee() && !video.paused) { video.pause(); return; }
+      carte.classList.add('is-engagee');
+      video.muted = false;
+      pauserLesAutres(video);
+      lancer(video);
+    });
+
+    son.addEventListener('click', function () {
+      video.muted = !video.muted;
+      if (!video.muted) {
+        carte.classList.add('is-engagee');
+        pauserLesAutres(video);
+        if (video.paused) lancer(video);
+      }
+    });
+
+    if (apercuAuSurvol) {
+      carte.addEventListener('mouseenter', function () {
+        if (engagee()) return;
+        video.muted = true;
+        lancer(video);
+      });
+      carte.addEventListener('mouseleave', function () {
+        if (!engagee()) video.pause();
+      });
+    }
+
+    majEtat();
+  });
+
+  /* Vocaux : un bouton, une onde, le temps restant */
+  mur.querySelectorAll('[data-pr-voix]').forEach(function (carte) {
+    var audio = carte.querySelector('audio');
+    var bouton = carte.querySelector('[data-pr-voix-btn]');
+    var duree = carte.querySelector('[data-pr-duree]');
+    var nom = bouton.getAttribute('data-nom');
+
+    function afficherDuree() {
+      if (isFinite(audio.duration)) duree.textContent = formater(audio.duration);
+    }
+    audio.addEventListener('loadedmetadata', afficherDuree);
+    audio.addEventListener('timeupdate', function () {
+      if (!audio.currentTime) return;
+      duree.textContent = isFinite(audio.duration)
+        ? formater(audio.duration - audio.currentTime)
+        : formater(audio.currentTime);
+    });
+    audio.addEventListener('play', function () {
+      carte.classList.add('is-playing');
+      bouton.setAttribute('aria-label', 'Mettre en pause la réponse de ' + nom);
+    });
+    audio.addEventListener('pause', function () {
+      carte.classList.remove('is-playing');
+      bouton.setAttribute('aria-label', 'Écouter la réponse de ' + nom);
+    });
+    audio.addEventListener('ended', function () {
+      audio.currentTime = 0;
+      afficherDuree();
+    });
+
+    bouton.addEventListener('click', function () {
+      if (audio.paused) { pauserLesAutres(audio); lancer(audio); }
+      else { audio.pause(); }
+    });
+  });
+})();
+</script>
 
 {% endblock %}
