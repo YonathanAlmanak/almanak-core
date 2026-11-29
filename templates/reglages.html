@@ -410,6 +410,18 @@
           <span class="widget-toggle-desc">Accès à tes fichiers Nextcloud personnels.</span>
         </label>
 
+        <label class="widget-toggle {% if 'brief-du-jour' not in wc %}active{% endif %}">
+          <input type="checkbox" name="widgets" value="brief-du-jour" {% if 'brief-du-jour' not in wc %}checked{% endif %}>
+          <span class="widget-toggle-nom">Brief du matin</span>
+          <span class="widget-toggle-desc">Ton brief quotidien généré par le pipeline Brief du matin (voûte Nextcloud).</span>
+        </label>
+
+        <label class="widget-toggle {% if 'debrief-du-soir' not in wc %}active{% endif %}">
+          <input type="checkbox" name="widgets" value="debrief-du-soir" {% if 'debrief-du-soir' not in wc %}checked{% endif %}>
+          <span class="widget-toggle-nom">Debrief du soir</span>
+          <span class="widget-toggle-desc">Ton debrief quotidien généré par le pipeline Debrief du soir (voûte Nextcloud).</span>
+        </label>
+
         <label class="widget-toggle {% if 'pionniers' not in wc %}active{% endif %}">
           <input type="checkbox" name="widgets" value="pionniers" {% if 'pionniers' not in wc %}checked{% endif %}>
           <span class="widget-toggle-nom">Pionniers du réseau</span>

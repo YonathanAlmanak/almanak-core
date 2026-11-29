@@ -244,6 +244,25 @@ class VouteAdapter:
             logger.warning("VouteAdapter.deposer erreur : %s", exc)
             return False
 
+    def lire_contenu(self, chemin_relatif: str) -> str | None:
+        """Lit le contenu d'un fichier texte dans la voûte du pionnier via WebDAV GET."""
+        if not self.base_url:
+            return None
+        try:
+            resp = requests.get(
+                self._url(chemin_relatif),
+                auth=self._auth,
+                timeout=10,
+            )
+            if resp.status_code == 200:
+                return resp.text
+            logger.warning("VouteAdapter.lire_contenu %s/%s → HTTP %s",
+                           self.nc_username, chemin_relatif, resp.status_code)
+            return None
+        except Exception as exc:
+            logger.warning("VouteAdapter.lire_contenu erreur : %s", exc)
+            return None
+
     def lire_liste(self, dossier="Almanak", depth="infinity") -> list:
         """
         Liste les fichiers .md dans la voûte via PROPFIND WebDAV.

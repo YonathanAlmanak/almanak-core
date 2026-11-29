@@ -1168,6 +1168,45 @@ def api_voute_lire(request):
     return JsonResponse({"fichiers": fichiers[:8], "etat": "ok"})
 
 
+@login_required
+def api_voute_brief(request):
+    """Lit Almanak/brief-du-jour.md dans la voûte du pionnier et retourne le contenu."""
+    from datetime import date
+    profile = _profil(request.user)
+    if not profile.nc_username:
+        return JsonResponse({"ok": False, "etat": "non_liee"})
+    adapter = VouteAdapter(profile)
+    contenu = adapter.lire_contenu("Almanak/brief-du-jour.md")
+    if not contenu:
+        return JsonResponse({"ok": False, "etat": "absent", "message": "Aucun brief pour aujourd'hui."})
+    # Retirer le frontmatter YAML (délimité par ---)
+    corps = contenu
+    if contenu.startswith("---"):
+        fin = contenu.find("---", 3)
+        if fin != -1:
+            corps = contenu[fin + 3:].lstrip("\n")
+    return JsonResponse({"ok": True, "etat": "ok", "contenu": corps, "date": date.today().isoformat()})
+
+
+@login_required
+def api_voute_debrief(request):
+    """Lit Almanak/debrief-du-soir.md dans la voûte du pionnier et retourne le contenu."""
+    from datetime import date
+    profile = _profil(request.user)
+    if not profile.nc_username:
+        return JsonResponse({"ok": False, "etat": "non_liee"})
+    adapter = VouteAdapter(profile)
+    contenu = adapter.lire_contenu("Almanak/debrief-du-soir.md")
+    if not contenu:
+        return JsonResponse({"ok": False, "etat": "absent", "message": "Aucun debrief pour ce soir."})
+    corps = contenu
+    if contenu.startswith("---"):
+        fin = contenu.find("---", 3)
+        if fin != -1:
+            corps = contenu[fin + 3:].lstrip("\n")
+    return JsonResponse({"ok": True, "etat": "ok", "contenu": corps, "date": date.today().isoformat()})
+
+
 def mes_droits(request):
     return render(request, "mes_droits.html", {
         "est_connecte": request.user.is_authenticated,

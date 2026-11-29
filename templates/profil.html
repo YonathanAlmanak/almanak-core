@@ -342,6 +342,34 @@
   </div>
   {% endif %}
 
+  <!-- ── Brief du matin ── -->
+  {% if 'brief-du-jour' not in widgets_caches %}
+  <div class="tb-widget {% if not profile.nc_username %}tb-widget--bientot{% endif %}">
+    <h2>Brief du matin</h2>
+    {% if profile.nc_username %}
+      <div id="brief-contenu" class="voute-fichiers-liste">
+        <p class="nc-vide" style="font-style:italic">Chargement…</p>
+      </div>
+    {% else %}
+      <p class="placeholder-bientot">Disponible une fois ta voûte connectée.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- ── Debrief du soir ── -->
+  {% if 'debrief-du-soir' not in widgets_caches %}
+  <div class="tb-widget {% if not profile.nc_username %}tb-widget--bientot{% endif %}">
+    <h2>Debrief du soir</h2>
+    {% if profile.nc_username %}
+      <div id="debrief-contenu" class="voute-fichiers-liste">
+        <p class="nc-vide" style="font-style:italic">Chargement…</p>
+      </div>
+    {% else %}
+      <p class="placeholder-bientot">Disponible une fois ta voûte connectée.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
   <!-- ── Pionniers récents ── -->
   {% if 'pionniers' not in widgets_caches %}
   <div class="tb-widget">
@@ -496,6 +524,43 @@ async function chargerVoute() {
   }
 }
 chargerVoute();
+{% endif %}
+
+/* ── Brief du matin ── */
+{% if profile.nc_username %}
+async function chargerBrief() {
+  const el = document.getElementById('brief-contenu');
+  if (!el) return;
+  try {
+    const r = await fetch('/api/voute/brief/');
+    const d = await r.json();
+    if (!d.ok) {
+      el.innerHTML = '<p class="nc-vide">Pas de brief pour aujourd\'hui.</p>';
+      return;
+    }
+    el.innerHTML = '<div class="voute-md-corps">' + d.contenu.replace(/\n/g, '<br>') + '</div>';
+  } catch(e) {
+    el.innerHTML = '<p class="nc-vide">Brief inaccessible pour l\'instant.</p>';
+  }
+}
+chargerBrief();
+
+async function chargerDebrief() {
+  const el = document.getElementById('debrief-contenu');
+  if (!el) return;
+  try {
+    const r = await fetch('/api/voute/debrief/');
+    const d = await r.json();
+    if (!d.ok) {
+      el.innerHTML = '<p class="nc-vide">Pas de debrief pour ce soir.</p>';
+      return;
+    }
+    el.innerHTML = '<div class="voute-md-corps">' + d.contenu.replace(/\n/g, '<br>') + '</div>';
+  } catch(e) {
+    el.innerHTML = '<p class="nc-vide">Debrief inaccessible pour l\'instant.</p>';
+  }
+}
+chargerDebrief();
 {% endif %}
 
 </script>

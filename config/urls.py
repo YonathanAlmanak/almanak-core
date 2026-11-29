@@ -31,7 +31,7 @@ from profiles.views import (
     api_vouch, api_unvouch,
     api_photo_upload, api_photo_action_upload, api_banniere_upload,
     api_carrousel_photo_upload, api_carrousel_photo_supprimer,
-    api_voute_lire, api_voute_init,
+    api_voute_lire, api_voute_init, api_voute_brief, api_voute_debrief,
     mes_droits, api_exporter_profil,
     api_portraits, bienvenue,
     api_micro_ouvert_accueil, api_micro_ouvert_consent, api_audio_upload,
@@ -540,6 +540,8 @@ urlpatterns = [
     # API Voûte
     path("api/voute/", api_voute_lire),
     path("api/voute/init/", api_voute_init),
+    path("api/voute/brief/", api_voute_brief),
+    path("api/voute/debrief/", api_voute_debrief),
     # API Portraits (neovillage.org)
     path("api/portraits/", api_portraits),
     # API Micro Ouvert
