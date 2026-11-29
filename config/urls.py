@@ -18,6 +18,11 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from django.conf import settings
 from django.conf.urls.static import static
+from accounts.auth import (
+    ConnexionView, MotDePasseOublieView, MotDePasseEnvoyeView,
+    NouveauMotDePasseView, MotDePasseChangeView,
+    temp_pass_valide, lien_reinitialisation, trouver_comptes,
+)
 from profiles.views import (
     profil, voutes, reglages, onboarding, profil_public,
     pionniers, mixer, messages, conversation, api_envoyer_message,
@@ -196,14 +201,16 @@ def rejoindre(request):
         return err2("Bidoo introuvable. Recommence depuis le début.")
     if entree.get("utilise"):
         return err2("Ce Bidoo a déjà été utilisé.")
-    if entree.get("temp_pass", "") != temp_pass:
-        return err2("Mot de passe temporaire incorrect.")
+    if not temp_pass_valide(entree.get("temp_pass", ""), temp_pass):
+        return err2("Mot de passe temporaire incorrect. Vérifie-le sur le livret remis avec ton Bidoo.")
     if not re.match(r"^[a-zA-Z0-9_\-]{3,30}$", username):
         return err2("Nom d'utilisateur : 3 à 30 caractères, lettres, chiffres, tirets et underscores.")
     if len(password) < 10:
         return err2("Le nouveau mot de passe doit avoir au moins 10 caractères.")
-    if User.objects.filter(username=username).exists():
+    if User.objects.filter(username__iexact=username).exists():
         return err2("Ce nom d'utilisateur est déjà pris.")
+    if email and User.objects.filter(email__iexact=email).exists():
+        return err2("Ce courriel est déjà lié à un autre compte. Connecte-toi, ou utilise « Mot de passe oublié ? ».")
 
     # Créer le compte Nextcloud avec un mot de passe aléatoire (le pionnier ne le voit jamais)
     nc_password = secrets.token_urlsafe(32)
@@ -240,7 +247,7 @@ def rejoindre(request):
         profile.voute_initialisee = True
         profile.save(update_fields=["voute_initialisee"])
     notifier_nouveau_pionnier(django_user)
-    auth_login(request, django_user, backend="django.contrib.auth.backends.ModelBackend")
+    auth_login(request, django_user, backend="accounts.auth.NomOuCourrielBackend")
     return redirect("/onboarding/?etape=1")
 
 
@@ -384,7 +391,7 @@ def api_verifier_temp_pass(request):
     entree = next((b for b in registre.get("emis", []) if int(b["virga"]) == bidoo_num), None)
     if not entree or entree.get("utilise"):
         return JsonResponse({"ok": False})
-    return JsonResponse({"ok": entree.get("temp_pass", "") == temp_pass})
+    return JsonResponse({"ok": temp_pass_valide(entree.get("temp_pass", ""), temp_pass)})
 
 
 # ── Admin Bidoo ───────────────────────────────────────────────────────────────
@@ -398,6 +405,15 @@ def _bidoo_vers_glyphes(num):
     lot   = ''.join(GLYPHES_BIDOO[x] for x in p[:3])
     unite = ''.join(GLYPHES_BIDOO[x] for x in p[3:])
     return f"{lot} · {unite}"
+
+
+_ALPHABET_TEMP = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # ni 0/O, ni 1/I/L
+
+
+def _nouveau_temp_pass():
+    """Ex. « K7QM-P2XD » : facile à recopier depuis le livret, insensible à la casse."""
+    car = [secrets.choice(_ALPHABET_TEMP) for _ in range(8)]
+    return "".join(car[:4]) + "-" + "".join(car[4:])
 
 
 def _prochain_bidoo(registre):
@@ -414,7 +430,7 @@ def _enrichir_bidoo(b):
 
 def admin_bidoo(request):
     auteur = request.session.get("admin_bidoo_ok", False)
-    flash = erreur = erreur_auth = None
+    flash = erreur = erreur_auth = lien_mdp = None
 
     if request.method == "POST":
         action = request.POST.get("action", "")
@@ -452,10 +468,19 @@ def admin_bidoo(request):
                 if deja:
                     erreur = f"Le code {_bidoo_vers_glyphes(num)} est déjà attribué."
                 else:
-                    temp = secrets.token_urlsafe(8)
+                    temp = _nouveau_temp_pass()
                     registre["emis"].append({"virga": num, "prenom": prenom, "temp_pass": temp, "utilise": False})
                     _ecrire_json(REGISTRE_BIDOO, registre)
                     flash = f"Bidoo créé pour {prenom} · Code : {_bidoo_vers_glyphes(num)} · Temp : {temp}"
+
+        elif action == "lien_mdp" and auteur:
+            comptes = trouver_comptes(request.POST.get("identifiant", ""))
+            if not comptes:
+                erreur = "Aucun compte actif avec ce nom d'utilisateur ou ce courriel."
+            else:
+                u = comptes[0]
+                lien_mdp = {"username": u.username, "prenom": u.first_name,
+                            "lien": lien_reinitialisation(request, u)}
 
     registre = _lire_json(REGISTRE_BIDOO, {"emis": []})
     tous = [_enrichir_bidoo(b) for b in registre.get("emis", [])]
@@ -472,6 +497,7 @@ def admin_bidoo(request):
         "flash": flash,
         "erreur": erreur,
         "erreur_auth": erreur_auth,
+        "lien_mdp": lien_mdp,
     })
 
 
@@ -481,10 +507,11 @@ urlpatterns = [
     path("", home, name="home"),
     path("rejoindre/", rejoindre, name="rejoindre"),
     path("rejoindre/verifier-temp-pass/", api_verifier_temp_pass),
-    path("connexion/", auth_views.LoginView.as_view(
-        template_name="connexion.html",
-        redirect_authenticated_user=True,
-    ), name="connexion"),
+    path("connexion/", ConnexionView.as_view(), name="connexion"),
+    path("connexion/mot-de-passe-oublie/", MotDePasseOublieView.as_view(), name="mdp_oublie"),
+    path("connexion/mot-de-passe-oublie/envoye/", MotDePasseEnvoyeView.as_view(), name="mdp_envoye"),
+    path("connexion/nouveau-mot-de-passe/<uidb64>/<token>/", NouveauMotDePasseView.as_view(), name="mdp_nouveau"),
+    path("connexion/mot-de-passe-change/", MotDePasseChangeView.as_view(), name="mdp_termine"),
     path("deconnexion/", auth_views.LogoutView.as_view(next_page="/connexion/"), name="deconnexion"),
     path("profil/", profil, name="profil"),
     path("onboarding/", onboarding, name="onboarding"),

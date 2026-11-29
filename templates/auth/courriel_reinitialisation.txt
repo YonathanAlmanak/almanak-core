@@ -1,0 +1,14 @@
+{% autoescape off %}Bonjour {{ user.first_name|default:user.username }},
+
+Quelqu'un (toi, on l'espère) a demandé à changer le mot de passe de ton espace Almanak.
+
+Ton nom d'utilisateur : {{ user.username }}
+
+Pour choisir un nouveau mot de passe, ouvre ce lien (valide 48 heures, une seule fois) :
+{{ protocol }}://{{ domain }}{% url 'mdp_nouveau' uidb64=uid token=token %}
+
+Si ce n'est pas toi, ignore ce courriel : ton mot de passe actuel reste le même.
+
+À bientôt au Néovillage,
+L'équipe d'Almanak
+{% endautoescape %}

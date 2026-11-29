@@ -1,0 +1,38 @@
+{% extends "auth/_carte.html" %}
+{% block title %}Nouveau mot de passe — Almanak{% endblock %}
+
+{% block carte %}
+{% if validlink %}
+<h1 class="login-title">Choisis ton nouveau mot de passe</h1>
+{% if form.user %}<p class="login-text">Compte : <strong>{{ form.user.username }}</strong></p>{% endif %}
+
+<div class="login-form">
+  {% if form.errors %}
+  <div class="login-error" role="alert">
+    <ul>{% for field in form %}{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}{% endfor %}
+    {% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="text" name="username" value="{{ form.user.username }}" autocomplete="username" hidden>
+    <label class="champ-mdp">Nouveau mot de passe
+      <input type="password" name="new_password1" required autofocus autocomplete="new-password" minlength="10">
+      <button type="button" class="btn-voir" aria-pressed="false">Afficher</button>
+    </label>
+    <p class="login-aide" style="margin:-.6rem 0 1rem">10 caractères minimum. Une courte phrase est plus facile à retenir.</p>
+    <label class="champ-mdp">Confirme-le
+      <input type="password" name="new_password2" required autocomplete="new-password">
+      <button type="button" class="btn-voir" aria-pressed="false">Afficher</button>
+    </label>
+    <button type="submit" class="btn-submit">Enregistrer</button>
+  </form>
+</div>
+{% else %}
+<h1 class="login-title">Ce lien ne fonctionne plus</h1>
+<p class="login-text">
+  Il a déjà servi, ou il a plus de 48 heures. Demandes-en un nouveau.
+</p>
+<a class="btn-submit" style="display:block;text-decoration:none" href="/connexion/mot-de-passe-oublie/">Demander un nouveau lien</a>
+{% endif %}
+{% endblock %}

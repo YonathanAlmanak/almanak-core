@@ -15,7 +15,8 @@ GLYPHES = ['∅', '|', '∧', '✕', '⊏', '⋈']
 
 def bidoo_code(num):
     n = num - 1
-    return ' '.join(GLYPHES[x] for x in [n//216, (n%216)//36, (n%36)//6, n%6])
+    p = [n//7776, (n%7776)//1296, (n%1296)//216, (n%216)//36, (n%36)//6, n%6]
+    return ''.join(GLYPHES[x] for x in p[:3]) + ' · ' + ''.join(GLYPHES[x] for x in p[3:])
 
 source = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 if not source or not source.exists():

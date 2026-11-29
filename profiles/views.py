@@ -841,8 +841,8 @@ def reglages(request):
 
             if not request.user.check_password(actuel):
                 flash.error(request, "Mot de passe actuel incorrect.")
-            elif len(nouveau) < 8:
-                flash.error(request, "Le nouveau mot de passe doit avoir au moins 8 caractères.")
+            elif len(nouveau) < 10:
+                flash.error(request, "Le nouveau mot de passe doit avoir au moins 10 caractères.")
             elif nouveau != confirmation:
                 flash.error(request, "Le nouveau mot de passe et la confirmation ne correspondent pas.")
             else:
@@ -851,6 +851,24 @@ def reglages(request):
                 update_session_auth_hash(request, request.user)
                 flash.success(request, "Mot de passe changé avec succès.")
 
+            return redirect("/reglages/?section=motdepasse")
+
+        elif section == "courriel":
+            from django.core.validators import validate_email
+            from django.core.exceptions import ValidationError
+            courriel = request.POST.get("courriel", "").strip()
+            try:
+                if courriel:
+                    validate_email(courriel)
+            except ValidationError:
+                flash.error(request, "Ce courriel ne semble pas valide.")
+            else:
+                if courriel and User.objects.filter(email__iexact=courriel).exclude(pk=request.user.pk).exists():
+                    flash.error(request, "Ce courriel est déjà lié à un autre compte.")
+                else:
+                    request.user.email = courriel
+                    request.user.save(update_fields=["email"])
+                    flash.success(request, "Courriel enregistré." if courriel else "Courriel retiré.")
             return redirect("/reglages/?section=motdepasse")
 
         elif section == "ma_voute":

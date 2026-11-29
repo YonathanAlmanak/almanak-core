@@ -1,185 +1,51 @@
-{% extends "base.html" %}
+{% extends "auth/_carte.html" %}
 {% block title %}Connexion — Almanak{% endblock %}
-{% block nav_logo_href %}https://neovillage.org/{% endblock %}
-{% block nav_tabs %}{% endblock %}
-{% block nav_links %}{% endblock %}
 
-{% block extra_head %}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --ink: #232620;
-    --ink-soft: #5b5c4f;
-    --bg: #efece0;
-    --surface: #f9f7ee;
-    --line: #d9d2ba;
-    --accent: #3b5d42;
-    --accent-soft: #e4ead9;
-    --accent-2: #b96f22;
-    --logo-vert: #2E4A33;
-    --logo-or: #E1A43B;
-  }
+{% block carte %}
+<p class="login-tagline">Ton espace personnel dans le Néovillage.</p>
 
-  body {
-    background: var(--bg) !important;
-    color: var(--ink) !important;
-    font-family: "Work Sans", system-ui, sans-serif !important;
-  }
+<div class="login-form">
+  {% if form.non_field_errors %}
+  <div class="login-error" role="alert">{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div>
+  {% endif %}
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <label>Nom d'utilisateur ou courriel
+      <input type="text" name="username" value="{{ form.username.value|default:'' }}"
+             {% if not form.username.value %}autofocus{% endif %} required
+             autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+    </label>
+    <label class="champ-mdp">Mot de passe
+      <input type="password" name="password" required autocomplete="current-password"
+             {% if form.username.value %}autofocus{% endif %}>
+      <button type="button" class="btn-voir" aria-pressed="false">Afficher</button>
+    </label>
+    <div class="login-row">
+      <label class="case">
+        <input type="checkbox" name="garder_session" value="on"
+               {% if not form.is_bound or form.garder_session.value %}checked{% endif %}>
+        Garder ma session ouverte
+      </label>
+      <a href="/connexion/mot-de-passe-oublie/">Mot de passe oublié ?</a>
+    </div>
+    <button type="submit" class="btn-submit">Se connecter</button>
+  </form>
+</div>
 
-  /* Pleine page centrée — masque le contenu hérité de base.html */
-  main { padding: 0; }
-
-  .login-page {
-    min-height: calc(100vh - 60px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 2rem 1rem 4rem;
-  }
-  .login-card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    box-shadow: 0 1px 2px rgba(35,38,32,.06), 0 6px 20px rgba(35,38,32,.08);
-    padding: 2.5rem 2rem 2rem;
-    width: 100%;
-    max-width: 420px;
-    text-align: center;
-  }
-
-  /* Logo */
-  .login-brand {
-    display: inline-flex;
-    flex-direction: column;
-    align-items: center;
-    gap: .5rem;
-    text-decoration: none;
-    margin-bottom: 1rem;
-  }
-  .login-brand svg {
-    width: 56px; height: 56px;
-  }
-  .lg-trait { fill: none; stroke: var(--logo-vert); stroke-width: 3.6; stroke-miterlimit: 10; }
-  .lg-or    { fill: none; stroke: var(--logo-or);   stroke-width: 3.96; }
-  .lg-noeud { fill: var(--logo-vert); }
-  .login-brand-name {
-    font-family: "Fraunces", Georgia, serif;
-    font-weight: 600;
-    font-size: 1.5rem;
-    color: var(--ink);
-    letter-spacing: .02em;
-  }
-
-  .login-tagline {
-    font-size: .9rem;
-    color: var(--ink-soft);
-    margin: 0 0 1.75rem;
-    line-height: 1.5;
-  }
-
-  /* Formulaire mot de passe */
-  .login-form label {
-    display: block;
-    text-align: left;
-    font-size: .875rem;
-    color: var(--ink-soft);
-    margin-bottom: 1rem;
-  }
-  .login-form input {
-    display: block;
-    width: 100%;
-    box-sizing: border-box;
-    margin-top: .3rem;
-    padding: .6rem .75rem;
-    font-size: 1rem;
-    font-family: "Work Sans", system-ui, sans-serif;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    color: var(--ink);
-    outline: none;
-    transition: border-color .15s;
-  }
-  .login-form input:focus { border-color: var(--accent); }
-  .btn-submit {
-    width: 100%;
-    padding: .7rem;
-    background: var(--ink);
-    color: var(--surface);
-    border: none;
-    border-radius: 8px;
-    font-family: "Work Sans", system-ui, sans-serif;
-    font-size: 1rem;
-    font-weight: 500;
-    cursor: pointer;
-    margin-top: .25rem;
-    transition: background .15s;
-  }
-  .btn-submit:hover { background: var(--ink-soft); }
-
-  .login-error {
-    background: #f9ece0;
-    color: var(--accent-2);
-    border: 1px solid #e8c99a;
-    border-radius: 6px;
-    padding: .5rem .75rem;
-    font-size: .875rem;
-    margin-bottom: 1rem;
-    text-align: left;
-  }
-
-  .login-footer {
-    margin-top: 1.5rem;
-    font-size: .82rem;
-    color: var(--ink-soft);
-  }
-  .login-footer a { color: var(--accent); text-decoration: underline; }
-</style>
+<p class="login-footer">
+  Pas encore de compte ?
+  <a href="/rejoindre/">Rejoindre avec un Bidoo</a>
+</p>
 {% endblock %}
 
-{% block content %}
-<div class="login-page">
-  <div class="login-card">
-
-    <a href="/" class="login-brand">
-      <svg viewBox="0 0 100 100" aria-label="Logo Almanak" role="img">
-        <circle class="lg-trait" cx="50" cy="50" r="47" transform="rotate(-90 50 50)"/>
-        <path class="lg-trait" d="M43.82 10.99A39.5 39.5 0 0 0 13.12 64.16M19.3 74.86A39.5 39.5 0 0 0 80.7 74.86M86.88 64.16A39.5 39.5 0 0 0 56.18 10.99"/>
-        <path class="lg-trait" d="M15.79 69.75L50 10.5L84.21 69.75"/>
-        <path class="lg-trait" d="M25.03 74.75L50 31.5L74.97 74.75"/>
-        <circle class="lg-noeud" cx="50"    cy="10.5"  r="4.14"/>
-        <circle class="lg-noeud" cx="15.79" cy="69.75" r="4.14"/>
-        <circle class="lg-noeud" cx="84.21" cy="69.75" r="4.14"/>
-        <circle class="lg-or"    cx="50"    cy="70.5"  r="9.75" transform="rotate(-90 50 70.5)"/>
-      </svg>
-      <span class="login-brand-name">Almanak</span>
-    </a>
-
-    <p class="login-tagline">Ton espace personnel dans le Néovillage.</p>
-
-    <div class="login-form">
-      {% if form.errors %}
-      <div class="login-error">Identifiants incorrects. Réessaie.</div>
-      {% endif %}
-      <form method="post">
-        {% csrf_token %}
-        <label>Nom d'utilisateur
-          <input type="text" name="username" autofocus required autocomplete="username">
-        </label>
-        <label>Mot de passe
-          <input type="password" name="password" required autocomplete="current-password">
-        </label>
-        <button type="submit" class="btn-submit" onclick="this.disabled=true;this.form.submit()">Se connecter</button>
-      </form>
-    </div>
-
-    <p class="login-footer">
-      Pas encore de compte ?
-      <a href="/rejoindre/">Rejoindre avec un Bidoo</a>
-    </p>
-
-  </div>
-</div>
+{% block extra_scripts %}
+{{ block.super }}
+<script>
+// Un seul envoi, même si on clique deux fois (sans bloquer la validation du navigateur)
+document.querySelector('.login-form form').addEventListener('submit', function () {
+  var b = this.querySelector('.btn-submit');
+  setTimeout(function () { b.disabled = true; b.textContent = 'Connexion…'; }, 0);
+});
+</script>
 {% endblock %}

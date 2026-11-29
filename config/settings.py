@@ -74,7 +74,9 @@ CACHES = {
     }
 }
 
-SESSION_ENGINE = 'django.contrib.sessions.backends.cache'
+# cached_db : rapide (Redis) et durable — un redémarrage de Redis ne déconnecte plus personne
+SESSION_ENGINE = 'django.contrib.sessions.backends.cached_db'
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 30  # « Garder ma session ouverte » : 30 jours
 SESSION_CACHE_ALIAS = 'default'
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -98,6 +100,9 @@ MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT', str(BASE_DIR / 'media')))
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+AUTHENTICATION_BACKENDS = ['accounts.auth.NomOuCourrielBackend']
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 48  # lien « mot de passe oublié » : 48 heures
+
 LOGIN_REDIRECT_URL = '/profil/'
 LOGOUT_REDIRECT_URL = '/connexion/'
 LOGIN_URL = '/connexion/'
@@ -105,7 +110,8 @@ LOGIN_URL = '/connexion/'
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = os.environ.get('EMAIL_HOST', 'mail.neovillage.org')
 EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
-EMAIL_USE_TLS = True
+# En prod : Postfix local (127.0.0.1:25, sans TLS) — réglé dans /etc/almanak/almanak.env
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True') == 'True'
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = 'Almanak <noreply@neovillage.org>'

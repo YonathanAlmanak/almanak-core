@@ -126,6 +126,26 @@ tr.utilise td{color:#a8916f}
   </form>
 </div>
 
+<div class="carte-form">
+  <h2>Pionnier bloqué ? Lien pour un nouveau mot de passe</h2>
+  {% if lien_mdp %}
+  <div class="flash">
+    Lien pour <strong>{{ lien_mdp.prenom|default:lien_mdp.username }}</strong> (nom d'utilisateur : <code>{{ lien_mdp.username }}</code>).
+    Valide 48 heures, une seule fois. Remets-le en main propre (Talk, Signal, texto) :<br>
+    <input type="text" readonly value="{{ lien_mdp.lien }}" onclick="this.select()" style="width:100%;margin-top:.4rem;font-family:monospace;font-size:.8rem">
+  </div>
+  {% endif %}
+  <form method="post" class="form-row">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="lien_mdp">
+    <div class="champ" style="flex:1;min-width:200px">
+      <label>Nom d'utilisateur ou courriel</label>
+      <input type="text" name="identifiant" required autocapitalize="none">
+    </div>
+    <button type="submit" class="btn btn-or" style="align-self:flex-end">Générer le lien →</button>
+  </form>
+</div>
+
 {% if libres %}
 <div class="section-titre">À remettre ({{ libres|length }})</div>
 <table>

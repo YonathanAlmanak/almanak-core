@@ -1,0 +1,17 @@
+{% extends "auth/_carte.html" %}
+{% block title %}Vérifie tes courriels — Almanak{% endblock %}
+
+{% block carte %}
+<h1 class="login-title">Vérifie tes courriels</h1>
+<p class="login-text">
+  Si ce compte a un courriel, un lien vient d'y être envoyé. Il est valide pendant
+  48 heures et ne sert qu'une fois.
+</p>
+<p class="login-aide" style="margin:-.6rem 0 1.25rem">📩 Rien dans ta boîte ? Vérifie tes courriels indésirables (spams).</p>
+<p class="login-text">
+  <strong>Rien reçu, ou pas de courriel lié à ton compte ?</strong>
+  Écris à la personne qui t'a remis ton Bidoo, ou à l'équipe du Néovillage :
+  on te donnera un lien en main propre.
+</p>
+<p class="login-footer"><a href="/connexion/">← Retour à la connexion</a></p>
+{% endblock %}

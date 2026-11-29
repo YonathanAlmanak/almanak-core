@@ -1,0 +1,27 @@
+{% extends "auth/_carte.html" %}
+{% block title %}Mot de passe oublié — Almanak{% endblock %}
+
+{% block carte %}
+<h1 class="login-title">Mot de passe oublié ?</h1>
+<p class="login-text">
+  Inscris ton nom d'utilisateur ou ton courriel. Si un courriel est lié à ton compte,
+  tu recevras un lien pour choisir un nouveau mot de passe.
+</p>
+
+<div class="login-form">
+  {% if form.errors %}
+  <div class="login-error" role="alert">Inscris ton nom d'utilisateur ou ton courriel.</div>
+  {% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <label>Nom d'utilisateur ou courriel
+      <input type="text" name="email" value="{{ form.email.value|default:'' }}" autofocus required
+             autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+    </label>
+    <button type="submit" class="btn-submit">M'envoyer le lien</button>
+    <p class="login-aide" style="text-align:center;margin-top:.7rem">Le courriel peut arriver dans tes indésirables (spams).</p>
+  </form>
+</div>
+
+<p class="login-footer"><a href="/connexion/">← Retour à la connexion</a></p>
+{% endblock %}
