@@ -874,23 +874,21 @@ def _prochaine_question(user):
 
 def questions(request):
     """Feed TikTok-style des réponses publiées."""
-    reponses = (
-        ReponseQDJ.objects.filter(publie=True)
-        .select_related('user__profile')
-        .order_by('-created')[:60]
-    )
+    q_active  = request.GET.get('q')
+    u_active  = request.GET.get('user')
+
+    qs = ReponseQDJ.objects.filter(publie=True).select_related('user__profile')
+    if q_active:
+        qs = qs.filter(question_id=q_active)
+    if u_active:
+        qs = qs.filter(user__username=u_active)
+    reponses = qs.order_by('-created')[:60]
+
     prochaine = None
     if request.user.is_authenticated:
         prochaine = _prochaine_question(request.user)
     if prochaine is None:
         prochaine = QUESTIONS_QDJ[0]
-
-    q_active  = request.GET.get('q')
-    u_active  = request.GET.get('user')
-    if q_active:
-        reponses = reponses.filter(question_id=q_active)
-    if u_active:
-        reponses = reponses.filter(user__username=u_active)
 
     return render(request, 'questions.html', {
         'reponses': reponses,
