@@ -1,357 +1,604 @@
 {% extends "base.html" %}
-{% block title %}Questions du jour — Almanak{% endblock %}
+{% block title %}Micro Ouvert — Questions du jour — Almanak{% endblock %}
 
 {% block extra_head %}
 <style>
-  /* ── En-tête ── */
-  .qdj-entete {
-    padding: 2rem 0 1.4rem;
-    border-bottom: 1px solid var(--line);
-    margin-bottom: 1.8rem;
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
-  }
-  .qdj-titre {
-    font-family: "Fraunces", Georgia, serif;
-    font-weight: 600;
-    font-size: 1.7rem;
-    margin: 0 0 .3rem;
-  }
-  .qdj-sous-titre {
-    font-size: .88rem;
-    color: var(--ink-soft);
-    margin: 0;
-    max-width: 480px;
-    line-height: 1.6;
-  }
-  .qdj-cta {
-    display: inline-flex;
-    align-items: center;
-    gap: .5rem;
-    padding: .6rem 1.2rem;
-    background: var(--accent);
-    color: #fff;
-    border-radius: 8px;
-    font-size: .9rem;
-    font-weight: 600;
-    text-decoration: none;
-    transition: background .15s;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-  .qdj-cta:hover { background: #2f4c35; }
 
-  /* ── Filtres par question ── */
-  .qdj-filtres {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem;
-    margin-bottom: 1.6rem;
-  }
-  .qdj-filtre {
-    display: inline-block;
-    padding: .35rem .9rem;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--ink-soft);
-    font-size: .8rem;
-    text-decoration: none;
-    transition: all .12s;
-    white-space: nowrap;
-  }
-  .qdj-filtre:hover { border-color: var(--accent); color: var(--accent); }
-  .qdj-filtre.active {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-    font-weight: 600;
-  }
+/* ─── Utilitaires locaux ─── */
+.qdj-section-titre {
+  font-family: "Fraunces", Georgia, serif;
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  margin: 0 0 1rem;
+}
 
-  /* ── Grille de cartes ── */
-  .qdj-grille {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 1.2rem;
-  }
+/* ─── Pulsation "en direct" ─── */
+@keyframes pulse-pt {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: .35; transform: scale(.55); }
+}
+.qdj-dot {
+  display: inline-block;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulse-pt 1.9s ease-in-out infinite;
+  flex-shrink: 0;
+}
 
-  /* ── Carte réponse ── */
-  .qdj-carte {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    transition: transform .15s, box-shadow .15s;
-  }
-  .qdj-carte:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 24px rgba(43,74,50,.1);
-  }
+/* ─── En-tête ─── */
+.qdj-entete {
+  padding: 2rem 0 1.6rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 2rem;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.qdj-label-micro {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: .45rem;
+}
+.qdj-titre {
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 600;
+  font-size: 2rem;
+  margin: 0 0 .3rem;
+  line-height: 1.1;
+}
+.qdj-sous-titre {
+  font-size: .88rem;
+  color: var(--ink-soft);
+  margin: 0;
+  max-width: 400px;
+  line-height: 1.6;
+}
+.qdj-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .6rem 1.3rem;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 8px;
+  font-size: .88rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background .15s;
+  white-space: nowrap;
+  flex-shrink: 0;
+  align-self: flex-start;
+}
+.qdj-cta:hover { background: #2f4c35; }
 
-  /* Vidéo ou placeholder */
-  .qdj-media {
-    position: relative;
-    aspect-ratio: 9/5;
-    background: #1a120c;
-    overflow: hidden;
-    flex-shrink: 0;
-  }
-  .qdj-media video {
-    width: 100%; height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-  .qdj-media-placeholder {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    background: linear-gradient(135deg, #e8f0e9 0%, var(--or-pale) 100%);
-  }
-  .qdj-citation-grande {
-    font-family: "Fraunces", Georgia, serif;
-    font-style: italic;
-    font-size: 1.05rem;
-    color: var(--ink);
-    text-align: center;
-    padding: 1.2rem;
-    line-height: 1.5;
-    max-width: 240px;
-    position: relative;
-  }
-  .qdj-citation-grande::before {
-    content: "«";
-    display: block;
-    font-size: 2.4rem;
-    color: var(--accent);
-    line-height: .8;
-    margin-bottom: .3rem;
-    font-style: normal;
-  }
+/* ─── Hero : ta prochaine question ─── */
+.qdj-hero {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  margin-bottom: 2.4rem;
+  background: #1a2f1e;
+  min-height: 230px;
+  display: flex;
+  align-items: flex-end;
+}
+.qdj-hero-bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 80% at 80% 15%, rgba(201,151,58,.2) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 55% at 10% 90%, rgba(58,120,80,.22) 0%, transparent 55%);
+  pointer-events: none;
+}
+.qdj-hero-nb {
+  position: absolute;
+  right: 1.8rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 10rem;
+  font-weight: 600;
+  color: rgba(255,255,255,.045);
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+}
+.qdj-hero-contenu {
+  position: relative;
+  padding: 2.2rem 2rem 2rem;
+  flex: 1;
+  color: #f0ead8;
+}
+.qdj-hero-puce {
+  font-size: .68rem;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #c9973a;
+  margin: 0 0 .8rem;
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+}
+.qdj-hero-puce .qdj-dot { background: #c9973a; }
+.qdj-hero-question {
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-size: clamp(1.3rem, 3vw, 1.8rem);
+  color: #f0ead8;
+  margin: 0 0 1.5rem;
+  max-width: 540px;
+  line-height: 1.35;
+}
+.qdj-hero-actions { display: flex; gap: .8rem; flex-wrap: wrap; }
+.qdj-hero-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .65rem 1.4rem;
+  border-radius: 8px;
+  font-size: .88rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background .15s, color .15s;
+}
+.qdj-hero-btn--or    { background: #c9973a; color: #1a0f00; }
+.qdj-hero-btn--or:hover { background: #e0ab42; }
+.qdj-hero-btn--verre {
+  background: rgba(255,255,255,.1);
+  color: #f0ead8;
+  border: 1px solid rgba(255,255,255,.18);
+}
+.qdj-hero-btn--verre:hover { background: rgba(255,255,255,.2); }
 
-  /* Corps de la carte */
-  .qdj-corps {
-    padding: 1rem 1.1rem .8rem;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: .6rem;
-  }
-  .qdj-question-label {
-    font-size: .72rem;
-    font-weight: 600;
-    letter-spacing: .05em;
-    text-transform: uppercase;
-    color: var(--ink-soft);
-  }
-  .qdj-question-texte {
-    font-size: .88rem;
-    color: var(--ink-soft);
-    line-height: 1.4;
-    font-style: italic;
-  }
-  .qdj-texte-reponse {
-    font-size: .9rem;
-    color: var(--ink);
-    line-height: 1.6;
-    flex: 1;
-  }
-  .qdj-pied {
-    display: flex;
-    align-items: center;
-    gap: .6rem;
-    padding: .7rem 1.1rem;
-    border-top: 1px solid var(--line);
-    background: var(--bg);
-  }
-  .qdj-avatar {
-    width: 30px; height: 30px;
-    border-radius: 50%;
-    object-fit: cover;
-    flex-shrink: 0;
-    background: var(--line);
-  }
-  .qdj-avatar-initiale {
-    width: 30px; height: 30px;
-    border-radius: 50%;
-    background: var(--accent-soft);
-    border: 1px solid var(--line);
-    display: flex; align-items: center; justify-content: center;
-    font-weight: 600; font-size: .75rem; color: var(--accent);
-    flex-shrink: 0;
-  }
-  .qdj-pied-info { flex: 1; min-width: 0; }
-  .qdj-pied-nom {
-    font-weight: 600;
-    font-size: .82rem;
-    color: var(--ink);
-    text-decoration: none;
-  }
-  .qdj-pied-nom:hover { color: var(--accent); }
-  .qdj-pied-village {
-    font-size: .72rem;
-    color: var(--ink-soft);
-  }
-  .qdj-pied-date {
-    font-size: .7rem;
-    color: var(--ink-soft);
-    white-space: nowrap;
-  }
+/* ─── Carrousel des questions ─── */
+.qdj-carrousel-section { margin-bottom: 2.6rem; }
+.qdj-carrousel {
+  display: flex;
+  gap: .9rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: .6rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.qdj-carrousel::-webkit-scrollbar { height: 3px; }
+.qdj-carrousel::-webkit-scrollbar-track { background: transparent; }
+.qdj-carrousel::-webkit-scrollbar-thumb { background: var(--line); border-radius: 2px; }
 
-  /* Carte vide */
-  .qdj-vide {
-    grid-column: 1 / -1;
-    text-align: center;
-    padding: 3rem 1rem;
-    color: var(--ink-soft);
-  }
-  .qdj-vide p { font-size: .95rem; margin: .5rem 0; }
-  .qdj-vide a { color: var(--accent); }
+.qdj-q-carte {
+  flex: 0 0 220px;
+  scroll-snap-align: start;
+  border-radius: 15px;
+  padding: 1.3rem 1.2rem 1rem;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  transition: transform .2s, box-shadow .2s;
+  text-decoration: none;
+  min-height: 230px;
+}
+.qdj-q-carte:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 36px rgba(0,0,0,.22);
+}
+.qdj-q-carte.qdj-q-active {
+  outline: 2.5px solid #c9973a;
+  outline-offset: 2px;
+}
 
-  /* Bannière "Réponds maintenant" */
-  .qdj-prochaine-banniere {
-    background: var(--or-pale);
-    border: 1px solid #e8d5a3;
-    border-radius: 12px;
-    padding: 1.2rem 1.4rem;
-    margin-bottom: 1.6rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
-  }
-  .qdj-prochaine-texte { flex: 1; }
-  .qdj-prochaine-label {
-    font-size: .72rem;
-    font-weight: 600;
-    letter-spacing: .05em;
-    text-transform: uppercase;
-    color: #7a5c1e;
-    display: block;
-    margin-bottom: .3rem;
-  }
-  .qdj-prochaine-question {
-    font-size: 1rem;
-    font-family: "Fraunces", Georgia, serif;
-    font-style: italic;
-    color: var(--ink);
-    line-height: 1.4;
-  }
-  .qdj-btn-repondre {
-    display: inline-block;
-    padding: .6rem 1.2rem;
-    background: var(--accent);
-    color: #fff;
-    border-radius: 8px;
-    font-size: .88rem;
-    font-weight: 600;
-    text-decoration: none;
-    white-space: nowrap;
-    transition: background .15s;
-  }
-  .qdj-btn-repondre:hover { background: #2f4c35; }
+/* 10 palettes Retribalize */
+.qdj-q-carte--1  { background:#2b3d2e; color:#f0ead8; }
+.qdj-q-carte--2  { background:#4a2e1a; color:#f5e9d6; }
+.qdj-q-carte--3  { background:#2a1f3d; color:#e8e0f2; }
+.qdj-q-carte--4  { background:#1a2f3d; color:#d8ecf7; }
+.qdj-q-carte--5  { background:#3d2d0a; color:#f5edd8; }
+.qdj-q-carte--6  { background:#3a1a24; color:#f7d8e4; }
+.qdj-q-carte--7  { background:#0f3028; color:#d8f2ea; }
+.qdj-q-carte--8  { background:#3d2010; color:#f7e2d8; }
+.qdj-q-carte--9  { background:#1a243d; color:#d8e0f7; }
+.qdj-q-carte--10 { background:#283010; color:#e8f2d8; }
 
-  @media (max-width: 600px) {
-    .qdj-grille { grid-template-columns: 1fr; }
-  }
+.qdj-q-num-bg {
+  position: absolute;
+  right: .8rem;
+  top: .6rem;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 3.5rem;
+  font-weight: 600;
+  opacity: .12;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+}
+.qdj-q-texte {
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-size: .93rem;
+  line-height: 1.55;
+  margin: 0;
+  flex: 1;
+  position: relative;
+  z-index: 1;
+  /* Petit espace pour le numéro en filigrane */
+  padding-right: 1rem;
+}
+.qdj-q-bas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem;
+  margin-top: .9rem;
+  position: relative;
+  z-index: 1;
+}
+.qdj-q-nb {
+  font-size: .68rem;
+  opacity: .55;
+}
+.qdj-q-mic {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .3rem .7rem;
+  border-radius: 999px;
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.2);
+  font-size: .75rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: inherit;
+  transition: background .15s;
+  white-space: nowrap;
+}
+.qdj-q-mic:hover { background: rgba(255,255,255,.26); }
+
+/* ─── Filtres du feed ─── */
+.qdj-filtres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-bottom: 1.3rem;
+}
+.qdj-filtre {
+  display: inline-block;
+  padding: .28rem .75rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: .76rem;
+  text-decoration: none;
+  transition: all .12s;
+  white-space: nowrap;
+}
+.qdj-filtre:hover { border-color: var(--accent); color: var(--accent); }
+.qdj-filtre.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ─── Grille des réponses ─── */
+.qdj-grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.1rem;
+}
+
+/* ─── Carte réponse ─── */
+.qdj-carte {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform .15s, box-shadow .15s;
+}
+.qdj-carte:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 24px rgba(43,74,50,.1);
+}
+.qdj-media {
+  position: relative;
+  aspect-ratio: 9/5;
+  background: #1a120c;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.qdj-media video {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.qdj-media-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  background: linear-gradient(135deg, #e8f0e9 0%, var(--or-pale) 100%);
+}
+.qdj-citation-grande {
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-size: 1rem;
+  color: var(--ink);
+  text-align: center;
+  padding: 1.2rem;
+  line-height: 1.5;
+  max-width: 240px;
+  position: relative;
+}
+.qdj-citation-grande::before {
+  content: "«";
+  display: block;
+  font-size: 2.4rem;
+  color: var(--accent);
+  line-height: .8;
+  margin-bottom: .3rem;
+  font-style: normal;
+}
+.qdj-corps {
+  padding: 1rem 1.1rem .8rem;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+}
+.qdj-question-label {
+  font-size: .68rem;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.qdj-question-texte {
+  font-size: .84rem;
+  color: var(--ink-soft);
+  line-height: 1.4;
+  font-style: italic;
+  margin: 0;
+}
+.qdj-texte-reponse {
+  font-size: .9rem;
+  color: var(--ink);
+  line-height: 1.6;
+  flex: 1;
+  margin: 0;
+}
+.qdj-pied {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .7rem 1.1rem;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.qdj-avatar {
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.qdj-avatar-initiale {
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  border: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 600; font-size: .75rem; color: var(--accent);
+  flex-shrink: 0;
+}
+.qdj-pied-info { flex: 1; min-width: 0; }
+.qdj-pied-nom {
+  font-weight: 600;
+  font-size: .82rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+.qdj-pied-nom:hover { color: var(--accent); }
+.qdj-pied-village { font-size: .7rem; color: var(--ink-soft); }
+.qdj-pied-date { font-size: .68rem; color: var(--ink-soft); white-space: nowrap; }
+
+/* ─── État vide du feed ─── */
+.qdj-feed-vide {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 3rem 1rem 2rem;
+  color: var(--ink-soft);
+}
+.qdj-feed-vide-icone {
+  font-size: 2rem;
+  margin-bottom: .6rem;
+}
+.qdj-feed-vide p { font-size: .92rem; margin: .4rem 0; }
+.qdj-feed-vide a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.qdj-feed-vide a:hover { text-decoration: underline; }
+
+/* ─── Responsive ─── */
+@media (max-width: 600px) {
+  .qdj-titre        { font-size: 1.6rem; }
+  .qdj-hero-contenu { padding: 1.6rem 1.3rem 1.6rem; }
+  .qdj-hero-nb      { font-size: 7rem; }
+  .qdj-q-carte      { flex: 0 0 190px; min-height: 200px; }
+  .qdj-grille       { grid-template-columns: 1fr; }
+}
+
 </style>
 {% endblock %}
 
 {% block content %}
 
+{# ── En-tête ───────────────────────────────────────────── #}
 <div class="qdj-entete">
   <div>
+    <div class="qdj-label-micro">
+      <span class="qdj-dot"></span>
+      Micro ouvert
+    </div>
     <h1 class="qdj-titre">Questions du jour</h1>
-    <p class="qdj-sous-titre">Une question à la fois, pour se connaître vraiment. Réponds en quelques mots — ou en vidéo.</p>
+    <p class="qdj-sous-titre">Une question à la fois, pour se connaître vraiment.</p>
   </div>
   {% if user.is_authenticated %}
-  <a href="/questions/repondre/" class="qdj-cta">✦ Répondre</a>
+  <a href="/questions/repondre/" class="qdj-cta">🎙 Répondre</a>
   {% endif %}
 </div>
 
+{# ── Hero : ta prochaine question ──────────────────────── #}
 {% if user.is_authenticated and prochaine_question %}
-<div class="qdj-prochaine-banniere">
-  <div class="qdj-prochaine-texte">
-    <span class="qdj-prochaine-label">Ta prochaine question</span>
-    <span class="qdj-prochaine-question">{{ prochaine_question.texte }}</span>
+<div class="qdj-hero">
+  <div class="qdj-hero-bg"></div>
+  <div class="qdj-hero-nb">{{ prochaine_question_num|stringformat:"02d" }}</div>
+  <div class="qdj-hero-contenu">
+    <p class="qdj-hero-puce">
+      <span class="qdj-dot"></span>
+      Ta prochaine question
+    </p>
+    <p class="qdj-hero-question">{{ prochaine_question.texte }}</p>
+    <div class="qdj-hero-actions">
+      <a href="/questions/repondre/?q={{ prochaine_question.id }}" class="qdj-hero-btn qdj-hero-btn--or">
+        🎙 Enregistrer ma réponse
+      </a>
+      <a href="/questions/" class="qdj-hero-btn qdj-hero-btn--verre">
+        Voir toutes les réponses
+      </a>
+    </div>
   </div>
-  <a href="/questions/repondre/?q={{ prochaine_question.id }}" class="qdj-btn-repondre">Répondre →</a>
 </div>
 {% endif %}
 
-<div class="qdj-filtres">
-  <a href="/questions/" class="qdj-filtre {% if not q_active %}active{% endif %}">Toutes</a>
-  {% for q in toutes_questions %}
-  <a href="/questions/?q={{ q.id }}" class="qdj-filtre {% if q_active == q.id %}active{% endif %}">{{ q.texte|truncatechars:38 }}</a>
-  {% endfor %}
-</div>
-
-<div class="qdj-grille">
-  {% for rep in reponses %}
-  {% with profil=rep.user.profile %}
-
-  <article class="qdj-carte">
-
-    {% if rep.video %}
-    <div class="qdj-media">
-      <video
-        src="{{ rep.video.url }}"
-        preload="none"
-        {% if rep.thumbnail %}poster="{{ rep.thumbnail.url }}"{% endif %}
-        controls
-        playsinline
-        aria-label="Vidéo de {{ profil.nom_artiste|default:rep.user.username }}"
-      ></video>
-    </div>
-    {% elif rep.citation %}
-    <div class="qdj-media">
-      <div class="qdj-media-placeholder">
-        <div class="qdj-citation-grande">{{ rep.citation }}</div>
+{# ── Carrousel des questions ───────────────────────────── #}
+<section class="qdj-carrousel-section">
+  <p class="qdj-section-titre">Toutes les questions</p>
+  <div class="qdj-carrousel">
+    {% for q in toutes_questions %}
+    <a href="/questions/?q={{ q.id }}"
+       class="qdj-q-carte qdj-q-carte--{{ forloop.counter }}{% if q_active == q.id %} qdj-q-active{% endif %}">
+      <span class="qdj-q-num-bg">{{ forloop.counter|stringformat:"02d" }}</span>
+      <p class="qdj-q-texte">{{ q.texte }}</p>
+      <div class="qdj-q-bas">
+        <span class="qdj-q-nb">
+          {% if q.nb_reponses == 0 %}Sois le premier
+          {% elif q.nb_reponses == 1 %}1 réponse
+          {% else %}{{ q.nb_reponses }} réponses
+          {% endif %}
+        </span>
+        <a href="/questions/repondre/?q={{ q.id }}"
+           class="qdj-q-mic"
+           onclick="event.stopPropagation()">
+          🎙
+        </a>
       </div>
-    </div>
-    {% endif %}
-
-    <div class="qdj-corps">
-      <div>
-        <span class="qdj-question-label">Question</span>
-        <p class="qdj-question-texte">{{ rep.question_texte }}</p>
-      </div>
-      {% if rep.corps %}
-      <p class="qdj-texte-reponse">{{ rep.corps|linebreaksbr|truncatechars_html:300 }}</p>
-      {% endif %}
-    </div>
-
-    <div class="qdj-pied">
-      {% if profil.photo %}
-        <img src="{{ profil.photo.url }}" alt="" class="qdj-avatar">
-      {% else %}
-        <div class="qdj-avatar-initiale">{{ profil.nom_artiste|default:rep.user.username|slice:":1"|upper }}</div>
-      {% endif %}
-      <div class="qdj-pied-info">
-        <a href="/p/{{ rep.user.username }}/" class="qdj-pied-nom">{{ profil.nom_artiste|default:rep.user.username }}</a>
-        {% if profil.village %}<div class="qdj-pied-village">📍 {{ profil.village }}</div>{% endif %}
-      </div>
-      <span class="qdj-pied-date">{{ rep.created|date:"j M Y" }}</span>
-    </div>
-
-  </article>
-
-  {% endwith %}
-  {% empty %}
-  <div class="qdj-vide">
-    <p style="font-size:1.6rem">✦</p>
-    <p>Personne n'a encore répondu à cette question.<br>Sois le premier !</p>
-    {% if user.is_authenticated %}
-    <p><a href="/questions/repondre/{% if q_active %}?q={{ q_active }}{% endif %}">Répondre →</a></p>
-    {% endif %}
+    </a>
+    {% endfor %}
   </div>
-  {% endfor %}
-</div>
+</section>
+
+{# ── Feed des réponses ─────────────────────────────────── #}
+<section>
+  <p class="qdj-section-titre">Les pionniers répondent</p>
+
+  <div class="qdj-filtres">
+    <a href="/questions/" class="qdj-filtre {% if not q_active %}active{% endif %}">Toutes</a>
+    {% for q in toutes_questions %}
+    <a href="/questions/?q={{ q.id }}"
+       class="qdj-filtre {% if q_active == q.id %}active{% endif %}">
+      {{ q.texte|truncatechars:30 }}
+    </a>
+    {% endfor %}
+  </div>
+
+  <div class="qdj-grille">
+    {% for rep in reponses %}
+    {% with profil=rep.user.profile %}
+
+    <article class="qdj-carte">
+
+      {% if rep.video %}
+      <div class="qdj-media">
+        <video
+          src="{{ rep.video.url }}"
+          preload="none"
+          {% if rep.thumbnail %}poster="{{ rep.thumbnail.url }}"{% endif %}
+          controls
+          playsinline
+          aria-label="Vidéo de {{ profil.nom_artiste|default:rep.user.username }}"
+        ></video>
+      </div>
+      {% elif rep.citation %}
+      <div class="qdj-media">
+        <div class="qdj-media-placeholder">
+          <div class="qdj-citation-grande">{{ rep.citation }}</div>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="qdj-corps">
+        <div>
+          <span class="qdj-question-label">Question</span>
+          <p class="qdj-question-texte">{{ rep.question_texte }}</p>
+        </div>
+        {% if rep.corps %}
+        <p class="qdj-texte-reponse">{{ rep.corps|linebreaksbr|truncatechars_html:300 }}</p>
+        {% endif %}
+      </div>
+
+      <div class="qdj-pied">
+        {% if profil.photo %}
+          <img src="{{ profil.photo.url }}" alt="" class="qdj-avatar">
+        {% else %}
+          <div class="qdj-avatar-initiale">
+            {{ profil.nom_artiste|default:rep.user.username|slice:":1"|upper }}
+          </div>
+        {% endif %}
+        <div class="qdj-pied-info">
+          <a href="/p/{{ rep.user.username }}/" class="qdj-pied-nom">
+            {{ profil.nom_artiste|default:rep.user.username }}
+          </a>
+          {% if profil.village %}
+          <div class="qdj-pied-village">📍 {{ profil.village }}</div>
+          {% endif %}
+        </div>
+        <span class="qdj-pied-date">{{ rep.created|date:"j M Y" }}</span>
+      </div>
+
+    </article>
+
+    {% endwith %}
+    {% empty %}
+    <div class="qdj-feed-vide">
+      <div class="qdj-feed-vide-icone">✦</div>
+      <p>Aucune réponse pour l'instant{% if q_active %} à cette question{% endif %}.</p>
+      {% if user.is_authenticated %}
+      <p>
+        <a href="/questions/repondre/{% if q_active %}?q={{ q_active }}{% endif %}">
+          🎙 Être le premier à répondre →
+        </a>
+      </p>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
 
 {% endblock %}

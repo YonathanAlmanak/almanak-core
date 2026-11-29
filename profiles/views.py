@@ -7,7 +7,7 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.cache import cache
-from django.db.models import Q
+from django.db.models import Q, Count
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render, redirect
 from django.views.decorators.http import require_http_methods
@@ -926,9 +926,9 @@ def _prochaine_question(user):
 
 
 def questions(request):
-    """Feed TikTok-style des réponses publiées."""
-    q_active  = request.GET.get('q')
-    u_active  = request.GET.get('user')
+    """Feed des réponses publiées — Micro Ouvert."""
+    q_active = request.GET.get('q')
+    u_active = request.GET.get('user')
 
     qs = ReponseQDJ.objects.filter(publie=True).select_related('user__profile')
     if q_active:
@@ -943,10 +943,26 @@ def questions(request):
     if prochaine is None:
         prochaine = QUESTIONS_QDJ[0]
 
+    counts = dict(
+        ReponseQDJ.objects.filter(publie=True)
+            .values('question_id')
+            .annotate(n=Count('id'))
+            .values_list('question_id', 'n')
+    )
+    toutes_avec_nb = [
+        {**q, 'nb_reponses': counts.get(q['id'], 0)}
+        for q in QUESTIONS_QDJ
+    ]
+    prochaine_num = next(
+        (i + 1 for i, q in enumerate(QUESTIONS_QDJ) if q['id'] == prochaine['id']),
+        1,
+    )
+
     return render(request, 'questions.html', {
         'reponses': reponses,
         'prochaine_question': prochaine,
-        'toutes_questions': QUESTIONS_QDJ,
+        'prochaine_question_num': prochaine_num,
+        'toutes_questions': toutes_avec_nb,
         'q_active': q_active,
         'u_active': u_active,
     })
