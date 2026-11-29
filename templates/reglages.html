@@ -95,6 +95,36 @@
   .nc-status.liee { background: #e8f0e9; color: #2a4a30; border: 1px solid #b6d4ba; }
   .nc-status.non-liee { background: #f5ece0; color: #7a4a1a; border: 1px solid #e8c99a; }
 
+  /* ── Builders JSON ── */
+  .json-liste { display: flex; flex-direction: column; gap: .45rem; margin-bottom: .5rem; }
+  .json-item {
+    display: flex; gap: .5rem; align-items: flex-start;
+    padding: .55rem .65rem;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  }
+  .json-item-champs { flex: 1; display: flex; gap: .45rem; flex-wrap: wrap; }
+  .json-item-champ {
+    flex: 1; min-width: 110px;
+    padding: .38rem .6rem;
+    border: 1px solid var(--line); border-radius: 5px;
+    background: var(--surface); font-family: inherit;
+    font-size: .85rem; color: var(--ink); outline: none;
+  }
+  .json-item-champ:focus { border-color: var(--accent); }
+  .json-item-suppr {
+    background: none; border: none; color: var(--ink-soft);
+    font-size: .9rem; cursor: pointer; padding: .25rem .4rem;
+    border-radius: 4px; flex-shrink: 0; line-height: 1;
+  }
+  .json-item-suppr:hover { background: #fee2e2; color: #b91c1c; }
+  .btn-ajouter {
+    font-size: .82rem; color: var(--accent); background: none;
+    border: 1px dashed var(--accent); border-radius: 6px;
+    padding: .33rem .8rem; cursor: pointer; font-family: inherit;
+    margin-top: .2rem;
+  }
+  .btn-ajouter:hover { background: var(--accent-soft); }
+
   /* ── Toggles de widgets ── */
   .widgets-grille {
     display: grid;
@@ -232,19 +262,17 @@
       </div>
 
       <div class="form-row">
-        <label class="form-label">Engagements récents <span style="font-weight:400;opacity:.7">(JSON)</span></label>
-        <textarea class="form-input" name="engagements" rows="3"
-                  placeholder='[{"nom": "Festival Mémoire et Racines", "type": "animation"}]'
-                  style="font-family:monospace;font-size:.82rem;">{{ profile.engagements|default:"[]" }}</textarea>
-        <span class="form-hint">Liste de lieux ou événements récents. Format JSON.</span>
+        <label class="form-label">Engagements récents</label>
+        <div id="engagements-liste" class="json-liste"></div>
+        <button type="button" class="btn-ajouter" onclick="ajouterEngagement()">+ Ajouter un engagement</button>
+        <input type="hidden" name="engagements" id="engagements-json" value="{{ profile.engagements|default:'[]' }}">
       </div>
 
       <div class="form-row">
-        <label class="form-label">Liens <span style="font-weight:400;opacity:.7">(JSON)</span></label>
-        <textarea class="form-input" name="liens" rows="3"
-                  placeholder='[{"type": "site", "label": "Mon site", "url": "https://…"}]'
-                  style="font-family:monospace;font-size:.82rem;">{{ profile.liens|default:"[]" }}</textarea>
-        <span class="form-hint">Types : site, video, balado. Format JSON.</span>
+        <label class="form-label">Liens</label>
+        <div id="liens-liste" class="json-liste"></div>
+        <button type="button" class="btn-ajouter" onclick="ajouterLien()">+ Ajouter un lien</button>
+        <input type="hidden" name="liens" id="liens-json" value="{{ profile.liens|default:'[]' }}">
       </div>
 
       <div class="form-row">
@@ -478,5 +506,123 @@ async function supprimerPhotoCarrousel(index, btn) {
     if (msg) { msg.textContent = 'Photo supprimée.'; setTimeout(() => msg.textContent = '', 2000); }
   }
 }
+
+/* ── Builder : Engagements récents ── */
+let engagementsData = [];
+function initEngagements() {
+  try { engagementsData = JSON.parse(document.getElementById('engagements-json')?.value || '[]'); } catch(e) { engagementsData = []; }
+  renderEngagements();
+}
+function renderEngagements() {
+  const liste = document.getElementById('engagements-liste');
+  if (!liste) return;
+  liste.innerHTML = '';
+  engagementsData.forEach((eng, i) => {
+    const div = document.createElement('div');
+    div.className = 'json-item';
+    const champs = document.createElement('div');
+    champs.className = 'json-item-champs';
+
+    const inpNom = document.createElement('input');
+    inpNom.className = 'json-item-champ';
+    inpNom.type = 'text';
+    inpNom.placeholder = 'Lieu ou événement';
+    inpNom.value = eng.nom || '';
+    inpNom.style.flex = '2';
+    inpNom.addEventListener('input', () => { engagementsData[i].nom = inpNom.value; syncEngagements(); });
+
+    const inpType = document.createElement('input');
+    inpType.className = 'json-item-champ';
+    inpType.type = 'text';
+    inpType.placeholder = 'Rôle (animation, conf…)';
+    inpType.value = eng.type || '';
+    inpType.addEventListener('input', () => { engagementsData[i].type = inpType.value; syncEngagements(); });
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'json-item-suppr';
+    btn.textContent = '✕';
+    btn.addEventListener('click', () => { engagementsData.splice(i, 1); renderEngagements(); syncEngagements(); });
+
+    champs.append(inpNom, inpType);
+    div.append(champs, btn);
+    liste.appendChild(div);
+  });
+}
+function syncEngagements() {
+  const el = document.getElementById('engagements-json');
+  if (el) el.value = JSON.stringify(engagementsData);
+}
+function ajouterEngagement() {
+  engagementsData.push({nom: '', type: ''});
+  renderEngagements();
+  syncEngagements();
+}
+
+/* ── Builder : Liens ── */
+let liensData = [];
+function initLiens() {
+  try { liensData = JSON.parse(document.getElementById('liens-json')?.value || '[]'); } catch(e) { liensData = []; }
+  renderLiens();
+}
+function renderLiens() {
+  const liste = document.getElementById('liens-liste');
+  if (!liste) return;
+  liste.innerHTML = '';
+  liensData.forEach((lien, i) => {
+    const div = document.createElement('div');
+    div.className = 'json-item';
+    const champs = document.createElement('div');
+    champs.className = 'json-item-champs';
+
+    const sel = document.createElement('select');
+    sel.className = 'json-item-champ';
+    sel.style.flex = '0 0 auto';
+    [['site','Site web'], ['video','Vidéo'], ['balado','Balado']].forEach(([v, t]) => {
+      const o = document.createElement('option');
+      o.value = v; o.textContent = t;
+      if (lien.type === v) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.addEventListener('change', () => { liensData[i].type = sel.value; syncLiens(); });
+
+    const inpLabel = document.createElement('input');
+    inpLabel.className = 'json-item-champ';
+    inpLabel.type = 'text';
+    inpLabel.placeholder = 'Étiquette';
+    inpLabel.value = lien.label || '';
+    inpLabel.addEventListener('input', () => { liensData[i].label = inpLabel.value; syncLiens(); });
+
+    const inpUrl = document.createElement('input');
+    inpUrl.className = 'json-item-champ';
+    inpUrl.type = 'url';
+    inpUrl.placeholder = 'https://…';
+    inpUrl.value = lien.url || '';
+    inpUrl.style.flex = '2';
+    inpUrl.addEventListener('input', () => { liensData[i].url = inpUrl.value; syncLiens(); });
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'json-item-suppr';
+    btn.textContent = '✕';
+    btn.addEventListener('click', () => { liensData.splice(i, 1); renderLiens(); syncLiens(); });
+
+    champs.append(sel, inpLabel, inpUrl);
+    div.append(champs, btn);
+    liste.appendChild(div);
+  });
+}
+function syncLiens() {
+  const el = document.getElementById('liens-json');
+  if (el) el.value = JSON.stringify(liensData);
+}
+function ajouterLien() {
+  liensData.push({type: 'site', label: '', url: ''});
+  renderLiens();
+  syncLiens();
+}
+
+initEngagements();
+initLiens();
 </script>
 {% endblock %}
