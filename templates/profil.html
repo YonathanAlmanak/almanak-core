@@ -239,19 +239,19 @@
     <p class="profil-nom">{{ profile.nom_artiste|default:user.first_name|default:user.username }}</p>
     {% if profile.village %}<p class="profil-village">{{ profile.village }}</p>{% endif %}
     <div class="profil-actions">
-      <a href="/p/{{ user.username }}/" class="profil-lien-public">Voir ma page publique →</a>
+      <a href="/p/{{ user.username }}/" class="profil-lien-public">Portrait →</a>
     </div>
     {% with pct=profile.pourcentage_profil %}
     {% if pct < 100 %}
     <div class="profil-progression">
-      <p class="progression-label">Profil à {{ pct }} % — <a href="/onboarding/" class="profil-lien-public">compléter</a></p>
+      <p class="progression-label">Profil à {{ pct }} %</p>
       <div class="progression-barre"><div class="progression-rempli" style="width:{{ pct }}%"></div></div>
     </div>
     {% endif %}
     {% endwith %}
   </div>
-  {% if profile.pourcentage_profil < 50 %}
-  <a href="/onboarding/" class="btn-onboarding">Compléter mon profil</a>
+  {% if profile.pourcentage_profil < 100 %}
+  <a href="/onboarding/" class="btn-onboarding">Compléter →</a>
   {% endif %}
 </div>
 
