@@ -422,6 +422,24 @@
           <span class="widget-toggle-desc">Ton debrief quotidien généré par le pipeline Debrief du soir (voûte Nextcloud).</span>
         </label>
 
+        <label class="widget-toggle {% if 'casquettes' not in wc %}active{% endif %}">
+          <input type="checkbox" name="widgets" value="casquettes" {% if 'casquettes' not in wc %}checked{% endif %}>
+          <span class="widget-toggle-nom">Mes casquettes</span>
+          <span class="widget-toggle-desc">Tes rôles et casquettes (depuis tes réglages de profil).</span>
+        </label>
+
+        <label class="widget-toggle {% if 'tout-doux-liste' not in wc %}active{% endif %}">
+          <input type="checkbox" name="widgets" value="tout-doux-liste" {% if 'tout-doux-liste' not in wc %}checked{% endif %}>
+          <span class="widget-toggle-nom">Tout-doux Liste</span>
+          <span class="widget-toggle-desc">Ton distillat de projets et tâches (Almanak/Tout-doux Liste.md dans ta voûte).</span>
+        </label>
+
+        <label class="widget-toggle {% if 'escalier' not in wc %}active{% endif %}">
+          <input type="checkbox" name="widgets" value="escalier" {% if 'escalier' not in wc %}checked{% endif %}>
+          <span class="widget-toggle-nom">Escalier</span>
+          <span class="widget-toggle-desc">Ton focus hiérarchique — la UNE chose (Almanak/Escalier.md dans ta voûte).</span>
+        </label>
+
         <label class="widget-toggle {% if 'pionniers' not in wc %}active{% endif %}">
           <input type="checkbox" name="widgets" value="pionniers" {% if 'pionniers' not in wc %}checked{% endif %}>
           <span class="widget-toggle-nom">Pionniers du réseau</span>

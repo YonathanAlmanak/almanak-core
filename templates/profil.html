@@ -198,6 +198,14 @@
   }
   .voute-ouvrir:hover { text-decoration: underline; }
 
+  /* ── Casquettes ── */
+  .casquettes-liste { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .casquette-tag {
+    background: var(--surface-alt, #f5f5f5); border: 1px solid var(--line);
+    border-radius: 999px; padding: .2rem .75rem; font-size: .82rem;
+    color: var(--ink-soft);
+  }
+
   /* ── Fichiers de la voûte (widget vivant) ── */
   .voute-fichiers-liste { margin-bottom: .9rem; }
   .voute-fichier {
@@ -362,6 +370,50 @@
     <h2>Debrief du soir</h2>
     {% if profile.nc_username %}
       <div id="debrief-contenu" class="voute-fichiers-liste">
+        <p class="nc-vide" style="font-style:italic">Chargement…</p>
+      </div>
+    {% else %}
+      <p class="placeholder-bientot">Disponible une fois ta voûte connectée.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- ── Casquettes ── -->
+  {% if 'casquettes' not in widgets_caches %}
+  <div class="tb-widget">
+    <h2>Mes casquettes</h2>
+    {% if profile.casquettes_liste %}
+    <div class="casquettes-liste">
+      {% for c in profile.casquettes_liste %}
+      <span class="casquette-tag">{{ c }}</span>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="nc-vide">Ajoute tes casquettes dans <a href="/reglages/?section=agence" class="voute-ouvrir">tes réglages</a>.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- ── Tout-doux Liste ── -->
+  {% if 'tout-doux-liste' not in widgets_caches %}
+  <div class="tb-widget {% if not profile.nc_username %}tb-widget--bientot{% endif %}">
+    <h2>Tout-doux Liste</h2>
+    {% if profile.nc_username %}
+      <div id="toutdoux-contenu" class="voute-fichiers-liste">
+        <p class="nc-vide" style="font-style:italic">Chargement…</p>
+      </div>
+    {% else %}
+      <p class="placeholder-bientot">Disponible une fois ta voûte connectée.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- ── Escalier (The One Thing) ── -->
+  {% if 'escalier' not in widgets_caches %}
+  <div class="tb-widget {% if not profile.nc_username %}tb-widget--bientot{% endif %}">
+    <h2>Escalier</h2>
+    {% if profile.nc_username %}
+      <div id="escalier-contenu" class="voute-fichiers-liste">
         <p class="nc-vide" style="font-style:italic">Chargement…</p>
       </div>
     {% else %}
@@ -561,6 +613,40 @@ async function chargerDebrief() {
   }
 }
 chargerDebrief();
+
+async function chargerToutdoux() {
+  const el = document.getElementById('toutdoux-contenu');
+  if (!el) return;
+  try {
+    const r = await fetch('/api/voute/toutdoux/');
+    const d = await r.json();
+    if (!d.ok) {
+      el.innerHTML = '<p class="nc-vide">Pas encore de Tout-doux Liste.</p>';
+      return;
+    }
+    el.innerHTML = '<div class="voute-md-corps">' + d.contenu.replace(/\n/g, '<br>') + '</div>';
+  } catch(e) {
+    el.innerHTML = '<p class="nc-vide">Tout-doux Liste inaccessible pour l\'instant.</p>';
+  }
+}
+chargerToutdoux();
+
+async function chargerEscalier() {
+  const el = document.getElementById('escalier-contenu');
+  if (!el) return;
+  try {
+    const r = await fetch('/api/voute/escalier/');
+    const d = await r.json();
+    if (!d.ok) {
+      el.innerHTML = '<p class="nc-vide">Pas encore d\'Escalier.</p>';
+      return;
+    }
+    el.innerHTML = '<div class="voute-md-corps">' + d.contenu.replace(/\n/g, '<br>') + '</div>';
+  } catch(e) {
+    el.innerHTML = '<p class="nc-vide">Escalier inaccessible pour l\'instant.</p>';
+  }
+}
+chargerEscalier();
 {% endif %}
 
 </script>

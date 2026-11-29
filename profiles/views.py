@@ -1207,6 +1207,42 @@ def api_voute_debrief(request):
     return JsonResponse({"ok": True, "etat": "ok", "contenu": corps, "date": date.today().isoformat()})
 
 
+@login_required
+def api_voute_toutdoux(request):
+    """Lit Almanak/Tout-doux Liste.md dans la voûte du pionnier."""
+    profile = _profil(request.user)
+    if not profile.nc_username:
+        return JsonResponse({"ok": False, "etat": "non_liee"})
+    adapter = VouteAdapter(profile)
+    contenu = adapter.lire_contenu("Almanak/Tout-doux Liste.md")
+    if not contenu:
+        return JsonResponse({"ok": False, "etat": "absent", "message": "Pas encore de Tout-doux Liste."})
+    corps = contenu
+    if contenu.startswith("---"):
+        fin = contenu.find("---", 3)
+        if fin != -1:
+            corps = contenu[fin + 3:].lstrip("\n")
+    return JsonResponse({"ok": True, "etat": "ok", "contenu": corps})
+
+
+@login_required
+def api_voute_escalier(request):
+    """Lit Almanak/Escalier.md dans la voûte du pionnier."""
+    profile = _profil(request.user)
+    if not profile.nc_username:
+        return JsonResponse({"ok": False, "etat": "non_liee"})
+    adapter = VouteAdapter(profile)
+    contenu = adapter.lire_contenu("Almanak/Escalier.md")
+    if not contenu:
+        return JsonResponse({"ok": False, "etat": "absent", "message": "Pas encore d'Escalier."})
+    corps = contenu
+    if contenu.startswith("---"):
+        fin = contenu.find("---", 3)
+        if fin != -1:
+            corps = contenu[fin + 3:].lstrip("\n")
+    return JsonResponse({"ok": True, "etat": "ok", "contenu": corps})
+
+
 def mes_droits(request):
     return render(request, "mes_droits.html", {
         "est_connecte": request.user.is_authenticated,
