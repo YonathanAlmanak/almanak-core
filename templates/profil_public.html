@@ -963,7 +963,8 @@
 </div>
 
 <!-- Carousel médias (bas) -->
-{% if liens or est_moi %}
+{% if liens or photos_carrousel or reponses_qdj or est_moi %}
+{% if True %}
 <div class="portrait-wrap media-bas-section">
   <div class="media-bas-entete">
     <span class="portrait-section-label" style="border:none;padding:0;margin:0;">Mes créations</span>
@@ -972,6 +973,25 @@
     {% endif %}
   </div>
   <div class="media-bas-fil">
+
+    {% if "photos" in carrousel_sources %}
+    {% for p in photos_carrousel %}
+    <div class="media-bas-carte" style="cursor:default;">
+      <div class="media-bas-fond" style="background:#111;padding:0;">
+        <img src="{{ p.url }}" alt="{{ p.label }}"
+          style="width:100%;height:100%;object-fit:cover;display:block;">
+      </div>
+      {% if p.label %}
+      <div class="media-bas-corps">
+        <span class="media-bas-type">photo</span>
+        <span class="media-bas-label">{{ p.label }}</span>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {% if "liens" in carrousel_sources %}
     {% for lien in liens %}
     <a class="media-bas-carte" href="{{ lien.url }}" target="_blank" rel="noopener">
       <div class="media-bas-fond media-bas-fond--{{ lien.type|default:'autre' }}">
@@ -987,16 +1007,34 @@
         <span class="media-bas-label">{{ lien.label|default:lien.url|truncatechars:40 }}</span>
       </div>
     </a>
-    {% empty %}
-    {% if est_moi %}
+    {% endfor %}
+    {% endif %}
+
+    {% if "qdj" in carrousel_sources %}
+    {% for rep in reponses_qdj %}
+    <a class="media-bas-carte" href="/questions/?user={{ pionnier.username }}&q={{ rep.question_id }}" target="_blank">
+      <div class="media-bas-fond" style="background:linear-gradient(135deg,#1e3824,#4a7a52);flex-direction:column;gap:.5rem;padding:.8rem;text-align:center;">
+        <span style="font-size:1.5rem">✦</span>
+        <span style="font-size:.72rem;color:rgba(255,255,255,.75);font-style:italic;line-height:1.4;">{{ rep.question_texte|truncatechars:60 }}</span>
+      </div>
+      <div class="media-bas-corps">
+        <span class="media-bas-type">QDJ</span>
+        <span class="media-bas-label">{{ rep.extrait|truncatechars:38 }}</span>
+      </div>
+    </a>
+    {% endfor %}
+    {% endif %}
+
+    {% if est_moi and not liens and not photos_carrousel and not reponses_qdj %}
     <a href="/reglages/?section=agence" class="media-bas-ajouter">
       <span style="font-size:1.5rem">+</span>
       Ajouter une création
     </a>
     {% endif %}
-    {% endfor %}
+
   </div>
 </div>
+{% endif %}
 {% endif %}
 
 <!-- Pionniers du village -->

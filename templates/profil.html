@@ -301,25 +301,6 @@
   </div>
   {% endif %}
 
-  <!-- ── Nouvelles du groupe (Nextcloud Talk) ── -->
-  {% if 'nouvelles' not in widgets_caches %}
-  <div class="tb-widget">
-    <h2>Nouvelles du groupe</h2>
-    {% if nouvelles_groupe is None %}
-      <p class="nc-indispo">Connexion Nextcloud non configurée.</p>
-    {% elif nouvelles_groupe %}
-      {% for msg in nouvelles_groupe %}
-        <div class="nc-item">
-          <div class="nc-msg-meta">{{ msg.actor }} · {{ msg.timestamp }}</div>
-          <div>{{ msg.message }}</div>
-        </div>
-      {% endfor %}
-    {% else %}
-      <p class="nc-vide">Aucun message récent.</p>
-    {% endif %}
-  </div>
-  {% endif %}
-
   <!-- ── Salon Talk ── -->
   {% if 'salon-talk' not in widgets_caches %}
   <div class="tb-widget tb-widget--plein" id="widget-salon-talk">
@@ -459,21 +440,24 @@ async function chargerBabillard() {
   } catch(e) {}
 }
 
-document.getElementById('bab-btn').addEventListener('click', async () => {
-  const texte = document.getElementById('bab-input').value.trim();
-  if (!texte) return;
-  await fetch('/api/babillard/', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
-    body: JSON.stringify({texte}),
+const babBtn = document.getElementById('bab-btn');
+const babInput = document.getElementById('bab-input');
+if (babBtn && babInput) {
+  babBtn.addEventListener('click', async () => {
+    const texte = babInput.value.trim();
+    if (!texte) return;
+    await fetch('/api/babillard/', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
+      body: JSON.stringify({texte}),
+    });
+    babInput.value = '';
+    chargerBabillard();
   });
-  document.getElementById('bab-input').value = '';
-  chargerBabillard();
-});
-
-document.getElementById('bab-input').addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('bab-btn').click(); }
-});
+  babInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); babBtn.click(); }
+  });
+}
 
 function getCsrf() {
   return document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith('csrftoken='))?.split('=')[1] || '';

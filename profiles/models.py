@@ -33,7 +33,7 @@ class UserProfile(models.Model):
     onboarding_etape = models.PositiveSmallIntegerField(default=0)
 
     # Widgets masqués sur le tableau de bord (IDs séparés par des virgules)
-    widgets_caches = models.CharField(max_length=500, blank=True, default='')
+    widgets_caches = models.CharField(max_length=500, blank=True, default='babillard,sur-la-table,agenda')
 
     # Voûte Nextcloud — True si la structure Almanak/ a été créée
     voute_initialisee = models.BooleanField(default=False)
@@ -48,6 +48,9 @@ class UserProfile(models.Model):
     specialites = models.TextField(blank=True)   # CSV : "Guitare, Menuiserie, Marketing"
     engagements = models.JSONField(default=list, blank=True)  # [{nom, type}]
     liens = models.JSONField(default=list, blank=True)        # [{type, label, url}]
+    photos_carrousel = models.JSONField(default=list, blank=True)  # [{url, label}]
+    # Sources actives + ordre du carousel public : ["liens","photos","qdj"] ou sous-ensemble
+    carrousel_sources = models.JSONField(default=list, blank=True)
 
     # Champ privé (jamais affiché publiquement)
     saboteur = models.TextField(blank=True)

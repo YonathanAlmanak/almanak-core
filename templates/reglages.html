@@ -274,6 +274,68 @@
     <input type="file" id="input-photo-action" accept="image/jpeg,image/png,image/webp" style="display:block;margin-bottom:.4rem;">
     <button class="btn-primary" onclick="uploadPhotoAction()">Téléverser</button>
     <p class="upload-msg" id="msg-photo-action" style="font-size:.78rem;color:var(--ink-soft);font-style:italic;margin-top:.4rem;"></p>
+
+    <hr style="margin:1.6rem 0;border:none;border-top:1px solid var(--line);">
+    <p style="font-size:.82rem;font-weight:600;margin-bottom:.3rem;">Carousel public</p>
+    <p style="color:var(--ink-soft);font-size:.82rem;margin-bottom:1rem">Choisis ce qui apparaît dans le carousel en bas de ta page publique.</p>
+
+    <form method="post" action="/reglages/?section=agence" style="margin-bottom:1rem">
+      {% csrf_token %}
+      <input type="hidden" name="section" value="agence">
+      <input type="hidden" name="casquettes" value="{{ profile.casquettes }}">
+      <input type="hidden" name="specialites" value="{{ profile.specialites }}">
+      <input type="hidden" name="peut_enseigner" value="{{ profile.peut_enseigner }}">
+      <input type="hidden" name="je_cherche" value="{{ profile.je_cherche }}">
+      <input type="hidden" name="engagements" value="{{ profile.engagements|default:'[]' }}">
+      <input type="hidden" name="liens" value="{{ profile.liens|default:'[]' }}">
+      {% with cs=profile.carrousel_sources %}
+      <div style="display:flex;flex-direction:column;gap:.6rem;margin-bottom:.9rem;">
+        <label style="display:flex;align-items:center;gap:.6rem;font-size:.88rem;cursor:pointer;">
+          <input type="checkbox" name="carrousel_sources" value="liens"
+            {% if not cs or "liens" in cs %}checked{% endif %}>
+          🔗 Mes liens (configurés dans le formulaire ci-dessus)
+        </label>
+        <label style="display:flex;align-items:center;gap:.6rem;font-size:.88rem;cursor:pointer;">
+          <input type="checkbox" name="carrousel_sources" value="photos"
+            {% if not cs or "photos" in cs %}checked{% endif %}>
+          🖼 Mes photos (uploadées ci-dessous)
+        </label>
+        <label style="display:flex;align-items:center;gap:.6rem;font-size:.88rem;cursor:pointer;">
+          <input type="checkbox" name="carrousel_sources" value="qdj"
+            {% if not cs or "qdj" in cs %}checked{% endif %}>
+          ✦ Mes contributions récentes (questions du jour)
+        </label>
+      </div>
+      {% endwith %}
+      <button type="submit" class="btn-primary" style="font-size:.82rem;padding:.45rem .9rem;">Enregistrer les sources</button>
+    </form>
+
+    <p style="font-size:.82rem;font-weight:600;margin-bottom:.5rem;">Photos du carousel</p>
+    <div id="carrousel-photos-liste" style="display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:.8rem;">
+      {% for p in profile.photos_carrousel %}
+      <div style="position:relative;width:80px;height:80px;" data-idx="{{ forloop.counter0 }}">
+        <img src="{{ p.url }}" style="width:80px;height:80px;object-fit:cover;border-radius:8px;" alt="{{ p.label }}">
+        <button onclick="supprimerPhotoCarrousel({{ forloop.counter0 }}, this)"
+          style="position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#c0392b;color:#fff;border:none;font-size:.7rem;cursor:pointer;line-height:1;display:flex;align-items:center;justify-content:center;">✕</button>
+        {% if p.label %}<div style="font-size:.62rem;color:var(--ink-soft);text-align:center;margin-top:.2rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:80px;">{{ p.label }}</div>{% endif %}
+      </div>
+      {% empty %}
+      <p style="font-size:.82rem;color:var(--ink-soft);font-style:italic;margin:0;">Aucune photo encore.</p>
+      {% endfor %}
+    </div>
+    <div style="display:flex;gap:.6rem;align-items:flex-end;flex-wrap:wrap;">
+      <div>
+        <label style="font-size:.78rem;color:var(--ink-soft);display:block;margin-bottom:.3rem;">Photo</label>
+        <input type="file" id="input-carrousel-photo" accept="image/jpeg,image/png,image/webp">
+      </div>
+      <div>
+        <label style="font-size:.78rem;color:var(--ink-soft);display:block;margin-bottom:.3rem;">Légende (optionnel)</label>
+        <input type="text" id="input-carrousel-label" placeholder="Légende…"
+          style="border:1px solid var(--line);border-radius:6px;padding:.35rem .6rem;font-size:.82rem;font-family:inherit;">
+      </div>
+      <button class="btn-primary" style="font-size:.82rem;padding:.45rem .9rem;" onclick="uploadPhotoCarrousel()">Ajouter</button>
+    </div>
+    <p class="upload-msg" id="msg-carrousel" style="font-size:.78rem;color:var(--ink-soft);font-style:italic;margin-top:.4rem;"></p>
   </div>
   {% endif %}
 
@@ -308,16 +370,10 @@
           <span class="widget-toggle-desc">Cartes du tableau Kanban Nextcloud.</span>
         </label>
 
-        <label class="widget-toggle {% if 'nouvelles' not in wc %}active{% endif %}">
-          <input type="checkbox" name="widgets" value="nouvelles" {% if 'nouvelles' not in wc %}checked{% endif %}>
-          <span class="widget-toggle-nom">Nouvelles du groupe</span>
-          <span class="widget-toggle-desc">Derniers messages du salon Nextcloud Talk.</span>
-        </label>
-
         <label class="widget-toggle {% if 'salon-talk' not in wc %}active{% endif %}">
           <input type="checkbox" name="widgets" value="salon-talk" {% if 'salon-talk' not in wc %}checked{% endif %}>
           <span class="widget-toggle-nom">Salon Talk</span>
-          <span class="widget-toggle-desc">Accès rapide au salon de discussion.</span>
+          <span class="widget-toggle-desc">Messages récents et accès au salon de discussion.</span>
         </label>
 
         <label class="widget-toggle {% if 'voute' not in wc %}active{% endif %}">
@@ -396,6 +452,31 @@ async function uploadPhotoAction() {
   const d = await r.json();
   if (msg) msg.textContent = d.ok ? 'Photo mise à jour ✓' : (d.erreur || 'Erreur');
   if (d.ok) setTimeout(() => location.reload(), 1000);
+}
+
+async function uploadPhotoCarrousel() {
+  const input = document.getElementById('input-carrousel-photo');
+  const labelEl = document.getElementById('input-carrousel-label');
+  const msg = document.getElementById('msg-carrousel');
+  if (!input || !input.files[0]) { if (msg) msg.textContent = 'Choisis une photo.'; return; }
+  const fd = new FormData();
+  fd.append('photo', input.files[0]);
+  if (labelEl) fd.append('label', labelEl.value.trim());
+  if (msg) msg.textContent = 'Envoi en cours…';
+  const r = await fetch('/api/profil/carrousel/photo/', { method: 'POST', headers: {'X-CSRFToken': getCsrf()}, body: fd });
+  const d = await r.json();
+  if (msg) msg.textContent = d.ok ? 'Photo ajoutée ✓' : (d.erreur || 'Erreur');
+  if (d.ok) setTimeout(() => location.reload(), 800);
+}
+
+async function supprimerPhotoCarrousel(index, btn) {
+  const msg = document.getElementById('msg-carrousel');
+  const r = await fetch(`/api/profil/carrousel/photo/${index}/supprimer/`, { method: 'POST', headers: {'X-CSRFToken': getCsrf()} });
+  const d = await r.json();
+  if (d.ok) {
+    btn.closest('[data-idx]').remove();
+    if (msg) { msg.textContent = 'Photo supprimée.'; setTimeout(() => msg.textContent = '', 2000); }
+  }
 }
 </script>
 {% endblock %}

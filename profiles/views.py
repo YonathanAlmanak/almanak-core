@@ -1,4 +1,5 @@
 import json
+import uuid
 import requests as _http
 
 from django.contrib import messages as flash
@@ -348,6 +349,9 @@ def profil_public(request, username):
     og_description = profil_obj.bio_courte or profil_obj.offre_culturelle or f"Pionnier du réseau Almanak — {profil_obj.village or 'Québec'}"
     og_image = request.build_absolute_uri(profil_obj.photo.url) if profil_obj.photo else ""
 
+    # Carousel bas : sources actives (par défaut tout si non configuré)
+    sources = profil_obj.carrousel_sources or ["liens", "photos", "qdj"]
+
     return render(request, "profil_public.html", {
         "pionnier": pionnier,
         "profil": profil_obj,
@@ -361,6 +365,8 @@ def profil_public(request, username):
         "peut_enseigner_tags": peut_enseigner_tags,
         "engagements": profil_obj.engagements or [],
         "liens": profil_obj.liens or [],
+        "photos_carrousel": profil_obj.photos_carrousel or [],
+        "carrousel_sources": sources,
         "hud": profil_obj.hud(),
         "meme_village": meme_village,
         "vouches": vouches,
@@ -449,6 +455,50 @@ def api_banniere_upload(request):
         return JsonResponse({"erreur": f"Erreur lors de la sauvegarde : {e}"}, status=500)
 
     return JsonResponse({"ok": True, "url": profile.photo_banniere.url})
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_carrousel_photo_upload(request):
+    if "photo" not in request.FILES:
+        return JsonResponse({"erreur": "Aucune photo"}, status=400)
+    fichier = request.FILES["photo"]
+    if fichier.content_type not in {"image/jpeg", "image/png", "image/webp"}:
+        return JsonResponse({"erreur": "Format non accepté (JPEG, PNG ou WebP)"}, status=400)
+    if fichier.size > 8 * 1024 * 1024:
+        return JsonResponse({"erreur": "Photo trop lourde (8 Mo max)"}, status=400)
+    from django.core.files.storage import default_storage
+    from django.core.files.base import ContentFile
+    ext = fichier.name.rsplit(".", 1)[-1].lower() if "." in fichier.name else "jpg"
+    nom = f"carrousel/{request.user.username}/{uuid.uuid4().hex}.{ext}"
+    chemin = default_storage.save(nom, ContentFile(fichier.read()))
+    url = default_storage.url(chemin)
+    label = request.POST.get("label", "").strip()[:80]
+    profile = _profil(request.user)
+    photos = list(profile.photos_carrousel or [])
+    photos.append({"url": url, "label": label})
+    profile.photos_carrousel = photos
+    profile.save(update_fields=["photos_carrousel"])
+    return JsonResponse({"ok": True, "url": url, "label": label, "index": len(photos) - 1})
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_carrousel_photo_supprimer(request, index):
+    profile = _profil(request.user)
+    photos = list(profile.photos_carrousel or [])
+    if 0 <= index < len(photos):
+        from django.core.files.storage import default_storage
+        url = photos[index].get("url", "")
+        # Supprimer le fichier si c'est un chemin local
+        if url.startswith("/media/"):
+            chemin = url.removeprefix("/media/")
+            if default_storage.exists(chemin):
+                default_storage.delete(chemin)
+        photos.pop(index)
+        profile.photos_carrousel = photos
+        profile.save(update_fields=["photos_carrousel"])
+    return JsonResponse({"ok": True})
 
 
 @login_required
@@ -832,13 +882,16 @@ def reglages(request):
                 profile.liens = _json.loads(request.POST.get("liens", "[]"))
             except Exception:
                 profile.liens = []
+            # Sources du carousel : cases cochées dans le formulaire
+            sources_valides = {"liens", "photos", "qdj"}
+            profile.carrousel_sources = [s for s in request.POST.getlist("carrousel_sources") if s in sources_valides]
             profile.save()
             _ecrire_alma_contexte(request.user)
             flash.success(request, "Profil d'artiste enregistré.")
             return redirect("/reglages/?section=agence")
 
         elif section == "widgets":
-            tous_widgets = ['micro-ouvert', 'qdj', 'babillard', 'sur-la-table', 'nouvelles', 'salon-talk', 'voute', 'pionniers', 'agenda']
+            tous_widgets = ['micro-ouvert', 'qdj', 'babillard', 'sur-la-table', 'salon-talk', 'voute', 'pionniers', 'agenda']
             visibles = request.POST.getlist('widgets')
             caches = [w for w in tous_widgets if w not in visibles]
             profile.widgets_caches = ','.join(caches)

@@ -25,6 +25,7 @@ from profiles.views import (
     notifications, api_notifs_lues,
     api_vouch, api_unvouch,
     api_photo_upload, api_photo_action_upload, api_banniere_upload,
+    api_carrousel_photo_upload, api_carrousel_photo_supprimer,
     api_voute_lire, api_voute_init,
     mes_droits, api_exporter_profil,
     api_portraits, bienvenue,
@@ -504,6 +505,8 @@ urlpatterns = [
     path("api/profil/photo/", api_photo_upload),
     path("api/profil/photo-action/", api_photo_action_upload),
     path("api/profil/banniere/", api_banniere_upload),
+    path("api/profil/carrousel/photo/", api_carrousel_photo_upload),
+    path("api/profil/carrousel/photo/<int:index>/supprimer/", api_carrousel_photo_supprimer),
     # Souveraineté & droits
     path("mes-droits/", mes_droits, name="mes_droits"),
     path("api/profil/exporter/", api_exporter_profil, name="api_exporter_profil"),
