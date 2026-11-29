@@ -81,6 +81,11 @@ class UserProfile(models.Model):
             'nb_garants': Vouch.objects.filter(cible=self.user).count(),
             'nb_temoignages': Vouch.objects.filter(cible=self.user).exclude(message='').count(),
             'nb_qdj': ReponseQDJ.objects.filter(user=self.user, publie=True).count(),
+            'nb_micro': ReponseQDJ.objects.filter(
+                user=self.user, publie=True, consent_profil=True
+            ).exclude(audio='').count() + ReponseQDJ.objects.filter(
+                user=self.user, publie=True, consent_profil=True
+            ).exclude(video='').count(),
             'nb_conversations': Conversation.objects.filter(
                 Q(user1=self.user) | Q(user2=self.user)
             ).count(),
@@ -169,15 +174,19 @@ QUESTIONS_QDJ = [
 
 
 class ReponseQDJ(models.Model):
-    """Réponse d'un pionnier à une Question du jour (texte ou vidéo)."""
+    """Réponse d'un pionnier à une Question du jour (texte, audio ou vidéo) — widget Micro Ouvert."""
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='reponses_qdj')
     question_id = models.CharField(max_length=50)
     question_texte = models.CharField(max_length=300)
     corps = models.TextField(blank=True)
     citation = models.CharField(max_length=280, blank=True)
+    audio = models.FileField(upload_to='qdj/audios/', blank=True)
     video = models.FileField(upload_to='qdj/videos/', blank=True)
     thumbnail = models.ImageField(upload_to='qdj/thumbnails/', blank=True)
     publie = models.BooleanField(default=True)
+    # Consentements Micro Ouvert — deux niveaux distincts
+    consent_profil = models.BooleanField(default=True)   # visible sur le profil public
+    consent_accueil = models.BooleanField(default=False)  # visible sur l'accueil Néovillage
     created = models.DateTimeField(default=timezone.now)
 
     class Meta:
@@ -185,13 +194,31 @@ class ReponseQDJ(models.Model):
         unique_together = ('user', 'question_id')
 
     def type_reponse(self):
-        return 'video' if self.video else 'texte'
+        if self.video:
+            return 'video'
+        if self.audio:
+            return 'audio'
+        return 'texte'
 
     def extrait(self):
         return self.citation or (self.corps[:160] + '…' if len(self.corps) > 160 else self.corps)
 
     def __str__(self):
         return f"[{self.user.username}] {self.question_id}"
+
+
+class QuestionVedette(models.Model):
+    """La question de la semaine — affichée sur l'accueil Néovillage (widget Micro Ouvert)."""
+    question_id = models.CharField(max_length=50, blank=True)
+    question_texte = models.CharField(max_length=300)
+    active = models.BooleanField(default=True)
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['-created']
+
+    def __str__(self):
+        return f"{'★ ' if self.active else ''}{ self.question_texte[:60]}"
 
 
 class Notification(models.Model):

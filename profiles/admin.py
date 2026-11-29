@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import UserProfile, Evenement, Vouch
+from .models import UserProfile, Evenement, Vouch, ReponseQDJ, QuestionVedette
 
 
 @admin.register(UserProfile)
@@ -23,3 +23,18 @@ class EvenementAdmin(admin.ModelAdmin):
 class VouchAdmin(admin.ModelAdmin):
     list_display = ('source', 'cible', 'created')
     search_fields = ('source__username', 'cible__username')
+
+
+@admin.register(ReponseQDJ)
+class ReponseQDJAdmin(admin.ModelAdmin):
+    list_display = ('user', 'question_id', 'type_reponse', 'publie', 'consent_profil', 'consent_accueil', 'created')
+    list_filter = ('publie', 'consent_profil', 'consent_accueil', 'question_id')
+    search_fields = ('user__username', 'corps', 'citation')
+    readonly_fields = ('created',)
+
+
+@admin.register(QuestionVedette)
+class QuestionVedetteAdmin(admin.ModelAdmin):
+    list_display = ('question_texte', 'question_id', 'active', 'created')
+    list_editable = ('active',)
+    ordering = ('-created',)

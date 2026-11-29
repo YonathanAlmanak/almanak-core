@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Répondre — Questions du jour — Almanak{% endblock %}
+{% block title %}Répondre — Micro ouvert — Almanak{% endblock %}
 
 {% block extra_head %}
 <style>
@@ -106,6 +106,31 @@
   .rep-textarea:focus, .rep-input:focus { border-color: var(--accent); }
   .rep-textarea { min-height: 140px; }
   .rep-aide { font-size: .78rem; color: var(--ink-soft); line-height: 1.5; }
+
+  /* Enregistrement audio */
+  .rep-rec-row { display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; }
+  .rep-rec-btn {
+    padding: .55rem 1.1rem; border-radius: 8px; border: 1.5px solid var(--accent);
+    background: var(--bg); color: var(--accent); font-size: .88rem; font-weight: 600;
+    cursor: pointer; transition: background .15s, color .15s;
+  }
+  .rep-rec-btn:hover, .rep-rec-btn.actif { background: var(--accent); color: #fff; }
+  .rep-rec-timer { font-size: .85rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .rep-rec-apercu { width:100%; margin-top:.5rem; }
+  .rep-consentements {
+    background: var(--or-pale, #fdf6e3);
+    border: 1px solid #e8d5a3;
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+    display: flex; flex-direction: column; gap: .7rem;
+  }
+  .rep-consentements-titre { font-size:.8rem; font-weight:600; color:#7a5c1e; letter-spacing:.04em; text-transform:uppercase; margin:0; }
+  .rep-consent-ligne {
+    display: flex; gap: .6rem; align-items: flex-start;
+  }
+  .rep-consent-ligne input[type=checkbox] { margin-top:.15rem; flex-shrink:0; accent-color: var(--accent); }
+  .rep-consent-ligne label { font-size:.85rem; color: var(--ink); line-height:1.4; cursor:pointer; }
+  .rep-consent-ligne label small { color: var(--ink-soft); display:block; font-size:.77rem; margin-top:.1rem; }
 
   /* Upload vidéo */
   .rep-upload-zone {
@@ -276,6 +301,24 @@
         <span class="rep-aide">Cette phrase apparaîtra en grand sur ta carte dans le feed.</span>
       </div>
 
+      <!-- Message vocal -->
+      <div class="rep-champ">
+        <label>Message vocal <span>(optionnel — jusqu'à 5 min)</span></label>
+        {% if existante and existante.audio %}
+        <div class="rep-existante" style="margin-bottom:.4rem">
+          🎙 Tu as déjà un message vocal pour cette question.
+          <audio src="{{ existante.audio.url }}" controls style="display:block;margin-top:.4rem;width:100%"></audio>
+        </div>
+        {% endif %}
+        <div class="rep-rec-row">
+          <button type="button" class="rep-rec-btn" id="rec-btn" onclick="toggleEnregistrement()">🎙 Enregistrer</button>
+          <span class="rep-rec-timer" id="rec-timer" style="display:none">0:00</span>
+        </div>
+        <audio id="rec-apercu" class="rep-rec-apercu" controls style="display:none"></audio>
+        <input type="file" name="audio" id="audio-fichier" accept="audio/*" style="display:none">
+        <span class="rep-aide">Enregistre directement ici, ou importe un fichier MP3/M4A.</span>
+      </div>
+
       <div class="rep-champ">
         <label>Vidéo <span>(optionnel — MP4, max 100 Mo)</span></label>
         <div class="rep-upload-zone">
@@ -283,6 +326,27 @@
           <span class="rep-upload-icone">🎥</span>
           <span class="rep-upload-texte">Glisse ta vidéo ici ou clique pour choisir</span>
           <span class="rep-upload-hint">MP4, WebM ou MOV — 1 minute recommandée, 100 Mo max</span>
+        </div>
+      </div>
+
+      <!-- Consentements Micro Ouvert -->
+      <div class="rep-consentements">
+        <p class="rep-consentements-titre">🎙 Micro ouvert — Visibilité</p>
+        <div class="rep-consent-ligne">
+          <input type="checkbox" id="consent-profil" name="consent_profil" value="1"
+            {% if not existante or existante.consent_profil %}checked{% endif %}>
+          <label for="consent-profil">
+            Visible sur mon profil public
+            <small>Les visiteurs de ton profil pourront voir cette réponse.</small>
+          </label>
+        </div>
+        <div class="rep-consent-ligne">
+          <input type="checkbox" id="consent-accueil" name="consent_accueil" value="1"
+            {% if existante and existante.consent_accueil %}checked{% endif %}>
+          <label for="consent-accueil">
+            Visible sur l'accueil Néovillage
+            <small>Ta réponse pourrait figurer dans la question de la semaine sur neovillage.org, avec ton nom et ton village.</small>
+          </label>
         </div>
       </div>
 
@@ -305,4 +369,59 @@
   </aside>
 </div>
 
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Enregistrement vocal Micro Ouvert
+let _stream, _rec, _chunks = [], _timerInt, _sec = 0;
+const MAX_SEC = 300;
+
+async function toggleEnregistrement() {
+  const btn = document.getElementById('rec-btn');
+  const timer = document.getElementById('rec-timer');
+  const apercu = document.getElementById('rec-apercu');
+  const fichier = document.getElementById('audio-fichier');
+
+  if (_rec && _rec.state === 'recording') {
+    _rec.stop(); return;
+  }
+
+  try {
+    _stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    alert('Microphone non accessible. Vérifie les permissions du navigateur.');
+    return;
+  }
+
+  _chunks = []; _sec = 0;
+  const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+    ? 'audio/webm;codecs=opus' : 'audio/webm';
+  _rec = new MediaRecorder(_stream, { mimeType });
+
+  _rec.ondataavailable = e => { if (e.data.size > 0) _chunks.push(e.data); };
+  _rec.onstop = () => {
+    clearInterval(_timerInt);
+    _stream.getTracks().forEach(t => t.stop());
+    const blob = new Blob(_chunks, { type: mimeType });
+    apercu.src = URL.createObjectURL(blob); apercu.style.display = 'block';
+    const ext = mimeType.includes('webm') ? 'webm' : 'mp4';
+    const file = new File([blob], `vocal.${ext}`, { type: mimeType });
+    const dt = new DataTransfer(); dt.items.add(file);
+    fichier.files = dt.files; fichier.style.display = 'block';
+    btn.classList.remove('actif'); btn.textContent = '🎙 Ré-enregistrer';
+    timer.style.display = 'none';
+  };
+
+  _rec.start(200);
+  btn.classList.add('actif'); btn.textContent = '⏹ Arrêter';
+  timer.style.display = 'inline';
+  _timerInt = setInterval(() => {
+    _sec++;
+    const m = Math.floor(_sec / 60), s = _sec % 60;
+    timer.textContent = `${m}:${s.toString().padStart(2,'0')}`;
+    if (_sec >= MAX_SEC) _rec.stop();
+  }, 1000);
+}
+</script>
 {% endblock %}

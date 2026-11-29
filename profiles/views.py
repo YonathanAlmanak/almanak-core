@@ -14,7 +14,7 @@ from django.views.decorators.http import require_http_methods
 from config.nextcloud import (nouvelles_groupe, sur_la_table, ecrire_dans_voute,
                               creer_voute_pioneer, creer_dossier_dans_voute, deposer_dans_voute,
                               VouteAdapter)
-from .models import UserProfile, Notification, Vouch, Conversation, MessageDirect, ReponseQDJ, QUESTIONS_QDJ, Evenement
+from .models import UserProfile, Notification, Vouch, Conversation, MessageDirect, ReponseQDJ, QUESTIONS_QDJ, Evenement, QuestionVedette
 
 PIONNIER_ROOM = "b5zpbo3j"
 
@@ -312,11 +312,18 @@ def profil_public(request, username):
         and not est_moi
         and Vouch.objects.filter(source=request.user, cible=pionnier).exists()
     )
-    # Réponses QDJ publiées
+    # Réponses QDJ publiées (toutes, pour la section Questions du jour)
     reponses_qdj = (
         ReponseQDJ.objects
         .filter(user=pionnier, publie=True)
         .order_by('-created')[:5]
+    )
+    # Micro Ouvert — audio et vidéo avec consent_profil (widget vedette du profil)
+    micro_ouvert = (
+        ReponseQDJ.objects
+        .filter(user=pionnier, publie=True, consent_profil=True)
+        .exclude(audio='', video='')
+        .order_by('-created')[:6]
     )
     pourcentage = profil_obj.pourcentage_profil()
     # Prochaine étape suggérée pour compléter le profil (visible uniquement pour est_moi)
@@ -361,6 +368,7 @@ def profil_public(request, username):
         "nb_vouches": nb_vouches,
         "j_ai_vouche": j_ai_vouche,
         "reponses_qdj": reponses_qdj,
+        "micro_ouvert": micro_ouvert,
         "pourcentage": pourcentage,
         "prochaine_etape": prochaine_etape,
         "og_title": og_title,
@@ -830,7 +838,7 @@ def reglages(request):
             return redirect("/reglages/?section=agence")
 
         elif section == "widgets":
-            tous_widgets = ['qdj', 'babillard', 'sur-la-table', 'nouvelles', 'salon-talk', 'voute', 'pionniers', 'agenda']
+            tous_widgets = ['micro-ouvert', 'qdj', 'babillard', 'sur-la-table', 'nouvelles', 'salon-talk', 'voute', 'pionniers', 'agenda']
             visibles = request.POST.getlist('widgets')
             caches = [w for w in tous_widgets if w not in visibles]
             profile.widgets_caches = ','.join(caches)
@@ -905,18 +913,25 @@ def repondre_qdj(request):
         citation = request.POST.get('citation', '').strip()[:280]
         video = request.FILES.get('video')
 
-        if not corps and not video:
+        audio = request.FILES.get('audio')
+
+        if not corps and not video and not audio:
             return render(request, 'repondre_qdj.html', {
                 'question': question,
                 'toutes_questions': QUESTIONS_QDJ,
-                'erreur': 'Écris ta réponse ou envoie une vidéo.',
+                'erreur': 'Écris ta réponse, envoie une vidéo ou un message vocal.',
             })
+
+        consent_profil = request.POST.get('consent_profil') == '1'
+        consent_accueil = request.POST.get('consent_accueil') == '1'
 
         defaults = {
             'question_texte': question['texte'],
             'corps': corps,
             'citation': citation or corps[:180],
             'publie': True,
+            'consent_profil': consent_profil,
+            'consent_accueil': consent_accueil,
         }
         rep, created = ReponseQDJ.objects.get_or_create(
             user=request.user,
@@ -926,8 +941,12 @@ def repondre_qdj(request):
         if not created:
             rep.corps = corps
             rep.citation = citation or corps[:180]
+            rep.consent_profil = consent_profil
+            rep.consent_accueil = consent_accueil
             if video:
                 rep.video = video
+            if audio:
+                rep.audio = audio
             rep.save()
 
         _ecrire_qdj_dans_voute(request.user, rep)
@@ -946,6 +965,94 @@ def repondre_qdj(request):
         'toutes_questions': QUESTIONS_QDJ,
         'existante': existante,
     })
+
+
+def api_micro_ouvert_accueil(request):
+    """Réponses publiques pour l'accueil Néovillage — CORS ouvert, cache 5 min."""
+    vedette = QuestionVedette.objects.filter(active=True).first()
+    reponses = (
+        ReponseQDJ.objects
+        .filter(publie=True, consent_accueil=True)
+        .select_related('user__profile')
+        .order_by('-created')[:30]
+    )
+    data = []
+    for rep in reponses:
+        p = rep.user.profile
+        item = {
+            'username': rep.user.username,
+            'nom': p.nom_artiste or rep.user.first_name or rep.user.username,
+            'village': p.village,
+            'question': rep.question_texte,
+            'question_id': rep.question_id,
+            'citation': rep.extrait(),
+            'type': rep.type_reponse(),
+            'lien_profil': f'https://almanak.neovillage.org/p/{rep.user.username}/',
+        }
+        if rep.audio:
+            item['audio_url'] = request.build_absolute_uri(rep.audio.url)
+        if rep.video:
+            item['video_url'] = request.build_absolute_uri(rep.video.url)
+        if p.photo:
+            item['photo_url'] = request.build_absolute_uri(p.photo.url)
+        data.append(item)
+
+    resp = JsonResponse({
+        'question_vedette': vedette.question_texte if vedette else None,
+        'reponses': data,
+    }, json_dumps_params={'ensure_ascii': False})
+    resp['Access-Control-Allow-Origin'] = '*'
+    resp['Cache-Control'] = 'public, max-age=300'
+    return resp
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_micro_ouvert_consent(request, question_id):
+    """Met à jour les consentements d'une réponse QDJ (Micro Ouvert)."""
+    rep = ReponseQDJ.objects.filter(user=request.user, question_id=question_id).first()
+    if not rep:
+        return JsonResponse({'erreur': 'Réponse introuvable.'}, status=404)
+    try:
+        data = json.loads(request.body)
+    except (json.JSONDecodeError, ValueError):
+        return JsonResponse({'erreur': 'JSON invalide.'}, status=400)
+    if 'consent_profil' in data:
+        rep.consent_profil = bool(data['consent_profil'])
+    if 'consent_accueil' in data:
+        rep.consent_accueil = bool(data['consent_accueil'])
+    rep.save(update_fields=['consent_profil', 'consent_accueil'])
+    return JsonResponse({'ok': True, 'consent_profil': rep.consent_profil, 'consent_accueil': rep.consent_accueil})
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_audio_upload(request):
+    """Upload d'un message vocal QDJ (Micro Ouvert)."""
+    fichier = request.FILES.get('audio')
+    if not fichier:
+        return JsonResponse({'erreur': 'Aucun fichier audio.'}, status=400)
+    types_autorises = {'audio/mpeg', 'audio/mp4', 'audio/webm', 'audio/ogg', 'audio/wav', 'audio/x-m4a'}
+    if fichier.content_type not in types_autorises and not fichier.name.endswith(('.m4a', '.mp3', '.webm', '.ogg', '.wav')):
+        return JsonResponse({'erreur': 'Format non accepté (MP3, M4A, WebM, OGG, WAV).'}, status=400)
+    if fichier.size > 20 * 1024 * 1024:
+        return JsonResponse({'erreur': 'Fichier trop lourd (20 Mo max).'}, status=400)
+    qid = request.POST.get('question_id', '')
+    q = _question_par_id(qid)
+    if not q:
+        return JsonResponse({'erreur': 'Question introuvable.'}, status=400)
+    rep, _ = ReponseQDJ.objects.get_or_create(
+        user=request.user,
+        question_id=qid,
+        defaults={'question_texte': q['texte'], 'publie': True, 'consent_profil': True},
+    )
+    if rep.audio:
+        rep.audio.delete(save=False)
+    rep.audio = fichier
+    rep.publie = True
+    rep.save()
+    _ecrire_qdj_dans_voute(request.user, rep)
+    return JsonResponse({'ok': True, 'url': rep.audio.url, 'question_id': qid})
 
 
 @login_required

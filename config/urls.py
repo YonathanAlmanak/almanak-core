@@ -28,6 +28,7 @@ from profiles.views import (
     api_voute_lire, api_voute_init,
     mes_droits, api_exporter_profil,
     api_portraits, bienvenue,
+    api_micro_ouvert_accueil, api_micro_ouvert_consent, api_audio_upload,
 )
 
 DATA             = Path("/opt/almanak/data")
@@ -511,6 +512,10 @@ urlpatterns = [
     path("api/voute/init/", api_voute_init),
     # API Portraits (neovillage.org)
     path("api/portraits/", api_portraits),
+    # API Micro Ouvert
+    path("api/micro-ouvert/accueil/", api_micro_ouvert_accueil),
+    path("api/micro-ouvert/consent/<str:question_id>/", api_micro_ouvert_consent),
+    path("api/micro-ouvert/audio/", api_audio_upload),
     # Bienvenue (fin d'onboarding)
     path("bienvenue/", bienvenue, name="bienvenue"),
     # API événements

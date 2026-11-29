@@ -455,6 +455,95 @@
     width: 34px; height: 34px; border-radius: 50%; font-size: 1.1rem;
     cursor: pointer; display: flex; align-items: center; justify-content: center;
   }
+
+  /* ══ MICRO OUVERT ══ */
+  .mo-section { padding-bottom: 0; }
+  .mo-entete { display:flex; align-items:center; justify-content:space-between; margin-bottom:.8rem; }
+  .mo-voir-tout { font-size:.8rem; color:var(--accent); text-decoration:none; white-space:nowrap; }
+  .mo-voir-tout:hover { text-decoration:underline; }
+
+  .mo-fil {
+    display: flex; gap: .9rem; overflow-x: auto; padding-bottom: .8rem;
+    scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .mo-fil::-webkit-scrollbar { display: none; }
+
+  .mo-carte {
+    flex: 0 0 220px; scroll-snap-align: start;
+    background: var(--surface, #fff);
+    border: 1px solid var(--border, #e8e0d0);
+    border-radius: 14px; padding: 1rem;
+    display: flex; flex-direction: column; gap: .55rem;
+    transition: box-shadow .18s, transform .18s;
+  }
+  .mo-carte:hover { box-shadow: 0 4px 18px rgba(0,0,0,.1); transform: translateY(-2px); }
+
+  .mo-q {
+    font-size: .72rem; color: var(--accent, #8B6914); font-weight: 600;
+    text-transform: uppercase; letter-spacing: .04em; line-height: 1.3;
+    margin: 0;
+  }
+
+  /* Audio */
+  .mo-audio-wrap { display:flex; align-items:center; gap:.6rem; }
+  .mo-play-btn {
+    flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%;
+    background: var(--accent, #8B6914); color: #fff; border: none;
+    font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: background .15s, transform .1s;
+  }
+  .mo-play-btn:hover { background: #6b4f0e; }
+  .mo-play-btn.playing { background: #3b7a57; }
+  .mo-play-btn.playing::before { content: '⏸'; }
+  .mo-play-btn.playing { font-size: 0; }
+  .mo-play-btn.playing::before { font-size: 1rem; }
+
+  .mo-waveform { display:flex; align-items:flex-end; gap:3px; height:32px; }
+  .mo-waveform-bar {
+    width: 4px; border-radius: 2px;
+    background: var(--or-doux, #f5e9c8);
+    animation: none;
+  }
+  .mo-carte--audio.playing .mo-waveform-bar { animation: mo-pulse 1.1s ease-in-out infinite; }
+  .mo-waveform-bar:nth-child(1) { height: 60%; animation-delay: 0s; }
+  .mo-waveform-bar:nth-child(2) { height: 90%; animation-delay: .1s; }
+  .mo-waveform-bar:nth-child(3) { height: 45%; animation-delay: .2s; }
+  .mo-waveform-bar:nth-child(4) { height: 100%; animation-delay: .3s; }
+  .mo-waveform-bar:nth-child(5) { height: 70%; animation-delay: .15s; }
+  .mo-waveform-bar:nth-child(6) { height: 55%; animation-delay: .05s; }
+  .mo-waveform-bar:nth-child(7) { height: 80%; animation-delay: .25s; }
+  .mo-waveform-bar:nth-child(8) { height: 40%; animation-delay: .35s; }
+  @keyframes mo-pulse {
+    0%, 100% { transform: scaleY(.4); background: var(--or-doux, #f5e9c8); }
+    50% { transform: scaleY(1); background: var(--accent, #8B6914); }
+  }
+
+  /* Vidéo */
+  .mo-video-wrap {
+    position: relative; border-radius: 10px; overflow: hidden;
+    cursor: pointer; aspect-ratio: 9/13; background: #111;
+  }
+  .mo-thumbnail { width:100%; height:100%; object-fit:cover; display:block; }
+  .mo-thumbnail--vide { background: linear-gradient(135deg,#2a4a30,#6e9472); }
+  .mo-play-overlay {
+    position: absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    background: rgba(0,0,0,.3); font-size:2rem; color:#fff;
+    transition: background .15s;
+  }
+  .mo-video-wrap:hover .mo-play-overlay { background: rgba(0,0,0,.5); }
+
+  /* Texte */
+  .mo-texte {
+    margin: 0; padding: .6rem .8rem;
+    background: var(--or-pale, #fdf6e3);
+    border-left: 3px solid var(--accent, #8B6914);
+    border-radius: 0 8px 8px 0;
+    font-size: .88rem; font-style: italic; line-height: 1.5; color: #555;
+  }
+  .mo-texte p { margin: 0; }
+
+  .mo-extrait { font-size:.82rem; color:#666; margin:0; line-height:1.45; font-style:italic; }
 </style>
 {% endblock %}
 
@@ -759,8 +848,47 @@
       </div>
       {% endif %}
 
-      <!-- I. Questions du jour -->
-      {% if reponses_qdj %}
+      <!-- I. Micro Ouvert -->
+      {% if micro_ouvert %}
+      <div class="portrait-section mo-section">
+        <div class="mo-entete">
+          <span class="portrait-section-label" style="margin-bottom:0">🎙 Micro ouvert</span>
+          <a href="/questions/?user={{ pionnier.username }}" class="mo-voir-tout">Toutes les réponses →</a>
+        </div>
+        <div class="mo-fil" id="mo-fil">
+          {% for rep in micro_ouvert %}
+          <div class="mo-carte mo-carte--{{ rep.type_reponse }}" data-question="{{ rep.question_texte|escape }}">
+            <p class="mo-q">{{ rep.question_texte }}</p>
+
+            {% if rep.type_reponse == 'audio' %}
+            <div class="mo-audio-wrap">
+              <button class="mo-play-btn" onclick="toggleAudio(this, '{{ rep.audio.url }}')" aria-label="Écouter">▶</button>
+              <div class="mo-waveform"><div class="mo-waveform-bar"></div><div class="mo-waveform-bar"></div><div class="mo-waveform-bar"></div><div class="mo-waveform-bar"></div><div class="mo-waveform-bar"></div><div class="mo-waveform-bar"></div><div class="mo-waveform-bar"></div><div class="mo-waveform-bar"></div></div>
+            </div>
+            {% if rep.corps %}<p class="mo-extrait">{{ rep.extrait }}</p>{% endif %}
+
+            {% elif rep.type_reponse == 'video' %}
+            <div class="mo-video-wrap" onclick="ouvrirMedia('{{ rep.video.url }}', {% if rep.thumbnail %}'{{ rep.thumbnail.url }}'{% else %}''{% endif %})">
+              {% if rep.thumbnail %}
+              <img src="{{ rep.thumbnail.url }}" alt="" class="mo-thumbnail">
+              {% else %}
+              <div class="mo-thumbnail mo-thumbnail--vide"></div>
+              {% endif %}
+              <div class="mo-play-overlay">▶</div>
+            </div>
+            {% if rep.corps %}<p class="mo-extrait">{{ rep.extrait }}</p>{% endif %}
+
+            {% else %}
+            <blockquote class="mo-texte">
+              <p>{{ rep.extrait }}</p>
+            </blockquote>
+            {% endif %}
+
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% elif reponses_qdj %}
       <div class="portrait-section">
         <span class="portrait-section-label">Questions du jour</span>
         <div class="qdj-liste">
@@ -922,6 +1050,34 @@ function fermerMedia() {
   if (modal) modal.classList.remove('actif');
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') fermerMedia(); });
+
+// Micro Ouvert — lecteur audio
+let _moAudio = null;
+let _moBtn = null;
+function toggleAudio(btn, url) {
+  const carte = btn.closest('.mo-carte');
+  if (_moAudio && _moBtn && _moBtn !== btn) {
+    _moAudio.pause(); _moAudio.currentTime = 0;
+    _moBtn.classList.remove('playing');
+    _moBtn.closest('.mo-carte')?.classList.remove('playing');
+  }
+  if (!_moAudio || _moBtn !== btn) {
+    _moAudio = new Audio(url);
+    _moBtn = btn;
+    _moAudio.onended = () => { btn.classList.remove('playing'); carte?.classList.remove('playing'); };
+    _moAudio.play();
+    btn.classList.add('playing');
+    carte?.classList.add('playing');
+  } else if (_moAudio.paused) {
+    _moAudio.play();
+    btn.classList.add('playing');
+    carte?.classList.add('playing');
+  } else {
+    _moAudio.pause();
+    btn.classList.remove('playing');
+    carte?.classList.remove('playing');
+  }
+}
 
 {% if est_moi %}
 // Photo de profil
