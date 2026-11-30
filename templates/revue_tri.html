@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}Tri de la revue — Almanak{% endblock %}
+
+{% block extra_head %}
+<style>
+  .tr-haut { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; padding: 1.2rem 0 .6rem; }
+  .tr-titre { font-family: "Fraunces", Georgia, serif; font-size: 1.4rem; font-weight: 600; margin: 0; }
+  .tr-liens a { font-size: .9rem; color: var(--ink-soft); }
+  .tr-onglets { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .8rem; }
+  .tr-onglet { padding: .4rem .85rem; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; color: var(--ink); font-size: .85rem; }
+  .tr-onglet.actif { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+  .tr-pile { position: relative; height: min(62vh, 520px); max-width: 520px; margin: 0 auto; }
+  .tr-carte {
+    position: absolute; inset: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+    box-shadow: 0 10px 30px rgba(35, 38, 32, .12); padding: 1.4rem 1.3rem 1.2rem; display: flex; flex-direction: column;
+    touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; will-change: transform;
+  }
+  .tr-carte.dessous { transform: scale(.95) translateY(14px); opacity: .7; pointer-events: none; }
+  .tr-carte.anime { transition: transform .28s ease, opacity .28s ease; }
+  .tr-groupe { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); }
+  .tr-carte h2 { font-size: 1.25rem; line-height: 1.3; margin: .5rem 0 .4rem; }
+  .tr-meta { font-size: .85rem; color: var(--ink-soft); }
+  .tr-extrait { font-size: .95rem; color: var(--ink-soft); margin: .8rem 0 0; overflow: hidden; flex: 1; }
+  .tr-original { margin-top: .8rem; font-size: .9rem; align-self: flex-start; }
+  .tr-tampon { position: absolute; top: 1.2rem; padding: .25rem .7rem; border: 3px solid; border-radius: 8px; font-weight: 800; font-size: 1.1rem; letter-spacing: .05em; opacity: 0; pointer-events: none; }
+  .tr-tampon.oui { left: 1.2rem; color: #2f6b3a; transform: rotate(-12deg); }
+  .tr-tampon.non { right: 1.2rem; color: #a3352b; transform: rotate(12deg); }
+  .tr-tampon.dep { left: 50%; transform: translateX(-50%); color: #b8862b; }
+
+  .tr-boutons { display: flex; justify-content: center; gap: 1rem; margin: 1.1rem 0 .4rem; }
+  .tr-b { width: 58px; height: 58px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); font-size: 1.5rem; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.08); }
+  .tr-b.petit { width: 46px; height: 46px; font-size: 1.1rem; align-self: center; }
+  .tr-b.non { color: #a3352b; } .tr-b.oui { color: #2f6b3a; } .tr-b.dep { color: #b8862b; }
+  .tr-aide { text-align: center; font-size: .8rem; color: var(--ink-soft); }
+  .tr-fin { text-align: center; padding: 3rem 1rem; color: var(--ink-soft); }
+  .tr-erreur { text-align: center; color: #a3352b; font-size: .9rem; min-height: 1.2rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="tr-haut">
+  <h1 class="tr-titre">Tri de la revue <span id="reste" class="tr-meta">· {{ total }} à trier</span></h1>
+  <div class="tr-liens"><a href="/revue/?rubrique={{ rubrique }}">Vue en liste et revue de la semaine →</a></div>
+</div>
+<nav class="tr-onglets" aria-label="Rubriques">
+  {% for code, nom, n in onglets %}<a class="tr-onglet{% if code == rubrique %} actif{% endif %}" href="/revue/tri/?rubrique={{ code }}">{{ nom }} ({{ n }})</a>{% endfor %}
+</nav>
+
+<div class="tr-pile" id="pile"></div>
+<div class="tr-erreur" id="erreur"></div>
+<div class="tr-boutons">
+  <button class="tr-b petit" id="b-annuler" title="Annuler la dernière décision" aria-label="Annuler">↺</button>
+  <button class="tr-b non" id="b-non" title="Écarter (←)" aria-label="Écarter">✕</button>
+  <button class="tr-b dep" id="b-dep" title="Proposer en dépêche (↑)" aria-label="Proposer en dépêche">★</button>
+  <button class="tr-b oui" id="b-oui" title="Garder (→)" aria-label="Garder">✓</button>
+</div>
+<p class="tr-aide">Glisse à droite pour garder, à gauche pour écarter, vers le haut pour proposer en dépêche. Au clavier : ← → ↑, et Z pour annuler. Le résumé village s'écrit ensuite dans la vue en liste.</p>
+
+<form id="jeton" style="display:none">{% csrf_token %}</form>
+{{ cartes|json_script:"cartes-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var cartes = JSON.parse(document.getElementById("cartes-data").textContent);
+  var total = {{ total }};
+  var semaine = "{{ semaine }}";
+  var rubrique = "{{ rubrique }}";
+  var csrf = document.querySelector("#jeton [name=csrfmiddlewaretoken]").value;
+  var pile = document.getElementById("pile");
+  var historique = [];   // décisions de la séance, pour « annuler »
+  var occupe = false;
+
+  function esc(s) { var d = document.createElement("div"); d.textContent = s || ""; return d.innerHTML; }
+
+  function fabriquer(c, dessous) {
+    var el = document.createElement("article");
+    el.className = "tr-carte" + (dessous ? " dessous" : "");
+    el.innerHTML =
+      '<span class="tr-tampon oui">GARDER</span><span class="tr-tampon non">ÉCARTER</span><span class="tr-tampon dep">DÉPÊCHE</span>' +
+      '<div class="tr-groupe">' + esc(c.groupe) + '</div>' +
+      '<h2>' + esc(c.titre) + '</h2>' +
+      '<div class="tr-meta">' + esc(c.emetteur) + (c.village && c.village !== c.emetteur ? ' · ' + esc(c.village) : '') +
+        (c.date ? ' · ' + esc(c.date) : '') + ' · ' + esc(c.source) + '</div>' +
+      (c.extrait ? '<p class="tr-extrait">' + esc(c.extrait) + '</p>' : '<p class="tr-extrait"></p>') +
+      '<a class="tr-original" href="' + esc(c.url) + '" target="_blank" rel="noopener">Lire l\'original ↗</a>';
+    return el;
+  }
+
+  function afficher() {
+    pile.innerHTML = "";
+    if (!cartes.length) {
+      pile.innerHTML = '<div class="tr-fin">' + (total > 0
+        ? 'Lot terminé. <a href="/revue/tri/?rubrique=' + rubrique + '">Charger la suite</a>'
+        : 'Tout est trié. <a href="/revue/?rubrique=' + rubrique + '">Écrire les résumés de la semaine →</a>') + '</div>';
+      return;
+    }
+    if (cartes[1]) pile.appendChild(fabriquer(cartes[1], true));
+    var dessus = fabriquer(cartes[0], false);
+    pile.appendChild(dessus);
+    brancher(dessus);
+  }
+
+  function majReste() { document.getElementById("reste").textContent = "· " + total + " à trier"; }
+
+  function envoyer(id, action) {
+    var f = new FormData();
+    f.append("action", action);
+    f.append("semaine", semaine);
+    return fetch("/revue/" + id + "/decider/", {
+      method: "POST", body: f, credentials: "same-origin",
+      headers: { "X-CSRFToken": csrf, "X-Requested-With": "fetch" }
+    }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+
+  function decider(action, el) {
+    if (occupe || !cartes.length) return;
+    occupe = true;
+    var c = cartes[0];
+    el = el || pile.querySelector(".tr-carte:not(.dessous)");
+    var dx = action === "garder" ? 1 : action === "ecarter" ? -1 : 0;
+    el.classList.add("anime");
+    el.style.transform = dx ? "translate(" + dx * 140 + "%, 30px) rotate(" + dx * 18 + "deg)" : "translateY(-130%)";
+    el.style.opacity = "0";
+    // Pas d'écoute de transitionend (Brave iPhone ne la déclenche pas toujours) : une minuterie suffit.
+    setTimeout(function () {
+      cartes.shift(); total = Math.max(0, total - 1); majReste(); afficher(); occupe = false;
+    }, 260);
+    envoyer(c.id, action).then(function (d) {
+      historique.push(c);
+      if (typeof d.reste === "number") { total = d.reste; majReste(); }
+      document.getElementById("erreur").textContent = "";
+    }).catch(function () {
+      cartes.unshift(c); total += 1; majReste(); afficher();
+      document.getElementById("erreur").textContent = "La décision n'a pas été enregistrée. Réessaie.";
+    });
+  }
+
+  function annuler() {
+    if (occupe || !historique.length) return;
+    var c = historique.pop();
+    envoyer(c.id, "remettre").then(function () {
+      cartes.unshift(c); total += 1; majReste(); afficher();
+    }).catch(function () {
+      historique.push(c);
+      document.getElementById("erreur").textContent = "Impossible d'annuler pour l'instant.";
+    });
+  }
+
+  function brancher(el) {
+    var x0 = 0, y0 = 0, dx = 0, dy = 0, actif = false;
+    var oui = el.querySelector(".tr-tampon.oui"), non = el.querySelector(".tr-tampon.non"), dep = el.querySelector(".tr-tampon.dep");
+    el.addEventListener("pointerdown", function (e) {
+      if (e.target.closest("a")) return;           // le lien « Lire l'original » reste cliquable
+      actif = true; x0 = e.clientX; y0 = e.clientY; dx = dy = 0;
+      el.setPointerCapture(e.pointerId);
+    });
+    el.addEventListener("pointermove", function (e) {
+      if (!actif) return;
+      dx = e.clientX - x0; dy = e.clientY - y0;
+      el.style.transform = "translate(" + dx + "px," + dy + "px) rotate(" + dx / 18 + "deg)";
+      oui.style.opacity = Math.max(0, Math.min(1, dx / 110));
+      non.style.opacity = Math.max(0, Math.min(1, -dx / 110));
+      dep.style.opacity = Math.abs(dx) < 60 ? Math.max(0, Math.min(1, -dy / 120)) : 0;
+    });
+    function fin() {
+      if (!actif) return;
+      actif = false;
+      if (dx > 110) return decider("garder", el);
+      if (dx < -110) return decider("ecarter", el);
+      if (dy < -130 && Math.abs(dx) < 80) return decider("depeche", el);
+      el.classList.add("anime"); el.style.transform = ""; oui.style.opacity = non.style.opacity = dep.style.opacity = 0;
+      setTimeout(function () { el.classList.remove("anime"); }, 300);
+    }
+    el.addEventListener("pointerup", fin);
+    el.addEventListener("pointercancel", fin);
+  }
+
+  document.getElementById("b-oui").onclick = function () { decider("garder"); };
+  document.getElementById("b-non").onclick = function () { decider("ecarter"); };
+  document.getElementById("b-dep").onclick = function () { decider("depeche"); };
+  document.getElementById("b-annuler").onclick = annuler;
+  document.addEventListener("keydown", function (e) {
+    if (e.target.matches("input, textarea")) return;
+    if (e.key === "ArrowRight") decider("garder");
+    else if (e.key === "ArrowLeft") decider("ecarter");
+    else if (e.key === "ArrowUp") { e.preventDefault(); decider("depeche"); }
+    else if (e.key === "z" || e.key === "Z") annuler();
+  });
+
+  afficher();
+})();
+</script>
+{% endblock %}

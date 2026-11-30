@@ -85,14 +85,14 @@ def revue_decider(request, pk):
     nouvelle = get_object_or_404(N, pk=pk)
     action = request.POST.get("action")
     semaine = request.POST.get("semaine") or semaine_iso()
-    retour = f"/revue/?semaine={semaine}&rubrique={nouvelle.rubrique}"
-    if action == "garder":
-        nouvelle.statut = N.RETENUE
-        nouvelle.resume_village = request.POST.get("resume_village", "").strip()
-        nouvelle.semaine = semaine
-    elif action == "depeche":
-        nouvelle.statut = N.EN_DEPECHE
-        nouvelle.resume_village = request.POST.get("resume_village", "").strip()
+    retour = request.POST.get("retour") or f"/revue/?semaine={semaine}&rubrique={nouvelle.rubrique}"
+    if not retour.startswith("/revue/"):
+        retour = "/revue/"
+    resume = request.POST.get("resume_village")
+    if action in ("garder", "depeche"):
+        nouvelle.statut = N.RETENUE if action == "garder" else N.EN_DEPECHE
+        if resume is not None and resume.strip():
+            nouvelle.resume_village = resume.strip()
         nouvelle.semaine = semaine
     elif action == "ecarter":
         nouvelle.statut = N.ECARTEE
@@ -100,12 +100,41 @@ def revue_decider(request, pk):
         nouvelle.statut = N.A_TRIER
         nouvelle.semaine = ""
         nouvelle.validee = False
+    elif action == "resumer":
+        # Écrire ou corriger le résumé village d'une nouvelle déjà gardée (sans changer le tri).
+        nouvelle.resume_village = (resume or "").strip()
+        nouvelle.save(update_fields=["resume_village"])
+        return JsonResponse({"ok": True}) if _par_fetch(request) else redirect(retour)
     else:
-        return redirect(retour)
+        return JsonResponse({"erreur": "action inconnue"}, status=400) if _par_fetch(request) else redirect(retour)
     nouvelle.cure_par = request.user
     nouvelle.cure_le = timezone.now()
     nouvelle.save()
+    if _par_fetch(request):
+        return JsonResponse({"ok": True, "id": nouvelle.pk, "statut": nouvelle.statut,
+                             "reste": N.objects.filter(rubrique=nouvelle.rubrique, statut=N.A_TRIER).count()})
     return redirect(retour)
+
+
+def _par_fetch(request):
+    return request.headers.get("X-Requested-With") == "fetch"
+
+
+@editeur_requis
+def revue_tri(request):
+    """Tri « à la Tinder » : une carte à la fois. Droite = garder, gauche = écarter, haut = dépêche."""
+    rubrique = request.GET.get("rubrique") if request.GET.get("rubrique") in dict(N.RUBRIQUES) else N.MUNICIPALE
+    qs = N.objects.filter(rubrique=rubrique, statut=N.A_TRIER).order_by("-date_publication", "id")
+    cartes = [{
+        "id": n.pk, "titre": n.titre, "emetteur": n.emetteur, "village": n.village, "groupe": n.mrc,
+        "date": n.date_publication.strftime("%d/%m/%Y") if n.date_publication else "",
+        "extrait": n.extrait[:420], "url": n.url, "source": n.get_source_type_display(),
+    } for n in qs[:60]]
+    onglets = [(code, nom, N.objects.filter(rubrique=code, statut=N.A_TRIER).count()) for code, nom in N.RUBRIQUES]
+    return render(request, "revue_tri.html", {
+        "rubrique": rubrique, "onglets": onglets, "cartes": cartes,
+        "total": qs.count(), "semaine": semaine_iso(),
+    })
 
 
 @require_POST
@@ -204,3 +233,28 @@ def api_a_trier(request):
         "retenues": retenues.count(),
         "validee": retenues.exists() and not retenues.filter(validee=False).exists(),
     })
+
+
+def api_decisions(request):
+    """Toutes les décisions de tri (gardées, en dépêche, écartées), pour entraîner le tri automatique.
+    La base reste la source ; le PC en fait une copie dans la voûte (dossiers Gardées / Écartées)."""
+    if not _jeton_valide(request):
+        return _refus()
+    qs = N.objects.exclude(statut=N.A_TRIER).exclude(cure_le=None).select_related("cure_par").order_by("cure_le")
+    return JsonResponse({"decisions": [{
+        "id": n.pk,
+        "decision": "gardee" if n.statut in (N.RETENUE, N.EN_DEPECHE) else "ecartee",
+        "en_depeche": n.statut == N.EN_DEPECHE,
+        "rubrique": n.rubrique,
+        "titre": n.titre,
+        "emetteur": n.emetteur,
+        "village": n.village,
+        "groupe": n.mrc,
+        "date_publication": n.date_publication.isoformat() if n.date_publication else None,
+        "extrait": n.extrait,
+        "url": n.url,
+        "source_type": n.source_type,
+        "resume_village": n.resume_village,
+        "cure_par": n.cure_par.username if n.cure_par else "",
+        "cure_le": n.cure_le.isoformat(),
+    } for n in qs]})

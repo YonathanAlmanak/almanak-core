@@ -168,3 +168,45 @@ class RubriqueTest(TestCase):
         self.assertEqual(len(r["nouvelles"]), 1)
         r = self.client.get("/api/revue/semaine/2026-W49/", HTTP_X_ADMIN_TOKEN=JETON).json()
         self.assertEqual(r["nouvelles"], [])
+
+
+@override_settings(ALMANAK_ADMIN_TOKEN_FILE=str(_fichier_jeton))
+class TriCartesTest(TestCase):
+    def setUp(self):
+        self.ed = _usager("ed", UserProfile.ADMIN)
+        self.n = _nouvelle()
+
+    def test_page_tri_et_decision_fetch(self):
+        self.client.force_login(self.ed)
+        self.assertContains(self.client.get("/revue/tri/"), "Budget 2027")
+        r = self.client.post(f"/revue/{self.n.pk}/decider/", {"action": "ecarter"}, HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(r.json()["statut"], N.ECARTEE)
+        self.assertEqual(r.json()["reste"], 0)
+
+    def test_tri_refuse_sans_badge(self):
+        self.client.force_login(_usager("x", UserProfile.ADMIN, editeur=False))
+        self.assertEqual(self.client.get("/revue/tri/").status_code, 302)
+
+    def test_garder_sans_resume_garde_l_ancien_et_resumer(self):
+        self.n.resume_village = "Déjà écrit."
+        self.n.save()
+        self.client.force_login(self.ed)
+        self.client.post(f"/revue/{self.n.pk}/decider/", {"action": "garder"}, HTTP_X_REQUESTED_WITH="fetch")
+        self.n.refresh_from_db()
+        self.assertEqual(self.n.resume_village, "Déjà écrit.")
+        self.client.post(f"/revue/{self.n.pk}/decider/", {"action": "resumer", "resume_village": "Nouveau."})
+        self.n.refresh_from_db()
+        self.assertEqual((self.n.resume_village, self.n.statut), ("Nouveau.", N.RETENUE))
+
+    def test_retour_externe_refuse(self):
+        self.client.force_login(self.ed)
+        r = self.client.post(f"/revue/{self.n.pk}/decider/", {"action": "ecarter", "retour": "https://ailleurs.com/"})
+        self.assertEqual(r["Location"], "/revue/")
+
+    def test_api_decisions(self):
+        self.client.force_login(self.ed)
+        self.client.post(f"/revue/{self.n.pk}/decider/", {"action": "garder"})
+        _nouvelle(url="https://a.ca/2")  # à trier : pas une décision
+        d = self.client.get("/api/revue/decisions/", HTTP_X_ADMIN_TOKEN=JETON).json()["decisions"]
+        self.assertEqual([(x["decision"], x["cure_par"]) for x in d], [("gardee", "ed")])
+        self.assertEqual(self.client.get("/api/revue/decisions/").status_code, 403)

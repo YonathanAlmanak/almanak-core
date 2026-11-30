@@ -24,7 +24,7 @@ from accounts.auth import (
     temp_pass_valide, lien_reinitialisation, trouver_comptes,
 )
 from territories.views import (
-    revue, revue_decider, revue_valider, api_importer, api_semaine, api_a_trier,
+    revue, revue_tri, revue_decider, revue_valider, api_importer, api_semaine, api_a_trier, api_decisions,
 )
 from profiles.views import (
     profil, voutes, reglages, onboarding, profil_public,
@@ -560,7 +560,9 @@ urlpatterns = [
     path("bienvenue/", bienvenue, name="bienvenue"),
     # API événements
     path("revue/", revue, name="revue"),
+    path("revue/tri/", revue_tri, name="revue_tri"),
     path("revue/<int:pk>/decider/", revue_decider, name="revue_decider"),
+    path("api/revue/decisions/", api_decisions),
     path("revue/valider/", revue_valider, name="revue_valider"),
     path("api/revue/importer/", api_importer),
     path("api/revue/a-trier/", api_a_trier),
