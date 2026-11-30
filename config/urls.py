@@ -9,7 +9,6 @@ from pathlib import Path
 from django.contrib import admin
 from django.urls import path
 from django.shortcuts import render, redirect
-from django.contrib.auth import views as auth_views
 from django.contrib.auth import login as auth_login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
@@ -19,7 +18,7 @@ from django.views.decorators.http import require_http_methods
 from django.conf import settings
 from django.conf.urls.static import static
 from accounts.auth import (
-    ConnexionView, MotDePasseOublieView, MotDePasseEnvoyeView,
+    ConnexionView, DeconnexionView, MotDePasseOublieView, MotDePasseEnvoyeView,
     NouveauMotDePasseView, MotDePasseChangeView,
     temp_pass_valide, lien_reinitialisation, trouver_comptes,
 )
@@ -570,7 +569,7 @@ urlpatterns = [
     path("connexion/mot-de-passe-oublie/envoye/", MotDePasseEnvoyeView.as_view(), name="mdp_envoye"),
     path("connexion/nouveau-mot-de-passe/<uidb64>/<token>/", NouveauMotDePasseView.as_view(), name="mdp_nouveau"),
     path("connexion/mot-de-passe-change/", MotDePasseChangeView.as_view(), name="mdp_termine"),
-    path("deconnexion/", auth_views.LogoutView.as_view(next_page="/connexion/"), name="deconnexion"),
+    path("deconnexion/", DeconnexionView.as_view(), name="deconnexion"),
     path("profil/", profil, name="profil"),
     path("onboarding/", onboarding, name="onboarding"),
     path("pionniers/", pionniers, name="pionniers"),

@@ -13,10 +13,16 @@ from django.contrib.auth.backends import ModelBackend
 from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 from django.contrib.auth.models import User
 from django.contrib.auth.tokens import default_token_generator
+from django.contrib.auth import logout as auth_logout
 from django.core.cache import cache
+from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.decorators import method_decorator
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
+from django.views import View
+from django.views.csrf import csrf_failure
+from django.views.decorators.cache import never_cache
 
 log = logging.getLogger(__name__)
 
@@ -149,6 +155,28 @@ class ConnexionView(auth_views.LoginView):
         if not form.cleaned_data.get("garder_session"):
             self.request.session.set_expiry(0)  # expire à la fermeture du navigateur
         return reponse
+
+
+@method_decorator(never_cache, name="dispatch")
+class DeconnexionView(View):
+    """POST : déconnecte. GET : page d'au revoir, ou bouton de confirmation si
+    la session est encore ouverte (un simple lien ne déconnecte personne)."""
+
+    def get(self, request):
+        return render(request, "auth/deconnexion.html")
+
+    def post(self, request):
+        auth_logout(request)
+        return redirect("deconnexion")
+
+
+def echec_csrf(request, reason=""):
+    """Jeton périmé (page restée ouverte pendant une connexion ou une
+    déconnexion ailleurs) : à la déconnexion, on retourne à la page d'au revoir
+    plutôt qu'à l'erreur 403. Ailleurs, rien ne change."""
+    if request.path == reverse("deconnexion"):
+        return redirect("deconnexion")
+    return csrf_failure(request, reason=reason)
 
 
 class MotDePasseOublieView(auth_views.PasswordResetView):

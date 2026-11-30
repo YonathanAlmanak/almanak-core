@@ -193,6 +193,16 @@ class CloisonnementTest(TestCase):
 
 # ── Le Parvis ────────────────────────────────────────────────────────────────
 
+class PromesseVouteTest(TestCase):
+    def test_l_accueil_dit_la_phrase_de_yonathan(self):
+        """Q735 : ne plus promettre un espace « qui n'appartient qu'à toi »."""
+        _collaborateur("eliott", _membre("steve"))
+        self.client.login(username="eliott", password="motdepasse-123")
+        r = self.client.get("/bienvenue-collaborateur/")
+        self.assertContains(r, "un espace à ton nom")
+        self.assertNotContains(r, "appartient")
+
+
 class ParvisTest(TestCase):
     def setUp(self):
         self.steve = _membre("steve")

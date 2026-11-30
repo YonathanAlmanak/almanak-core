@@ -3,7 +3,7 @@ import re
 from django.contrib.auth.models import User
 from django.core import mail
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import Client, TestCase
 
 from accounts.auth import normaliser_temp_pass, temp_pass_valide
 
@@ -138,3 +138,41 @@ class PagesTest(TestCase):
             ("/connexion/nouveau-mot-de-passe/MQ/faux-jeton/", "Ce lien ne fonctionne plus"),
         ]:
             self.assertContains(self.client.get(url), texte, msg_prefix=url)
+
+
+class DeconnexionTest(TestCase):
+    AU_REVOIR = "Au revoir et à bientôt au village!"
+
+    def setUp(self):
+        User.objects.create_user("marie", password="mot-de-passe-123")
+        self.client = Client(enforce_csrf_checks=True)
+        self.client.login(username="marie", password="mot-de-passe-123")
+
+    def connecte(self):
+        return "_auth_user_id" in self.client.session
+
+    def test_bouton_deconnecte_et_dit_au_revoir(self):
+        page = self.client.get("/deconnexion/")
+        jeton = str(page.context["csrf_token"])
+        r = self.client.post("/deconnexion/", {"csrfmiddlewaretoken": jeton}, follow=True)
+        self.assertContains(r, self.AU_REVOIR)
+        self.assertFalse(self.connecte())
+
+    def test_jeton_perime_deja_deconnecte(self):
+        self.client.logout()
+        r = self.client.post("/deconnexion/", {"csrfmiddlewaretoken": "x" * 64}, follow=True)
+        self.assertContains(r, self.AU_REVOIR)
+
+    def test_jeton_perime_encore_connecte_demande_confirmation(self):
+        r = self.client.post("/deconnexion/", {"csrfmiddlewaretoken": "x" * 64}, follow=True)
+        self.assertContains(r, "Veux-tu te déconnecter")
+        self.assertTrue(self.connecte())
+
+    def test_lien_direct_ne_deconnecte_pas(self):
+        self.assertContains(self.client.get("/deconnexion/"), "Veux-tu te déconnecter")
+        self.assertTrue(self.connecte())
+
+    def test_csrf_reste_protege_ailleurs(self):
+        self.client.logout()
+        r = self.client.post("/connexion/", {"username": "marie", "password": "mot-de-passe-123"})
+        self.assertEqual(r.status_code, 403)

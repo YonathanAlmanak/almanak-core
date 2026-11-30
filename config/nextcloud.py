@@ -349,7 +349,7 @@ status: actif
 Tu entres dans Almanak comme **collaborateur**{f", invité par {parrain}" if parrain else ""}.
 On est en mode prototype : certaines portes ne sont pas encore ouvertes, et c'est normal.
 
-Cette voûte est à toi. Alma y garde ce qu'elle apprend de toi, pour mieux t'accompagner :
+Cette voûte est un espace à ton nom, d'où tu peux collaborer avec le Néovillage. Alma y garde ce qu'elle apprend de toi, pour mieux t'accompagner :
 ton Portrait, tes réponses au Micro ouvert, ton offre culturelle.
 
 - **1-Inbox/** : ce que tu déposes en vrac, Alma t'aide à le trier.

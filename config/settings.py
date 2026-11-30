@@ -105,7 +105,8 @@ AUTHENTICATION_BACKENDS = ['accounts.auth.NomOuCourrielBackend']
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 48  # lien « mot de passe oublié » : 48 heures
 
 LOGIN_REDIRECT_URL = '/profil/'
-LOGOUT_REDIRECT_URL = '/connexion/'
+LOGOUT_REDIRECT_URL = '/deconnexion/'
+CSRF_FAILURE_VIEW = 'accounts.auth.echec_csrf'
 LOGIN_URL = '/connexion/'
 
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
