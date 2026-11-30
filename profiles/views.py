@@ -58,7 +58,9 @@ WIDGETS_TOUS = [
     'brief-du-jour', 'debrief-du-soir', 'casquettes', 'habitudes', 'calendrier',
     'parvis', 'offre', 'mes-collaborateurs',
 ]
-WIDGETS_COLLABORATEUR = ['micro-ouvert', 'qdj', 'parvis', 'offre']
+# Base (Yonathan, 30/11/26) : son Portrait et le dépôt, rien d'autre. Questions et Le Parvis
+# restent dans les onglets ; les widgets se débloqueront avec le temps.
+WIDGETS_COLLABORATEUR = []
 
 
 def _ecrire_qdj_dans_voute(user, rep):
@@ -255,6 +257,10 @@ def profil(request):
         "est_collaborateur": est_collaborateur,
         "parvis_msgs": derniers_messages_parvis() if 'parvis' not in widgets_caches else [],
         "mes_offres": OffreCulturelle.objects.filter(user=request.user)[:3],
+        "mes_depots": (OffreCulturelle.objects.filter(user=request.user).prefetch_related("fichiers")[:12]
+                       if est_collaborateur else []),
+        "depot_brouillon": request.session.get("depot_brouillon", {}),
+        "depot_autonome": profile.est_autonome(),
         "mes_collaborateurs": None if est_collaborateur else mes_collaborateurs(request.user),
         "voute_dossiers": ["1-Inbox"] if est_collaborateur else VOUTE_STRUCTURE,
         "pionniers_recents": pionniers_recents,

@@ -1,0 +1,98 @@
+{# Page de base du collaborateur (30/11/26) : finaliser son Portrait, déposer vite. Rien d'autre. #}
+<style>
+  .bc { max-width: 760px; margin: 1.6rem auto 0; display: grid; gap: 1.2rem; }
+  .bc-depot { background: var(--surface); border: 2px solid var(--accent); border-radius: 18px; padding: clamp(1.2rem, 4vw, 2rem); }
+  .bc-depot h2 { font-family: "Fraunces", Georgia, serif; font-size: clamp(1.5rem, 4vw, 2rem); font-weight: 600; margin: 0 0 .3rem; text-transform: none; letter-spacing: 0; color: var(--ink); }
+  .bc-sous { color: var(--ink-soft); margin: 0 0 1.1rem; line-height: 1.5; }
+  .bc-depot textarea, .bc-depot input[type=text] { width: 100%; padding: .8rem 1rem; border: 1.5px solid var(--line); border-radius: 12px; font: inherit; background: #fff; }
+  .bc-depot textarea { min-height: 150px; resize: vertical; }
+  .bc-zone { display: block; margin: .8rem 0; padding: 1.1rem; border: 2px dashed var(--line); border-radius: 12px; text-align: center; cursor: pointer; color: var(--ink-soft); }
+  .bc-zone:hover, .bc-zone.survol, .bc-zone:focus-within { border-color: var(--accent); background: var(--accent-soft); }
+  .bc-zone strong { color: var(--accent); }
+  .bc-zone input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .bc-choisis { margin: .4rem 0 0; font-size: .88rem; color: var(--ink); }
+  .bc-btn { width: 100%; margin-top: .9rem; padding: .9rem; border: none; border-radius: 12px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; font-size: 1.05rem; cursor: pointer; }
+  .bc-btn:disabled { opacity: .6; }
+  .bc-confiance { margin: .8rem 0 0; font-size: .85rem; color: var(--ink-soft); text-align: center; line-height: 1.5; }
+  .bc-portrait { display: flex; align-items: center; gap: 1.2rem; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.3rem; }
+  .bc-portrait > div { flex: 1 1 260px; }
+  .bc-barre { height: 7px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: .5rem; }
+  .bc-barre span { display: block; height: 100%; background: var(--logo-or); }
+  .bc-liste { display: grid; gap: .5rem; }
+  .bc-item { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .7rem 1rem; }
+  .bc-item small { color: var(--ink-soft); }
+  .bc-lien { background: none; border: none; padding: 0; font: inherit; font-size: .82rem; color: var(--ink-soft); text-decoration: underline; cursor: pointer; }
+</style>
+
+<div class="bc">
+  <section class="bc-depot" id="depot">
+    <h2>Dépose ce que tu as</h2>
+    <p class="bc-sous">Un texte, une image, un document. Pas besoin que ce soit parfait.</p>
+    <form method="post" action="/depot/" enctype="multipart/form-data" id="depot-form">
+      {% csrf_token %}
+      <input type="text" name="titre" maxlength="150" placeholder="Titre (facultatif)" aria-label="Titre (facultatif)" value="{{ depot_brouillon.titre|default:'' }}" style="margin-bottom:.6rem">
+      <textarea name="texte" maxlength="20000" placeholder="Écris ou colle ton texte ici…" aria-label="Ton texte">{{ depot_brouillon.texte|default:'' }}</textarea>
+      <label class="bc-zone" id="depot-zone">
+        <strong>Ajouter des fichiers</strong> ou les glisser ici<br>
+        <small>Images, PDF, Word, texte, audio · 9 Mo au plus par dépôt</small>
+        <input type="file" name="fichiers" id="depot-fichiers" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.docx,.odt,.txt,.md,.mp3,.m4a">
+        <div class="bc-choisis" id="depot-choisis" aria-live="polite"></div>
+      </label>
+      <button type="submit" class="bc-btn" id="depot-btn">Déposer</button>
+      <p class="bc-confiance">
+        {% if depot_autonome %}Ton dépôt paraît tout de suite sur ton Portrait.
+        {% else %}Rien n'est public avant la relecture{% if profile.parrain %} de {{ profile.parrain.profile.nom_artiste|default:profile.parrain.first_name|default:profile.parrain.username }}{% endif %}.{% endif %}
+        Tu gardes tous tes droits et tu peux retirer un dépôt en tout temps.
+      </p>
+    </form>
+  </section>
+
+  {% if mes_depots %}
+  <section class="bc-liste" aria-label="Mes dépôts">
+    {% for o in mes_depots %}
+    <div class="bc-item">
+      <div>
+        <strong>{{ o.titre }}</strong><br>
+        <small>{{ o.created|date:"j F" }}{% with n=o.fichiers.all|length %}{% if n %} · {{ n }} fichier{{ n|pluralize }}{% endif %}{% endwith %} ·
+        {% if not o.publie %}visible par toi seulement{% elif o.visible_sur_portrait %}sur ton Portrait ✓{% else %}bien reçu, en relecture{% endif %}</small>
+      </div>
+      <div style="display:flex;gap:.9rem;align-items:center">
+        <a class="bc-lien" href="/offre/?id={{ o.pk }}">Préciser</a>
+        {% if o.publie %}
+        <form method="post" action="/depot/{{ o.pk }}/retirer/">{% csrf_token %}<button class="bc-lien">Retirer</button></form>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <section class="bc-portrait" id="widget-portrait">
+    {% with pct=profile.pourcentage_profil %}
+    <div>
+      <strong>{% if pct == 100 %}Ton Portrait est complet ✓{% else %}Finalise ton Portrait{% endif %}</strong>
+      <div class="bc-barre"><span style="width:{{ pct }}%"></span></div>
+      {% if not profile.photo or not profile.village %}<small style="color:var(--ink-soft)">Avec ta photo, ton village et quelques mots, tu apparais parmi les Portraits du réseau.</small>{% endif %}
+    </div>
+    {% if pct == 100 %}<a class="util-link" href="/p/{{ user.username }}/">Voir ma page →</a>
+    {% else %}<a class="util-link" href="/onboarding/?etape=1">Continuer ({{ pct }} %) →</a>{% endif %}
+    {% endwith %}
+  </section>
+</div>
+
+<script>
+(function () {
+  const champ = document.getElementById('depot-fichiers'), zone = document.getElementById('depot-zone');
+  const liste = document.getElementById('depot-choisis'), form = document.getElementById('depot-form');
+  function montrer() {
+    const f = [...champ.files], lourd = f.reduce((t, x) => t + x.size, 0) > 9 * 1024 * 1024;
+    liste.textContent = f.map(x => x.name).join(', ') + (lourd ? ' — trop lourd pour un seul dépôt (9 Mo au plus)' : '');
+    document.getElementById('depot-btn').disabled = lourd;
+  }
+  champ.addEventListener('change', montrer);
+  ['dragover', 'dragenter'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.add('survol'); }));
+  ['dragleave', 'drop'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.remove('survol'); }));
+  zone.addEventListener('drop', ev => { champ.files = ev.dataTransfer.files; montrer(); });
+  form.addEventListener('submit', () => { const b = document.getElementById('depot-btn'); b.disabled = true; b.textContent = 'Un instant…'; });
+})();
+</script>

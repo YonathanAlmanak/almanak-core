@@ -41,6 +41,7 @@
       <div class="rc-meta">{{ o.get_type_display }}{% if o.date %} · {{ o.date|date:"j F Y" }}{% endif %}{% if o.lieu %} · {{ o.lieu }}{% endif %}{% if o.prix %} · {{ o.prix }}{% endif %}</div>
       <div class="rc-titre">{{ o.titre }}</div>
       {% if o.description %}<p class="rc-desc">{{ o.description }}</p>{% endif %}
+      {% for f in o.fichiers.all %}<div><a class="util-link" href="/depot/fichier/{{ f.pk }}/" target="_blank" rel="noopener">{{ f.nom }}</a></div>{% endfor %}
       <div class="rc-auteur"><a href="/p/{{ o.user.username }}/">{{ o.user.profile.nom_artiste|default:o.user.first_name|default:o.user.username }}</a>{% if o.user.profile.parrain %} · parrain : {{ o.user.profile.parrain.first_name|default:o.user.profile.parrain.username }}{% endif %} · déposée {{ o.created|timesince }}</div>
       <form method="post" action="/offre/{{ o.pk }}/approuver/" class="rc-form">
         {% csrf_token %}
@@ -60,6 +61,7 @@
       <div class="rc-meta">{{ o.get_type_display }}{% if o.date %} · {{ o.date|date:"j F Y" }}{% endif %}{% if o.lieu %} · {{ o.lieu }}{% endif %}{% if o.prix %} · {{ o.prix }}{% endif %}</div>
       <div class="rc-titre">{{ o.titre }}</div>
       {% if o.description %}<p class="rc-desc">{{ o.description }}</p>{% endif %}
+      {% for f in o.fichiers.all %}<div><a class="util-link" href="/depot/fichier/{{ f.pk }}/" target="_blank" rel="noopener">{{ f.nom }}</a></div>{% endfor %}
       <div class="rc-auteur"><a href="/p/{{ o.user.username }}/">{{ o.user.profile.nom_artiste|default:o.user.first_name|default:o.user.username }}</a>{% if o.user.profile.village %} · {{ o.user.profile.village }}{% endif %} · {% if o.user.profile.role == 'collaborateur' %}collaborateur{% else %}pionnier{% endif %}</div>
       <form method="post" action="/revue/contributions/{{ o.pk }}/decider/" class="rc-form">
         {% csrf_token %}

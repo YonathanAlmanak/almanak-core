@@ -25,6 +25,9 @@
     overflow: hidden;
   }
 
+  /* Un message de confirmation n'est jamais couvert par le bandeau */
+  .flash-list + .jarvis-hero { margin-top: 1rem; }
+
   /* Filigrane logo dans le hero */
   .jarvis-hero::before {
     content: "";
@@ -632,7 +635,7 @@
     {% else %}
     <div class="hero-intention">
       <div class="intention-label">Bienvenue, collaborateur</div>
-      <div class="intention-texte">Bâtis ton Portrait, réponds au Micro ouvert, viens dire bonjour au Parvis.</div>
+      <div class="intention-texte">Finalise ton Portrait et dépose ce que tu as. Le reste se découvre avec le temps.</div>
     </div>
     {% endif %}
 
@@ -648,26 +651,11 @@
 
 
 <!-- ══ ZONE 2 — GRILLE DE WIDGETS ════════════════════════════════════════════ -->
+{% if est_collaborateur %}{% include "_base_collaborateur.html" %}{% endif %}
 <div class="tb-grille-3">
 
   <!-- ── Colonne 1 : Développement personnel ── -->
   <div class="tb-col">
-
-    {% if est_collaborateur %}
-    <!-- Mon Portrait (collaborateur) -->
-    <div class="tb-widget" id="widget-portrait">
-      <h2>Mon Portrait</h2>
-      <div class="orenda-dim">
-        <div class="orenda-dim-label">Rempli</div>
-        <div class="orenda-barre-wrap"><div class="orenda-barre-fill" style="width:{{ profile.pourcentage_profil }}%"></div></div>
-        <div class="orenda-dim-val">{{ profile.pourcentage_profil }}%</div>
-      </div>
-      <p style="font-size:.85rem;color:var(--ink-soft);margin:.6rem 0">Tes textes et tes images forment ta page publique.</p>
-      <a href="/onboarding/" class="util-link">Compléter mon Portrait →</a> ·
-      <a href="/reglages/?section=agence" class="util-link">Profil d'artiste</a> ·
-      <a href="/p/{{ user.username }}/" class="util-link">Voir ma page</a>
-    </div>
-    {% endif %}
 
     <!-- Mon offre -->
     {% if 'offre' not in widgets_caches %}
@@ -711,7 +699,8 @@
         <div class="nc-item" style="border-left:3px solid var(--or, #e1a43b);padding-left:.6rem">
           <div class="nc-msg-meta">Offre à relire · {{ o.user.profile.nom_artiste|default:o.user.first_name|default:o.user.username }}</div>
           <div class="nc-item-titre">{{ o.titre }}</div>
-          {% if o.description %}<div class="nc-item-desc">{{ o.description|truncatechars:160 }}</div>{% endif %}
+          {% if o.description %}<details><summary class="nc-item-desc">{{ o.description|truncatechars:120 }}</summary><div style="white-space:pre-line;font-size:.85rem">{{ o.description }}</div></details>{% endif %}
+          {% for f in o.fichiers.all %}<div class="nc-msg-meta"><a class="util-link" href="/depot/fichier/{{ f.pk }}/" target="_blank" rel="noopener">{{ f.nom }}</a></div>{% endfor %}
           <form method="post" action="/offre/{{ o.pk }}/approuver/" style="margin-top:.4rem">
             {% csrf_token %}
             <button type="submit" class="util-link" style="background:none;border:none;padding:0;cursor:pointer">Approuver pour son Portrait ✓</button>
@@ -1001,9 +990,9 @@
 
 
 <!-- ══ ZONE 3 — MA VOÛTE (pliable) ══════════════════════════════════════════ -->
-{% if profile.nc_username %}
+{% if profile.nc_username and not est_collaborateur %}
 <details class="voute-section" id="voute-details">
-  <summary>✦ {% if est_collaborateur %}Ma voûte (Alma apprend à te connaître){% else %}Ma voûte Nextcloud{% endif %}</summary>
+  <summary>✦ Ma voûte Nextcloud</summary>
   <div class="voute-corps">
     {% with prefixes="1,2,3,4,5" %}
     {% for dossier in voute_dossiers %}

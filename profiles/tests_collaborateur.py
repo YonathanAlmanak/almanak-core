@@ -175,8 +175,12 @@ class CloisonnementTest(TestCase):
 
     def test_tableau_de_bord_restreint(self):
         r = self.client.get("/profil/")
-        self.assertContains(r, "Le Parvis")
-        self.assertContains(r, "Mon offre")
+        self.assertContains(r, 'id="depot"')
+        self.assertContains(r, 'href="/parvis/"')      # l'onglet reste
+        self.assertContains(r, 'href="/questions/"')
+        for absent in ('id="widget-qdj"', 'id="widget-offre"', 'id="widget-parvis"',
+                       'id="voute-details"', 'id="micro-widget"'):
+            self.assertNotContains(r, absent)
         self.assertNotContains(r, 'id="widget-toutdoux"')
         self.assertNotContains(r, "<h2>Salon Talk</h2>")
         self.assertNotContains(r, "<h2>Score Orenda</h2>")
@@ -523,3 +527,136 @@ class GeocodageTest(TestCase):
     def test_geocodage_inactif_en_test(self):
         from config.geocodage import geolocaliser
         self.assertIsNone(geolocaliser("Joliette"))
+
+
+
+# ── Défauts trouvés au test du 30/11/26 ──────────────────────────────────────
+
+class TestDu30NovembreTest(TestCase):
+    def setUp(self):
+        self.steve = _membre("steve")
+        self.inv = Invitation.objects.create(parrain=self.steve, prenom="Eliott")
+        self.url = f"/rejoindre/collaborateur/{self.inv.jeton}/"
+        self.donnees = {"username": "eliott", "password": "un-long-mot-de-passe",
+                        "email": "eliott@exemple.org", "entente": "on"}
+
+    @TWENTY
+    @VOUTE_COLLAB
+    @NC_OK
+    def test_double_envoi_mene_a_l_accueil(self, nc, voute, twenty):
+        self.client.post(self.url, self.donnees)
+        r = self.client.post(self.url, self.donnees)
+        self.assertRedirects(r, "/bienvenue-collaborateur/", fetch_redirect_response=False)
+
+    @NC_OK
+    def test_deja_connecte_ne_remplace_pas_la_session(self, nc):
+        self.client.login(username="steve", password="motdepasse-123")
+        r = self.client.post(self.url, self.donnees)
+        self.assertEqual(r.status_code, 409)
+        self.assertContains(r, "fenêtre privée", status_code=409)
+        self.assertFalse(User.objects.filter(username="eliott").exists())
+        nc.assert_not_called()
+
+    def test_la_connexion_se_souvient_de_la_page(self):
+        r = self.client.get("/inviter/")
+        self.assertRedirects(r, "/connexion/?next=/inviter/", fetch_redirect_response=False)
+
+
+# ── Dépôt en un geste (30/11/26) ─────────────────────────────────────────────
+
+from django.core.files.uploadedfile import SimpleUploadedFile  # noqa: E402
+
+DEPOTS_TMP = tempfile.mkdtemp()
+
+
+@override_settings(MEDIA_ROOT=MEDIA_TMP, DEPOTS_ROOT=DEPOTS_TMP)
+class DepotTest(TestCase):
+    def setUp(self):
+        self.steve = _membre("steve")
+        self.eliott = _collaborateur("eliott", self.steve)
+        self.client.login(username="eliott", password="motdepasse-123")
+
+    def _fichier(self, nom="poeme.txt", octets=b"un poeme"):
+        return SimpleUploadedFile(nom, octets)
+
+    def test_texte_seul_avec_titre_tire_de_la_premiere_ligne(self):
+        r = self.client.post("/depot/", {"texte": "Chant du soir\nDeuxième ligne"})
+        self.assertRedirects(r, "/profil/#depot", fetch_redirect_response=False)
+        o = OffreCulturelle.objects.get(user=self.eliott)
+        self.assertEqual(o.titre, "Chant du soir")
+        self.assertFalse(o.visible_sur_portrait())
+        self.assertTrue(Notification.objects.filter(user=self.steve).exists())
+        self.assertContains(self.client.get("/profil/"), "Chant du soir")
+
+    def test_titre_fourni_respecte(self):
+        self.client.post("/depot/", {"titre": "Mon titre", "texte": "x"})
+        self.assertEqual(OffreCulturelle.objects.get().titre, "Mon titre")
+
+    def test_plusieurs_fichiers_sans_texte(self):
+        self.client.post("/depot/", {"fichiers": [self._fichier(), self._fichier("affiche.pdf", b"%PDF-1")]})
+        o = OffreCulturelle.objects.get()
+        self.assertEqual(o.titre, "poeme")
+        self.assertEqual(o.fichiers.count(), 2)
+
+    def test_depot_vide_refuse(self):
+        self.client.post("/depot/", {"texte": "  "})
+        self.assertFalse(OffreCulturelle.objects.exists())
+
+    def test_format_refuse_sans_perdre_le_texte(self):
+        for nom in ("page.html", "image.svg", "prog.exe"):
+            self.client.post("/depot/", {"texte": "Mon long texte", "fichiers": self._fichier(nom)})
+        self.assertFalse(OffreCulturelle.objects.exists())
+        self.assertContains(self.client.get("/profil/"), "Mon long texte")
+
+    def test_trop_lourd_refuse(self):
+        with mock.patch("profiles.collaborateurs.MAX_DEPOT", 4):
+            self.client.post("/depot/", {"fichiers": self._fichier()})
+        self.assertFalse(OffreCulturelle.objects.exists())
+
+    def _voir(self, qui, pk):
+        self.client.logout()
+        if qui:
+            self.client.login(username=qui, password="motdepasse-123")
+        return self.client.get(f"/depot/fichier/{pk}/").status_code
+
+    def test_fichier_prive_avant_la_relecture(self):
+        _membre("marie")
+        self.client.post("/depot/", {"fichiers": self._fichier()})
+        o = OffreCulturelle.objects.get()
+        pk = o.fichiers.get().pk
+        self.assertEqual(self._voir(None, pk), 404)
+        self.assertEqual(self._voir("marie", pk), 404)
+        self.assertEqual(self._voir("steve", pk), 200)   # le parrain relit
+        self.assertEqual(self._voir("eliott", pk), 200)
+        o.relue = True
+        o.save()
+        self.assertEqual(self._voir(None, pk), 200)
+
+    def test_retirer_rend_le_depot_invisible(self):
+        self.client.post("/depot/", {"fichiers": self._fichier()})
+        o = OffreCulturelle.objects.get()
+        OffreCulturelle.objects.update(relue=True)
+        pk = o.fichiers.get().pk
+        self.client.post(f"/depot/{o.pk}/retirer/")
+        self.assertEqual(self._voir(None, pk), 404)
+        self.assertEqual(self._voir("steve", pk), 404)
+        self.assertEqual(self._voir("eliott", pk), 200)
+
+    def test_on_ne_retire_pas_le_depot_d_un_autre(self):
+        o = OffreCulturelle.objects.create(user=self.steve, titre="X", publie=True)
+        self.assertEqual(self.client.post(f"/depot/{o.pk}/retirer/").status_code, 404)
+
+    def test_le_vouch_publie_tout_de_suite(self):
+        from profiles.models import Vouch
+        Vouch.objects.create(source=self.steve, cible=self.eliott)
+        self.client.post("/depot/", {"texte": "Chant libre"})
+        self.client.logout()
+        self.assertContains(self.client.get("/p/eliott/"), "Chant libre")
+
+    def test_la_barre_du_portrait_atteint_100(self):
+        from profiles.tests import _image_jpeg
+        p = self.eliott.profile
+        p.nom_artiste, p.village, p.bio_courte, p.offre_culturelle = "E", "Joliette", "Bio", "Contes"
+        p.photo = _image_jpeg()
+        p.save()
+        self.assertEqual(p.pourcentage_profil(), 100)

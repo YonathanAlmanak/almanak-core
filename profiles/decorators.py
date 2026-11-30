@@ -16,7 +16,8 @@ def role_required(minimum_role):
         @wraps(view_func)
         def _wrapped(request, *args, **kwargs):
             if not request.user.is_authenticated:
-                return redirect('/connexion/')
+                from urllib.parse import quote
+                return redirect('/connexion/?next=' + quote(request.get_full_path(), safe='/'))
             profile, _ = UserProfile.objects.get_or_create(user=request.user)
             if _hierarchy.get(profile.role, -1) < _hierarchy.get(minimum_role, 0):
                 return redirect('/profil/')

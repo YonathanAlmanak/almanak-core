@@ -34,7 +34,7 @@
       </div>
       <div><label for="date">Date <small>(facultatif)</small></label><input type="date" id="date" name="date" value="{{ a_modifier.date|date:'Y-m-d' }}"></div>
     </div>
-    <div><label for="description">Description</label><textarea id="description" name="description" rows="4" maxlength="3000">{{ a_modifier.description|default:'' }}</textarea></div>
+    <div><label for="description">Description</label><textarea id="description" name="description" rows="4" maxlength="20000">{{ a_modifier.description|default:'' }}</textarea></div>
     <div class="of-ligne">
       <div><label for="lieu">Lieu</label><input type="text" id="lieu" name="lieu" maxlength="150" value="{{ a_modifier.lieu|default:'' }}"></div>
       <div><label for="prix">Prix</label><input type="text" id="prix" name="prix" maxlength="60" placeholder="ex : 25 $, contribution volontaire" value="{{ a_modifier.prix|default:'' }}"></div>

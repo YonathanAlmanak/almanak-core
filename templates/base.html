@@ -207,6 +207,13 @@
     .flash { padding: .6rem 1rem; border-radius: 8px; font-size: .88rem; }
     .flash.success { background: var(--accent-soft); color: var(--accent); border: 1px solid #b6d4ba; }
     .flash.error { background: #f9ece0; color: #b96f22; border: 1px solid #e8c99a; }
+    /* Téléphone : le menu passe sur sa propre ligne et glisse, la page ne déborde plus */
+    @media (max-width: 760px) {
+      .site-header { flex-wrap: wrap; height: auto; min-height: 0; }
+      .nav-tabs { order: 3; flex: 1 0 100%; width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; margin: 0; }
+      .nav-tab { white-space: nowrap; padding-top: .7rem; padding-bottom: .7rem; }
+      .nav-right { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+    }
   </style>
   {% block extra_head %}{% endblock %}
 </head>

@@ -44,6 +44,7 @@ from profiles.views import (
 )
 from profiles.collaborateurs import (
     inviter, rejoindre_collaborateur, bienvenue_collaborateur, salon, offre,
+    deposer, retirer_depot, fichier_depot,
     approuver_offre, contributions, contributions_decider, api_contributions,
 )
 
@@ -557,6 +558,9 @@ urlpatterns = [
     path("parvis/", salon, name="parvis"),
     path("parvis/<slug:slug>/", salon, name="salon"),
     path("offre/", offre, name="offre"),
+    path("depot/", deposer, name="deposer"),
+    path("depot/<int:pk>/retirer/", retirer_depot, name="retirer_depot"),
+    path("depot/fichier/<int:pk>/", fichier_depot, name="fichier_depot"),
     path("offre/<int:pk>/approuver/", approuver_offre, name="approuver_offre"),
     path("revue/contributions/", contributions, name="revue_contributions"),
     path("revue/contributions/<int:pk>/decider/", contributions_decider, name="contributions_decider"),

@@ -25,6 +25,10 @@ echo "==> Dossier media persistant"
 MEDIA_DIR="$APP_DIR/data/media"
 mkdir -p "$MEDIA_DIR/photos" "$MEDIA_DIR/bannieres" "$MEDIA_DIR/qdj/videos" "$MEDIA_DIR/qdj/thumbnails" "$MEDIA_DIR/qdj/audios"
 chown -R almanak:almanak "$MEDIA_DIR"
+# Dépôts des collaborateurs : dossier protégé, jamais servi directement par nginx
+mkdir -p "$APP_DIR/data/depots"
+chown -R almanak:almanak "$APP_DIR/data/depots"
+chmod 750 "$APP_DIR/data/depots"
 ln -sfn "$MEDIA_DIR" "$RELEASE/media"
 
 echo "==> Installation des dépendances"

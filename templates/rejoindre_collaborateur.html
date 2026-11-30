@@ -33,7 +33,11 @@ input:focus{outline:none;border-color:#e8a948}
 <div class="topbar"><span class="topbar-logo">ALMANAK</span></div>
 <div class="wrap">
 
-{% if deja_utilisee %}
+{% if deja_connecte %}
+  <h1>Tu es déjà connecté</h1>
+  <p class="sous-titre">Ce navigateur est connecté au compte de <strong>{{ deja_connecte }}</strong>. Pour accepter l'invitation de {{ parrain_nom }} sans toucher à ce compte, ouvre ce lien dans une <strong>fenêtre privée</strong>. Ou déconnecte-toi d'abord.</p>
+  <form method="post" action="/deconnexion/">{% csrf_token %}<button type="submit" class="btn">Me déconnecter</button></form>
+{% elif deja_utilisee %}
   <h1>Cette invitation a déjà servi</h1>
   <p class="sous-titre">Ce lien a déjà été utilisé pour créer un compte. Si c'est le tien, connecte-toi. Sinon, demande un nouveau lien à {{ parrain_nom }}.</p>
 {% else %}
@@ -42,7 +46,7 @@ input:focus{outline:none;border-color:#e8a948}
 
   {% if erreur %}<div class="erreur">{{ erreur }}</div>{% endif %}
 
-  <form method="post">
+  <form method="post" onsubmit="const b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Un instant…';">
     {% csrf_token %}
     <div class="champ">
       <label for="username">Nom d'utilisateur <span class="label-hint">— ton identifiant dans Almanak</span></label>

@@ -143,3 +143,8 @@ if 'test' in sys.argv:
 # Géolocalisation des villages (config/geocodage.py) : coupée pendant les tests.
 import sys as _sys
 GEOCODAGE_ACTIF = os.environ.get('GEOCODAGE_ACTIF', '1') == '1' and 'test' not in _sys.argv
+
+# Fichiers déposés : hors de /media/ (public) et hors des releases (durable).
+_DONNEES = Path('/opt/almanak/data')
+DEPOTS_ROOT = Path(os.environ.get('DEPOTS_ROOT', str(
+    _DONNEES / 'depots' if _DONNEES.exists() else BASE_DIR / 'depots')))

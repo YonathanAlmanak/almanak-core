@@ -10,6 +10,7 @@ Chantier collaborateur (30/11/26) — invités sans Bidoo.
 - /revue/contributions/                  : la pile de l'éditeur, vers neovillage.org (Q728)
 - /api/contributions/                    : les contributions gardées, pour neovillage.org
 """
+import os
 import re
 import secrets
 from datetime import date
@@ -18,13 +19,14 @@ from django.contrib import messages as flash
 from django.contrib.auth import login as auth_login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.http import HttpResponseForbidden, JsonResponse
+from django.db import transaction
+from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
 from django.views.decorators.http import require_POST
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from .decorators import role_required
-from .models import (Invitation, MessageSalon, Notification, OffreCulturelle, Salon,
+from .models import (FichierDepot, Invitation, MessageSalon, Notification, OffreCulturelle, Salon,
                      UserProfile)
 
 
@@ -59,8 +61,16 @@ def rejoindre_collaborateur(request, jeton):
     ctx = {"invitation": inv, "parrain_nom": _nom(inv.parrain), "email": inv.courriel}
 
     if inv.utilisee_par_id:
+        # Double envoi du formulaire : la personne vient d'entrer, on la mène à son accueil (test du 30/11/26).
+        if request.user.is_authenticated and request.user.pk == inv.utilisee_par_id:
+            return redirect("/bienvenue-collaborateur/")
         return render(request, "rejoindre_collaborateur.html",
                       {**ctx, "deja_utilisee": True}, status=410)
+    if request.user.is_authenticated:
+        # Quelqu'un est déjà connecté dans ce navigateur (souvent le parrain qui teste) :
+        # s'inscrire remplacerait sa session sans prévenir.
+        return render(request, "rejoindre_collaborateur.html",
+                      {**ctx, "deja_connecte": _nom(request.user)}, status=409)
     if request.method == "GET":
         return render(request, "rejoindre_collaborateur.html", ctx)
 
@@ -181,7 +191,7 @@ def offre(request):
         o.titre = titre
         type_ = request.POST.get("type", "autre")
         o.type = type_ if type_ in dict(OffreCulturelle.TYPES) else "autre"
-        o.description = request.POST.get("description", "").strip()[:3000]
+        o.description = request.POST.get("description", "").strip()[:20000]
         o.lieu = request.POST.get("lieu", "").strip()[:150]
         o.prix = request.POST.get("prix", "").strip()[:60]
         try:
@@ -215,6 +225,93 @@ def offre(request):
     })
 
 
+# ── Dépôt en un geste (30/11/26) ─────────────────────────────────────────────
+
+EXTENSIONS_DEPOT = (".jpg", ".jpeg", ".png", ".webp", ".pdf", ".docx", ".odt", ".txt", ".md",
+                    ".mp3", ".m4a")
+MAX_DEPOT = 9 * 1024 * 1024  # le serveur web refuse au-delà de 10 Mo par envoi
+
+
+def _avertir_parrain(profile, titre):
+    if profile.parrain_id:
+        Notification.objects.create(
+            user_id=profile.parrain_id, type=Notification.NOUVEAU_PIONNIER,
+            texte=f"{_nom(profile.user)} a déposé une offre à relire : « {titre} »"[:255],
+            lien="/profil/",
+        )
+
+
+@require_POST
+@login_required
+def deposer(request):
+    """Texte, fichiers ou les deux. Aucun autre champ n'est obligatoire."""
+    texte = request.POST.get("texte", "").strip()
+    titre = request.POST.get("titre", "").strip()[:150]
+    fichiers = request.FILES.getlist("fichiers")
+
+    erreur = None
+    if not texte and not fichiers:
+        erreur = "Écris un texte ou choisis un fichier à déposer."
+    elif len(texte) > 20000:
+        erreur = "Ton texte est très long (20 000 caractères au plus) : dépose-le plutôt en fichier."
+    elif sum(f.size for f in fichiers) > MAX_DEPOT:
+        erreur = "C'est trop lourd pour un seul envoi (9 Mo au plus). Fais-le en deux dépôts."
+    else:
+        refuses = [f.name for f in fichiers
+                   if os.path.splitext(f.name)[1].lower() not in EXTENSIONS_DEPOT]
+        if refuses:
+            erreur = f"Format non accepté : {', '.join(refuses)}."
+    if erreur:
+        # Le texte écrit n'est jamais perdu : on le remet dans la case.
+        request.session["depot_brouillon"] = {"titre": titre, "texte": texte[:20000]}
+        flash.error(request, erreur)
+        return redirect("/profil/#depot")
+
+    if not titre:
+        source = texte.splitlines()[0] if texte else os.path.splitext(fichiers[0].name)[0]
+        titre = source.strip()[:80] or "Sans titre"
+
+    profile = UserProfile.objects.get_or_create(user=request.user)[0]
+    with transaction.atomic():
+        o = OffreCulturelle.objects.create(user=request.user, titre=titre, description=texte, publie=True)
+        for f in fichiers:
+            FichierDepot.objects.create(offre=o, fichier=f, nom=os.path.basename(f.name)[:200])
+    request.session.pop("depot_brouillon", None)
+
+    if profile.est_autonome():
+        flash.success(request, f"C'est déposé : « {titre} » paraît sur ton Portrait.")
+    else:
+        _avertir_parrain(profile, titre)
+        relecteur = _nom(profile.parrain) if profile.parrain else "l'équipe"
+        flash.success(request, f"C'est bien reçu : « {titre} ». {relecteur} le relit avant qu'il paraisse.")
+    return redirect("/profil/#depot")
+
+
+@require_POST
+@login_required
+def retirer_depot(request, pk):
+    """La personne retire son dépôt de la vue publique ; rien n'est effacé."""
+    o = get_object_or_404(OffreCulturelle, pk=pk, user=request.user)
+    o.publie = False
+    o.relue = False
+    o.save(update_fields=["publie", "relue"])
+    flash.success(request, f"« {o.titre} » est retiré : personne d'autre que toi ne le voit.")
+    return redirect("/profil/#depot")
+
+
+def fichier_depot(request, pk):
+    f = get_object_or_404(FichierDepot.objects.select_related("offre__user"), pk=pk)
+    o, u = f.offre, request.user
+    permis = o.visible_sur_portrait() or (u.is_authenticated and (
+        u.pk == o.user_id or (o.publie and _peut_relire(u, o))))
+    if not permis:
+        raise Http404
+    r = FileResponse(f.fichier.open("rb"), as_attachment=not f.est_image(), filename=f.nom)
+    r["X-Content-Type-Options"] = "nosniff"
+    r["Cache-Control"] = "private, no-store"
+    return r
+
+
 # ── Widget « Mes collaborateurs » ────────────────────────────────────────────
 
 def mes_collaborateurs(user):
@@ -225,7 +322,7 @@ def mes_collaborateurs(user):
             "profile": p,
             "nom": p.nom_artiste or p.user.first_name or p.user.username,
             "portrait_rempli": bool(p.photo and p.bio_courte and p.village),
-            "pret_bidoo": p.pourcentage_profil() >= 60,
+            "pret_bidoo": p.pourcentage_profil() == 100 and p.user.offres.exists(),
         })
     en_attente = Invitation.objects.filter(parrain=user, utilisee_par__isnull=True)
     a_relire = offres_a_relire(OffreCulturelle.objects.filter(user__profile__parrain=user))

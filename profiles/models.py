@@ -82,6 +82,11 @@ class UserProfile(models.Model):
         return [t.strip() for t in self.peut_enseigner.split(',') if t.strip()]
 
     def pourcentage_profil(self):
+        if self.is_collaborateur():
+            # Son parcours ne demande que cinq choses : la barre doit pouvoir atteindre 100 %.
+            faits = sum(1 for c in ('nom_artiste', 'village', 'bio_courte', 'offre_culturelle')
+                        if getattr(self, c, '').strip()) + (1 if self.photo else 0)
+            return faits * 20
         champs_texte = ['nom_artiste', 'village', 'bio_courte', 'passions',
                         'experience', 'relations_cherchees', 'offre_culturelle',
                         'casquettes', 'specialites', 'peut_enseigner', 'je_cherche']
@@ -417,6 +422,36 @@ class OffreCulturelle(models.Model):
 
     def __str__(self):
         return f"{self.titre} ({self.user.username})"
+
+
+def stockage_depots():
+    from django.conf import settings
+    from django.core.files.storage import FileSystemStorage
+    return FileSystemStorage(location=str(settings.DEPOTS_ROOT), base_url=None)
+
+
+def _chemin_depot(instance, nom):
+    import os
+    import uuid
+    return f"{instance.offre.user_id}/{uuid.uuid4().hex}{os.path.splitext(nom)[1].lower()}"
+
+
+class FichierDepot(models.Model):
+    """Fichier déposé par un collaborateur ou un pionnier (30/11/26).
+    Hors de /media/ (public) : servi par une vue qui vérifie le droit de le voir."""
+    offre = models.ForeignKey(OffreCulturelle, on_delete=models.CASCADE, related_name='fichiers')
+    fichier = models.FileField(upload_to=_chemin_depot, storage=stockage_depots)
+    nom = models.CharField(max_length=200)
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['id']
+
+    def est_image(self):
+        return self.nom.lower().endswith(('.jpg', '.jpeg', '.png', '.webp'))
+
+    def __str__(self):
+        return self.nom
 
 
 class Salon(models.Model):

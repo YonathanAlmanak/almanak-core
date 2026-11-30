@@ -83,7 +83,7 @@ class PageRevueTest(TestCase):
         self.assertContains(self.client.get("/revue/"), 'href="/revue/"')
 
     def test_anonyme_vers_connexion(self):
-        self.assertRedirects(self.client.get("/revue/"), "/connexion/", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get("/revue/"), "/connexion/?next=/revue/", fetch_redirect_response=False)
 
     def test_admin_voit_et_garde(self):
         self.client.force_login(self.admin)

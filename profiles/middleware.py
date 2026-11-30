@@ -20,6 +20,7 @@ CHEMINS_PERMIS = (
     "/api/messages/",
     "/parvis/",
     "/offre/",
+    "/depot/",
     "/p/",
     "/notifications/",
     "/api/notifications/",

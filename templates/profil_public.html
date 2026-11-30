@@ -707,6 +707,7 @@
             <div class="portrait-offre-type">{{ o.get_type_display }}{% if o.date %} · {{ o.date|date:"j F Y" }}{% endif %}{% if o.lieu %} · {{ o.lieu }}{% endif %}</div>
             <div class="portrait-offre-nom">{{ o.titre }}</div>
             {% if o.description %}<p class="portrait-offre-desc">{{ o.description|linebreaksbr }}</p>{% endif %}
+            {% for f in o.fichiers.all %}{% if f.est_image %}<img src="/depot/fichier/{{ f.pk }}/" alt="" loading="lazy" style="max-width:100%;border-radius:8px;margin:.3rem 0">{% else %}<div><a href="/depot/fichier/{{ f.pk }}/">{{ f.nom }}</a></div>{% endif %}{% endfor %}
             {% if o.prix %}<div class="portrait-offre-prix">{{ o.prix }}</div>{% endif %}
           </div>
         </article>
