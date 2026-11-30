@@ -132,3 +132,25 @@ class ExportSemaineTest(TestCase):
         r = self.client.get("/api/revue/a-trier/", HTTP_X_ADMIN_TOKEN=JETON).json()
         self.assertEqual(r["a_trier"], 1)
         self.assertEqual(r["semaine"], semaine_iso())
+
+
+@override_settings(ALMANAK_ADMIN_TOKEN_FILE=str(_fichier_jeton))
+class RubriqueTest(TestCase):
+    def test_import_rubrique_et_onglets_separes(self):
+        self.client.post("/api/revue/importer/", content_type="application/json", HTTP_X_ADMIN_TOKEN=JETON,
+                         data=json.dumps({"nouvelles": [
+                             {"url": "https://trocl.org/1", "titre": "Front commun", "emetteur": "TROCL", "rubrique": "mouvements"},
+                             {"url": "https://sutton.ca/1", "titre": "Budget de Sutton", "emetteur": "Sutton"}]}))
+        self.assertEqual(N.objects.get(url="https://trocl.org/1").rubrique, N.MOUVEMENTS)
+        self.assertEqual(N.objects.get(url="https://sutton.ca/1").rubrique, N.MUNICIPALE)
+        self.client.force_login(_usager("admin", UserProfile.ADMIN))
+        r = self.client.get("/revue/?rubrique=mouvements")
+        self.assertContains(r, "Front commun")
+        self.assertNotContains(r, "Budget de Sutton")
+
+    def test_export_par_rubrique(self):
+        _nouvelle(url="https://a.ca/1", statut=N.RETENUE, semaine="2026-W49", validee=True, rubrique=N.MOUVEMENTS)
+        r = self.client.get("/api/revue/semaine/2026-W49/?rubrique=mouvements", HTTP_X_ADMIN_TOKEN=JETON).json()
+        self.assertEqual(len(r["nouvelles"]), 1)
+        r = self.client.get("/api/revue/semaine/2026-W49/", HTTP_X_ADMIN_TOKEN=JETON).json()
+        self.assertEqual(r["nouvelles"], [])

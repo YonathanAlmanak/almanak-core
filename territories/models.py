@@ -32,6 +32,10 @@ class NouvelleMunicipale(models.Model):
 
     SOURCES = [("rss", "Flux RSS"), ("page", "Page Actualités"), ("courriel", "Courriel")]
 
+    MUNICIPALE = "municipale"
+    MOUVEMENTS = "mouvements"
+    RUBRIQUES = [(MUNICIPALE, "Municipalités et MRC"), (MOUVEMENTS, "Mouvements du Nouvel Altermondialisme")]
+
     url = models.URLField(max_length=600, unique=True)
     titre = models.CharField(max_length=400)
     emetteur = models.CharField(max_length=200)
@@ -40,6 +44,7 @@ class NouvelleMunicipale(models.Model):
     date_publication = models.DateField(null=True, blank=True)
     extrait = models.TextField(blank=True)
     source_type = models.CharField(max_length=20, choices=SOURCES, default="rss")
+    rubrique = models.CharField(max_length=20, choices=RUBRIQUES, default=MUNICIPALE, db_index=True)
 
     statut = models.CharField(max_length=20, choices=STATUTS, default=A_TRIER)
     resume_village = models.TextField(blank=True)

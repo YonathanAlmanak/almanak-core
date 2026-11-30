@@ -26,6 +26,9 @@
   .rv-resume { font-size: .9rem; margin: .3rem 0 .4rem; }
   .rv-etiquette { display: inline-block; font-size: .72rem; padding: .1rem .45rem; border-radius: 999px; background: var(--or-pale, #f6ecd6); margin-left: .3rem; }
   .rv-vide { color: var(--ink-soft); font-style: italic; }
+  .rv-onglets { display: flex; gap: .4rem; margin-top: 1rem; flex-wrap: wrap; }
+  .rv-onglet { padding: .45rem .9rem; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; color: var(--ink); font-size: .9rem; }
+  .rv-onglet.actif { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   .rv-valide { color: var(--logo-vert, #2f6b3a); font-weight: 600; }
 </style>
 {% endblock %}
@@ -36,9 +39,13 @@
   <p class="rv-sous">Garder une nouvelle, c'est écrire en 2 ou 3 phrases ce qu'elle change pour les gens du village. On cite et on relie toujours l'original.</p>
   <form class="rv-semaine" method="get" action="/revue/">
     <label for="semaine">Semaine</label>
+    <input type="hidden" name="rubrique" value="{{ rubrique }}">
     <input id="semaine" name="semaine" value="{{ semaine }}" pattern="\d{4}-W\d{2}">
     <button class="rv-btn" type="submit">Afficher</button>
   </form>
+  <nav class="rv-onglets" aria-label="Rubriques">
+    {% for code, nom, n in onglets %}<a class="rv-onglet{% if code == rubrique %} actif{% endif %}" href="/revue/?semaine={{ semaine }}&rubrique={{ code }}">{{ nom }} ({{ n }})</a>{% endfor %}
+  </nav>
 </div>
 
 <div class="rv-colonnes">
@@ -92,6 +99,7 @@
     <form method="post" action="/revue/valider/" style="margin-top:1rem">
       {% csrf_token %}
       <input type="hidden" name="semaine" value="{{ semaine }}">
+      <input type="hidden" name="rubrique" value="{{ rubrique }}">
       <button class="rv-btn valider" type="submit">Valider la semaine</button>
     </form>
     {% endif %}

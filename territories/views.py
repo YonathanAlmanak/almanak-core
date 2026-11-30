@@ -49,11 +49,15 @@ def _par_mrc(qs):
 @role_required(UserProfile.ADMIN)
 def revue(request):
     semaine = request.GET.get("semaine") or semaine_iso()
+    rubrique = request.GET.get("rubrique") if request.GET.get("rubrique") in dict(N.RUBRIQUES) else N.MUNICIPALE
     profil, _ = UserProfile.objects.get_or_create(user=request.user)
-    a_trier = N.objects.filter(statut=N.A_TRIER).order_by("mrc", "-date_publication")
-    retenues = N.objects.filter(semaine=semaine, statut__in=[N.RETENUE, N.EN_DEPECHE]).order_by("mrc", "-date_publication")
+    a_trier = N.objects.filter(rubrique=rubrique, statut=N.A_TRIER).order_by("mrc", "-date_publication")
+    retenues = N.objects.filter(rubrique=rubrique, semaine=semaine, statut__in=[N.RETENUE, N.EN_DEPECHE]).order_by("mrc", "-date_publication")
+    onglets = [(code, nom, N.objects.filter(rubrique=code, statut=N.A_TRIER).count()) for code, nom in N.RUBRIQUES]
     return render(request, "revue.html", {
         "semaine": semaine,
+        "rubrique": rubrique,
+        "onglets": onglets,
         "a_trier": _par_mrc(a_trier),
         "nb_a_trier": a_trier.count(),
         "retenues": _par_mrc(retenues),
@@ -69,6 +73,7 @@ def revue_decider(request, pk):
     nouvelle = get_object_or_404(N, pk=pk)
     action = request.POST.get("action")
     semaine = request.POST.get("semaine") or semaine_iso()
+    retour = f"/revue/?semaine={semaine}&rubrique={nouvelle.rubrique}"
     if action == "garder":
         nouvelle.statut = N.RETENUE
         nouvelle.resume_village = request.POST.get("resume_village", "").strip()
@@ -84,19 +89,20 @@ def revue_decider(request, pk):
         nouvelle.semaine = ""
         nouvelle.validee = False
     else:
-        return redirect(f"/revue/?semaine={semaine}")
+        return redirect(retour)
     nouvelle.cure_par = request.user
     nouvelle.cure_le = timezone.now()
     nouvelle.save()
-    return redirect(f"/revue/?semaine={semaine}")
+    return redirect(retour)
 
 
 @require_POST
 @role_required(UserProfile.SUPERADMIN)
 def revue_valider(request):
     semaine = request.POST.get("semaine") or semaine_iso()
-    N.objects.filter(semaine=semaine, statut__in=[N.RETENUE, N.EN_DEPECHE]).update(validee=True)
-    return redirect(f"/revue/?semaine={semaine}")
+    rubrique = request.POST.get("rubrique") if request.POST.get("rubrique") in dict(N.RUBRIQUES) else N.MUNICIPALE
+    N.objects.filter(rubrique=rubrique, semaine=semaine, statut__in=[N.RETENUE, N.EN_DEPECHE]).update(validee=True)
+    return redirect(f"/revue/?semaine={semaine}&rubrique={rubrique}")
 
 
 # ── API pour le script de collecte ────────────────────────────────────────────
@@ -138,6 +144,7 @@ def api_importer(request):
             date_publication=_date(item.get("date_publication")),
             extrait=item.get("extrait") or "",
             source_type=item.get("source_type") if item.get("source_type") in dict(N.SOURCES) else "rss",
+            rubrique=item.get("rubrique") if item.get("rubrique") in dict(N.RUBRIQUES) else N.MUNICIPALE,
         )
         crees += 1
     return JsonResponse({"ok": True, "creees": crees, "ignorees": ignorees, "rejetees": rejetees})
@@ -149,7 +156,8 @@ def api_semaine(request, semaine):
     if not _jeton_valide(request):
         return _refus()
     maintenant = timezone.now()
-    qs = N.objects.filter(semaine=semaine, validee=True, statut__in=[N.RETENUE, N.EN_DEPECHE]).order_by("mrc", "-date_publication")
+    rubrique = request.GET.get("rubrique") if request.GET.get("rubrique") in dict(N.RUBRIQUES) else N.MUNICIPALE
+    qs = N.objects.filter(rubrique=rubrique, semaine=semaine, validee=True, statut__in=[N.RETENUE, N.EN_DEPECHE]).order_by("mrc", "-date_publication")
     sous_embargo = [n for n in qs if n.embargo and n.embargo > maintenant]
     nouvelles = [{
         "url": n.url,
@@ -163,6 +171,7 @@ def api_semaine(request, semaine):
     } for n in qs if n not in sous_embargo]
     return JsonResponse({
         "semaine": semaine,
+        "rubrique": rubrique,
         "validee": bool(nouvelles),
         "nouvelles": nouvelles,
         "sous_embargo": len(sous_embargo),
@@ -177,6 +186,7 @@ def api_a_trier(request):
     retenues = N.objects.filter(semaine=semaine, statut__in=[N.RETENUE, N.EN_DEPECHE])
     return JsonResponse({
         "a_trier": N.objects.filter(statut=N.A_TRIER).count(),
+        "par_rubrique": {code: N.objects.filter(rubrique=code, statut=N.A_TRIER).count() for code, _ in N.RUBRIQUES},
         "semaine": semaine,
         "retenues": retenues.count(),
         "validee": retenues.exists() and not retenues.filter(validee=False).exists(),
