@@ -464,11 +464,40 @@
           <span class="widget-toggle-desc">Ton score de présence et de confiance dans le réseau.</span>
         </label>
 
+        <label class="widget-toggle {% if 'habitudes' not in wc %}active{% endif %}">
+          <input type="checkbox" name="widgets" value="habitudes" {% if 'habitudes' not in wc %}checked{% endif %}>
+          <span class="widget-toggle-nom">Habitudes</span>
+          <span class="widget-toggle-desc">Tes objectifs quotidiens — coche chaque jour, suis ta série (Almanak/Habitudes.md dans ta voûte).</span>
+        </label>
+
+        <label class="widget-toggle {% if 'calendrier' not in wc %}active{% endif %}">
+          <input type="checkbox" name="widgets" value="calendrier" {% if 'calendrier' not in wc %}checked{% endif %}>
+          <span class="widget-toggle-nom">Calendrier</span>
+          <span class="widget-toggle-desc">Tes événements du mois — synchronise n'importe quel calendrier iCal (Google, Apple, Outlook).</span>
+        </label>
+
       </div>
       {% endwith %}
 
       <button type="submit" class="btn-primary" style="margin-top:1.6rem">Enregistrer</button>
     </form>
+
+    <!-- Section URL iCal -->
+    <div style="margin-top:2rem; padding-top:1.6rem; border-top:1px solid var(--line)">
+      <h3 style="font-size:1rem; margin-bottom:.4rem">Calendrier iCal</h3>
+      <p class="form-hint" style="display:block; margin-bottom:.8rem">
+        Colle ici l'URL iCal de ton calendrier (lecture seule). Google Calendar : Réglages → ton calendrier → « Adresse au format iCal »&nbsp;🔒 (l'URL privée, pas publique).
+      </p>
+      <form id="cal-url-form" onsubmit="sauvegarderCalUrl(event)" style="display:flex; gap:.6rem; align-items:flex-start; flex-wrap:wrap">
+        {% csrf_token %}
+        <input class="form-input" type="url" id="cal-url-input" name="ical_url"
+               value="{{ profile.ical_url }}"
+               placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"
+               style="flex:1; min-width:260px">
+        <button type="submit" class="btn-primary" id="cal-url-btn">Enregistrer</button>
+      </form>
+      <p id="cal-url-msg" style="font-size:.82rem; margin-top:.4rem; display:none"></p>
+    </div>
   </div>
   {% endif %}
 
@@ -681,5 +710,34 @@ function ajouterLien() {
 
 initEngagements();
 initLiens();
+
+function getCsrfReglages() {
+  return document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith('csrftoken='))?.split('=')[1] || '';
+}
+
+async function sauvegarderCalUrl(e) {
+  e.preventDefault();
+  const url = document.getElementById('cal-url-input').value.trim();
+  const btn = document.getElementById('cal-url-btn');
+  const msg = document.getElementById('cal-url-msg');
+  btn.disabled = true;
+  btn.textContent = 'Enregistrement…';
+  const r = await fetch('/api/calendrier/', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrfReglages()},
+    body: JSON.stringify({action: 'sauvegarder_url', ical_url: url}),
+  }).catch(() => null);
+  btn.disabled = false;
+  btn.textContent = 'Enregistrer';
+  if (r && r.ok) {
+    msg.style.display = 'block';
+    msg.style.color = 'var(--vert)';
+    msg.textContent = url ? 'URL enregistrée. Le calendrier se chargera à ta prochaine visite.' : 'URL supprimée.';
+  } else {
+    msg.style.display = 'block';
+    msg.style.color = '#c0392b';
+    msg.textContent = 'Erreur lors de l\'enregistrement.';
+  }
+}
 </script>
 {% endblock %}

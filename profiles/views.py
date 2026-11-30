@@ -925,7 +925,7 @@ def reglages(request):
                 'micro-ouvert', 'qdj', 'babillard', 'sur-la-table',
                 'salon-talk', 'voute', 'pionniers', 'agenda',
                 'orenda', 'tout-doux-liste', 'escalier',
-                'brief-du-jour', 'debrief-du-soir', 'casquettes',
+                'brief-du-jour', 'debrief-du-soir', 'casquettes', 'habitudes', 'calendrier',
             ]
             visibles = request.POST.getlist('widgets')
             caches = [w for w in tous_widgets if w not in visibles]
@@ -1408,6 +1408,326 @@ def api_voute_toutdoux(request):
     return JsonResponse({"ok": True, "etat": "ok", "taches": taches,
                          "nb_total": len(taches),
                          "nb_faites": sum(1 for t in taches if t["cochee"])})
+
+
+HABITUDES_CHEMIN = "Almanak/Habitudes.md"
+HABITUDES_MAX = 6
+HABITUDES_JOURS = 61
+
+
+def _parse_habitudes(contenu: str):
+    """
+    Parse Almanak/Habitudes.md → (liste_noms, coches_dict)
+    coches_dict = { 'YYYY-MM-DD': {0, 2, 4} }
+    """
+    import re as _re
+    corps = contenu
+    if contenu.startswith("---"):
+        fin = contenu.find("---", 3)
+        if fin != -1:
+            corps = contenu[fin + 3:].lstrip("\n")
+
+    liste = []
+    coches = {}
+    section = None
+    for ligne in corps.splitlines():
+        h = ligne.strip()
+        if h == "## Objectifs":
+            section = "objectifs"
+        elif h == "## Coches":
+            section = "coches"
+        elif h.startswith("## "):
+            section = None
+        elif section == "objectifs" and h.startswith("- "):
+            nom = h[2:].strip()
+            if nom and len(liste) < HABITUDES_MAX:
+                liste.append(nom)
+        elif section == "coches" and h:
+            m = _re.match(r'^(\d{4}-\d{2}-\d{2}):\s*([\d,\s]*)$', h)
+            if m:
+                date_str = m.group(1)
+                indices_str = m.group(2).strip()
+                indices = set()
+                if indices_str:
+                    for x in indices_str.split(','):
+                        x = x.strip()
+                        if x.isdigit():
+                            indices.add(int(x))
+                coches[date_str] = indices
+    return liste, coches
+
+
+def _serialiser_habitudes(liste: list, coches: dict) -> str:
+    from datetime import date
+    aujourd_hui = date.today().isoformat()
+    entete = f"---\ntype: habitudes\ncreated: {aujourd_hui}\n---\n\n"
+    corps = "## Objectifs\n"
+    for nom in liste:
+        corps += f"- {nom}\n"
+    corps += "\n## Coches\n"
+    for date_str in sorted(coches.keys(), reverse=True):
+        indices = coches[date_str]
+        if indices:
+            corps += f"{date_str}: {','.join(str(i) for i in sorted(indices))}\n"
+    return entete + corps
+
+
+def _calculer_serie(idx: int, coches: dict, aujourd_hui) -> int:
+    """Nombre de jours d'affilée (streak) pour l'habitude d'index idx, à partir d'aujourd'hui."""
+    from datetime import timedelta
+    serie = 0
+    jour = aujourd_hui
+    while True:
+        date_str = jour.isoformat()
+        if idx in coches.get(date_str, set()):
+            serie += 1
+            jour = jour - timedelta(days=1)
+        else:
+            break
+    return serie
+
+
+@login_required
+def api_voute_habitudes(request):
+    """Lit et met à jour Almanak/Habitudes.md dans la voûte du pionnier.
+
+    GET  → {ok, habitudes:[{nom,serie}], coches:{'YYYY-MM-DD':[0,2]}, etat}
+    POST {action:"toggle", index:N, date:"YYYY-MM-DD"}
+         {action:"ajouter", nom:"..."}
+         {action:"renommer", index:N, nom:"..."}
+         {action:"supprimer", index:N}
+    """
+    from datetime import date, timedelta, datetime as _dt
+    CHEMIN = HABITUDES_CHEMIN
+
+    profile = _profil(request.user)
+    if not profile.nc_username:
+        return JsonResponse({"ok": False, "etat": "non_liee"})
+    adapter = VouteAdapter(profile)
+
+    aujourd_hui = date.today()
+    fenetre_debut = (aujourd_hui - timedelta(days=HABITUDES_JOURS - 1)).isoformat()
+
+    def _lire():
+        contenu = adapter.lire_contenu(CHEMIN) or ""
+        return _parse_habitudes(contenu)
+
+    def _ecrire(liste, coches):
+        coches_nettoyees = {d: v for d, v in coches.items() if d >= fenetre_debut and v}
+        adapter.ecrire(CHEMIN, _serialiser_habitudes(liste, coches_nettoyees))
+
+    def _enrichir(liste, coches):
+        return [{"nom": nom, "serie": _calculer_serie(i, coches, aujourd_hui)}
+                for i, nom in enumerate(liste)]
+
+    def _coches_json(coches):
+        return {d: sorted(v) for d, v in coches.items()}
+
+    if request.method == "POST":
+        try:
+            data = json.loads(request.body)
+        except Exception:
+            return JsonResponse({"ok": False, "erreur": "JSON invalide"}, status=400)
+
+        action = data.get("action", "")
+        liste, coches = _lire()
+
+        if action == "toggle":
+            idx = data.get("index")
+            date_str = data.get("date", aujourd_hui.isoformat())
+            if not isinstance(idx, int) or not (0 <= idx < len(liste)):
+                return JsonResponse({"ok": False, "erreur": "Index invalide"}, status=400)
+            try:
+                _dt.strptime(date_str, "%Y-%m-%d")
+            except ValueError:
+                return JsonResponse({"ok": False, "erreur": "Date invalide"}, status=400)
+            ensemble = coches.setdefault(date_str, set())
+            if idx in ensemble:
+                ensemble.discard(idx)
+            else:
+                ensemble.add(idx)
+            _ecrire(liste, coches)
+
+        elif action == "ajouter":
+            nom = (data.get("nom") or "").strip()[:100]
+            if not nom:
+                return JsonResponse({"ok": False, "erreur": "Nom vide"}, status=400)
+            if len(liste) >= HABITUDES_MAX:
+                return JsonResponse({"ok": False, "erreur": f"Maximum {HABITUDES_MAX} habitudes atteint"}, status=400)
+            liste.append(nom)
+            _ecrire(liste, coches)
+
+        elif action == "renommer":
+            idx = data.get("index")
+            nom = (data.get("nom") or "").strip()[:100]
+            if not isinstance(idx, int) or not (0 <= idx < len(liste)):
+                return JsonResponse({"ok": False, "erreur": "Index invalide"}, status=400)
+            if not nom:
+                return JsonResponse({"ok": False, "erreur": "Nom vide"}, status=400)
+            liste[idx] = nom
+            _ecrire(liste, coches)
+
+        elif action == "supprimer":
+            idx = data.get("index")
+            if not isinstance(idx, int) or not (0 <= idx < len(liste)):
+                return JsonResponse({"ok": False, "erreur": "Index invalide"}, status=400)
+            nouvelles_coches = {}
+            for d, ensemble in coches.items():
+                nouvel_ensemble = set()
+                for i in ensemble:
+                    if i < idx:
+                        nouvel_ensemble.add(i)
+                    elif i > idx:
+                        nouvel_ensemble.add(i - 1)
+                if nouvel_ensemble:
+                    nouvelles_coches[d] = nouvel_ensemble
+            liste.pop(idx)
+            coches = nouvelles_coches
+            _ecrire(liste, coches)
+
+        else:
+            return JsonResponse({"ok": False, "erreur": "Action inconnue"}, status=400)
+
+        liste, coches = _lire()
+        return JsonResponse({
+            "ok": True,
+            "habitudes": _enrichir(liste, coches),
+            "coches": _coches_json(coches),
+        })
+
+    # GET
+    contenu = adapter.lire_contenu(CHEMIN)
+    if not contenu:
+        return JsonResponse({"ok": False, "etat": "absent", "habitudes": [], "coches": {}})
+
+    liste, coches = _parse_habitudes(contenu)
+    return JsonResponse({
+        "ok": True,
+        "etat": "ok",
+        "habitudes": _enrichir(liste, coches),
+        "coches": _coches_json(coches),
+    })
+
+
+# ── Calendrier iCal ─────────────────────────────────────────────────────────
+
+def _parse_ical(contenu: str) -> list:
+    """Parse un flux iCal et retourne une liste d'événements.
+
+    Chaque événement : {titre, debut, fin, journee_entiere, description}
+    debut/fin : 'YYYY-MM-DD' (date locale, UTC pour les horodatages sans fuseau).
+    """
+    if not contenu.strip():
+        return []
+
+    # Dépliage des lignes de continuation (RFC 5545 §3.1)
+    lines = contenu.splitlines()
+    unfolded = []
+    for line in lines:
+        if line.startswith((' ', '\t')) and unfolded:
+            unfolded[-1] += line[1:]
+        else:
+            unfolded.append(line)
+
+    def _prop(name, props):
+        """Retourne la valeur d'une propriété iCal (insensible à la casse, ignore les params)."""
+        name_up = name.upper()
+        for key, val in props:
+            # La clé peut contenir des paramètres : "DTSTART;TZID=..."
+            base = key.split(';')[0].upper()
+            if base == name_up:
+                return val
+        return None
+
+    def _prop_param(name, param, props):
+        """Retourne un paramètre de propriété, ex. VALUE pour DTSTART;VALUE=DATE."""
+        name_up = name.upper()
+        for key, val in props:
+            parts = key.split(';')
+            if parts[0].upper() == name_up:
+                for p in parts[1:]:
+                    if '=' in p:
+                        k, v = p.split('=', 1)
+                        if k.upper() == param.upper():
+                            return v
+        return None
+
+    def _to_date(dt_str):
+        """Convertit une chaîne iCal en 'YYYY-MM-DD'."""
+        if not dt_str:
+            return None
+        s = dt_str.replace('Z', '').replace('-', '').replace(':', '')
+        if len(s) >= 8:
+            return f"{s[0:4]}-{s[4:6]}-{s[6:8]}"
+        return None
+
+    evenements = []
+    in_event = False
+    props = []
+
+    for line in unfolded:
+        if line.strip() == 'BEGIN:VEVENT':
+            in_event = True
+            props = []
+        elif line.strip() == 'END:VEVENT':
+            in_event = False
+            dtstart_val = _prop('DTSTART', props)
+            dtend_val   = _prop('DTEND',   props)
+            value_param = _prop_param('DTSTART', 'VALUE', props)
+            journee_entiere = (value_param == 'DATE') or (dtstart_val and 'T' not in dtstart_val)
+            titre = _prop('SUMMARY', props) or ''
+            # Désescappe les caractères iCal (\\n, \\,, \\;)
+            titre = titre.replace('\\n', '\n').replace('\\,', ',').replace('\\;', ';')
+            evenements.append({
+                'titre': titre,
+                'debut': _to_date(dtstart_val),
+                'fin':   _to_date(dtend_val),
+                'journee_entiere': journee_entiere,
+                'description': (_prop('DESCRIPTION', props) or '').replace('\\n', '\n'),
+            })
+        elif in_event and ':' in line:
+            key, _, val = line.partition(':')
+            props.append((key, val))
+
+    return evenements
+
+
+@login_required
+def api_calendrier(request):
+    """Lit le calendrier iCal du pionnier et retourne ses événements.
+
+    GET  → {ok, etat, evenements: [{titre, debut, fin, journee_entiere}]}
+           etat: 'non_configure' si ical_url vide
+    POST {action:'sauvegarder_url', ical_url:'...'} → sauvegarde l'URL
+    """
+    import urllib.request
+    profile = request.user.profile
+
+    if request.method == 'POST':
+        data = json.loads(request.body)
+        if data.get('action') == 'sauvegarder_url':
+            url = (data.get('ical_url') or '').strip()
+            profile.ical_url = url
+            profile.save(update_fields=['ical_url'])
+            return JsonResponse({'ok': True})
+        return JsonResponse({'ok': False, 'erreur': 'Action inconnue'}, status=400)
+
+    # GET
+    if not profile.ical_url:
+        return JsonResponse({'ok': False, 'etat': 'non_configure', 'evenements': []})
+
+    try:
+        req = urllib.request.Request(
+            profile.ical_url,
+            headers={'User-Agent': 'Almanak/1.0'},
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            contenu = resp.read().decode('utf-8', errors='replace')
+    except Exception:
+        return JsonResponse({'ok': False, 'etat': 'erreur_reseau', 'evenements': []})
+
+    evenements = _parse_ical(contenu)
+    return JsonResponse({'ok': True, 'etat': 'ok', 'evenements': evenements})
 
 
 @login_required

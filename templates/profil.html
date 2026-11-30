@@ -219,6 +219,121 @@
   .toutdoux-vide { font-size: .85rem; color: var(--ink-soft); font-style: italic; margin-bottom: .6rem; }
   .toutdoux-stats { font-size: .72rem; color: var(--ink-soft); font-weight: 600; margin-bottom: .5rem; }
 
+  /* ── Habitudes ── */
+  .hab-header {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: .9rem;
+  }
+  .hab-btn-ajouter {
+    width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line);
+    background: var(--bg); color: var(--ink); font-size: 1.1rem; line-height: 1;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: background .1s;
+  }
+  .hab-btn-ajouter:hover { background: var(--accent-soft); }
+  .hab-grille-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .hab-grille {
+    display: grid;
+    grid-template-columns: 130px 1fr 48px;
+    gap: .35rem 0;
+    min-width: 0;
+    align-items: center;
+  }
+  .hab-nom-wrap {
+    display: flex; align-items: center; gap: .4rem;
+    padding-right: .6rem; min-width: 0;
+  }
+  .hab-nom {
+    font-size: .82rem; font-weight: 500; color: var(--ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    cursor: pointer; flex: 1;
+  }
+  .hab-nom:hover { color: var(--accent); }
+  .hab-jours-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .hab-jours {
+    display: flex; gap: 2px; padding: 2px 0;
+  }
+  .hab-jour {
+    width: 7px; height: 18px; border-radius: 2px; flex-shrink: 0;
+    background: var(--line); cursor: pointer; transition: background .12s, transform .1s;
+  }
+  .hab-jour.fait { background: var(--accent); }
+  .hab-jour.aujourd-hui { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+  .hab-jour.fait.aujourd-hui { background: var(--accent); }
+  .hab-jour:hover { transform: scaleY(1.3); }
+  .hab-serie {
+    font-size: .72rem; font-weight: 700; color: var(--ink-soft);
+    text-align: right; padding-left: .5rem; white-space: nowrap;
+  }
+  .hab-serie.active { color: var(--or); }
+  .hab-vide {
+    font-size: .88rem; color: var(--ink-soft); font-style: italic;
+    padding: .4rem 0 .6rem; text-align: center;
+  }
+  .hab-menu {
+    position: absolute; z-index: 50;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.12);
+    padding: .3rem 0; min-width: 140px;
+  }
+  .hab-menu-item {
+    display: block; padding: .45rem .9rem;
+    font-size: .84rem; cursor: pointer; color: var(--ink);
+    background: none; border: none; width: 100%; text-align: left;
+    transition: background .1s;
+  }
+  .hab-menu-item:hover { background: var(--accent-soft); }
+  .hab-menu-item.danger { color: #c0392b; }
+  .hab-ajout-form { display: flex; gap: .4rem; margin-top: .6rem; }
+
+  /* ── Calendrier ── */
+  .cal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: .8rem;
+  }
+  .cal-nav {
+    background: none; border: none; cursor: pointer;
+    font-size: 1.3rem; color: var(--ink-soft); padding: .2rem .6rem;
+    border-radius: 4px; transition: background .15s;
+  }
+  .cal-nav:hover { background: var(--accent-soft); }
+  .cal-grille {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+  }
+  .cal-ent-semaine {
+    text-align: center; font-size: .7rem; font-weight: 700;
+    color: var(--ink-soft); padding: .2rem 0;
+    text-transform: uppercase; letter-spacing: .04em;
+  }
+  .cal-jour {
+    min-height: 52px; padding: .3rem .3rem .2rem;
+    border-radius: 4px; cursor: pointer;
+    transition: background .12s; position: relative;
+    display: flex; flex-direction: column; gap: 2px;
+    overflow: hidden;
+  }
+  .cal-jour:hover { background: var(--accent-soft); }
+  .cal-jour.hors-mois { opacity: .35; }
+  .cal-jour.aujourd-hui .cal-jour-num {
+    background: var(--vert); color: #fff;
+    border-radius: 50%; width: 22px; height: 22px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; margin: 0 auto;
+  }
+  .cal-jour-num {
+    font-size: .78rem; text-align: center; font-weight: 500;
+    color: var(--ink);
+  }
+  .cal-event {
+    font-size: .65rem; padding: 1px 3px;
+    border-radius: 3px; background: var(--vert); color: #fff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    line-height: 1.3;
+  }
+  .cal-event.journee-entiere { background: var(--or); color: #5a3c00; }
+  .cal-vide { font-size: .88rem; color: var(--ink-soft); font-style: italic; padding: .6rem 0; }
+
   /* ── Orenda détaillé ── */
   .orenda-dimensions { display: flex; flex-direction: column; gap: .5rem; }
   .orenda-dim { display: flex; align-items: center; gap: .7rem; }
@@ -738,6 +853,55 @@
 
   </div>
 
+  <!-- ── Habitudes (pleine largeur) ── -->
+  {% if 'habitudes' not in widgets_caches %}
+  <div class="tb-widget tb-widget--plein" id="widget-habitudes">
+    <div class="hab-header">
+      <h2 style="margin:0">Habitudes</h2>
+      <div class="hab-actions-top">
+        {% if profile.nc_username %}
+        <button class="hab-btn-ajouter" id="hab-btn-ajouter" onclick="habOuvrirAjout()" title="Ajouter une habitude">+</button>
+        {% endif %}
+      </div>
+    </div>
+    {% if profile.nc_username %}
+      <div id="hab-corps">
+        <p class="nc-vide" style="font-style:italic">Chargement…</p>
+      </div>
+      <div id="hab-ajout-form" class="hab-ajout-form" style="display:none">
+        <input class="toutdoux-input" id="hab-ajout-input" type="text" placeholder="Nom de l'habitude…" maxlength="80" autocomplete="off">
+        <button class="toutdoux-add-btn" onclick="habAjouter()">Ajouter</button>
+        <button class="intention-annuler" onclick="habFermerAjout()">✕</button>
+      </div>
+    {% else %}
+      <p class="placeholder-bientot">Ta voûte est créée automatiquement à l'inscription.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- ── Calendrier (pleine largeur) ── -->
+  {% if 'calendrier' not in widgets_caches %}
+  <div class="tb-widget tb-widget--plein" id="widget-calendrier">
+    <div class="cal-header">
+      <button class="cal-nav" id="cal-nav-prev" onclick="calMois(-1)">‹</button>
+      <h2 id="cal-titre" style="margin:0">Chargement…</h2>
+      <button class="cal-nav" id="cal-nav-next" onclick="calMois(1)">›</button>
+    </div>
+    {% if profile.ical_url %}
+      <div id="cal-corps">
+        <p class="nc-vide" style="font-style:italic">Chargement…</p>
+      </div>
+    {% else %}
+      <div id="cal-corps">
+        <p class="placeholder-bientot">
+          Connecte ton calendrier dans
+          <a href="/reglages/?section=widgets" style="color:var(--vert)">Réglages → Widgets</a>.
+        </p>
+      </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
 </div>
 
 
@@ -1226,6 +1390,306 @@ async function refreshTalk() {
   } catch(e) {}
 }
 // setInterval(refreshTalk, 60000); // Activé quand on aura une API dédiée Talk
+{% endif %}
+
+
+/* ── Habitudes ── */
+{% if 'habitudes' not in widgets_caches and profile.nc_username %}
+(function() {
+  const JOURS = 61;
+  const AUJOURDHUI = new Date();
+  AUJOURDHUI.setHours(0,0,0,0);
+
+  function _isoJour(d) {
+    return d.toISOString().slice(0,10);
+  }
+
+  function _jours61() {
+    const arr = [];
+    for (let i = JOURS-1; i >= 0; i--) {
+      const d = new Date(AUJOURDHUI);
+      d.setDate(d.getDate() - i);
+      arr.push(_isoJour(d));
+    }
+    return arr;
+  }
+
+  let _habData = null;
+  let _menuOuvert = null;
+
+  async function _fetch(methode, corps) {
+    const opts = {
+      method: methode,
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
+    };
+    if (corps) opts.body = JSON.stringify(corps);
+    const r = await fetch('/api/voute/habitudes/', opts).catch(() => null);
+    if (!r) return null;
+    return r.json().catch(() => null);
+  }
+
+  function _render(data) {
+    _habData = data;
+    const corps = document.getElementById('hab-corps');
+    if (!corps) return;
+    if (!data || !data.ok || (data.etat === 'absent' && (!data.habitudes || !data.habitudes.length))) {
+      corps.innerHTML = '<p class="hab-vide">Aucune habitude encore. Clique sur + pour en ajouter une.</p>';
+      return;
+    }
+    const habitudes = data.habitudes || [];
+    const coches   = data.coches   || {};
+    const jours    = _jours61();
+    const aujourdhui = _isoJour(AUJOURDHUI);
+
+    if (!habitudes.length) {
+      corps.innerHTML = '<p class="hab-vide">Aucune habitude encore. Clique sur + pour en ajouter une.</p>';
+      return;
+    }
+
+    const grille = document.createElement('div');
+    grille.className = 'hab-grille';
+
+    habitudes.forEach((h, idx) => {
+      // Colonne 1 : nom
+      const nomWrap = document.createElement('div');
+      nomWrap.className = 'hab-nom-wrap';
+      const nomEl = document.createElement('span');
+      nomEl.className = 'hab-nom';
+      nomEl.textContent = h.nom;
+      nomEl.title = h.nom;
+      nomEl.addEventListener('click', (e) => _ouvrirMenu(e, idx, h.nom));
+      nomWrap.appendChild(nomEl);
+      grille.appendChild(nomWrap);
+
+      // Colonne 2 : jours
+      const joursWrap = document.createElement('div');
+      joursWrap.className = 'hab-jours-scroll';
+      const joursRow = document.createElement('div');
+      joursRow.className = 'hab-jours';
+      jours.forEach(jour => {
+        const cell = document.createElement('div');
+        const fait = (coches[jour] || []).includes(idx);
+        cell.className = 'hab-jour' + (fait ? ' fait' : '') + (jour === aujourdhui ? ' aujourd-hui' : '');
+        cell.title = jour;
+        cell.addEventListener('click', () => _toggle(idx, jour));
+        joursRow.appendChild(cell);
+      });
+      joursWrap.appendChild(joursRow);
+      grille.appendChild(joursWrap);
+      // Scroll vers aujourd'hui (dernière cellule)
+      requestAnimationFrame(() => { joursWrap.scrollLeft = joursWrap.scrollWidth; });
+
+      // Colonne 3 : série
+      const serieEl = document.createElement('div');
+      serieEl.className = 'hab-serie' + (h.serie > 0 ? ' active' : '');
+      serieEl.textContent = h.serie > 0 ? h.serie + ' 🔥' : '—';
+      grille.appendChild(serieEl);
+    });
+
+    corps.innerHTML = '';
+    corps.appendChild(grille);
+  }
+
+  async function _toggle(idx, date) {
+    const data = await _fetch('POST', {action: 'toggle', index: idx, date});
+    if (data && data.ok) _render(data);
+  }
+
+  function _ouvrirMenu(e, idx, nomActuel) {
+    e.stopPropagation();
+    _fermerMenu();
+    const menu = document.createElement('div');
+    menu.className = 'hab-menu';
+    menu.style.position = 'fixed';
+    const rect = e.target.getBoundingClientRect();
+    menu.style.top  = (rect.bottom + 4) + 'px';
+    menu.style.left = rect.left + 'px';
+
+    const renommerBtn = document.createElement('button');
+    renommerBtn.className = 'hab-menu-item';
+    renommerBtn.textContent = 'Renommer';
+    renommerBtn.onclick = () => { _fermerMenu(); _renommer(idx, nomActuel); };
+    menu.appendChild(renommerBtn);
+
+    const supprimerBtn = document.createElement('button');
+    supprimerBtn.className = 'hab-menu-item danger';
+    supprimerBtn.textContent = 'Supprimer';
+    supprimerBtn.onclick = () => { _fermerMenu(); _supprimer(idx); };
+    menu.appendChild(supprimerBtn);
+
+    document.body.appendChild(menu);
+    _menuOuvert = menu;
+    setTimeout(() => document.addEventListener('click', _fermerMenu, {once: true}), 0);
+  }
+
+  function _fermerMenu() {
+    if (_menuOuvert) { _menuOuvert.remove(); _menuOuvert = null; }
+  }
+
+  async function _renommer(idx, ancienNom) {
+    const nouveau = prompt('Nouveau nom :', ancienNom);
+    if (!nouveau || nouveau.trim() === ancienNom) return;
+    const data = await _fetch('POST', {action: 'renommer', index: idx, nom: nouveau.trim()});
+    if (data && data.ok) _render(data);
+  }
+
+  async function _supprimer(idx) {
+    if (!confirm('Supprimer cette habitude ? (l\'historique est conservé)')) return;
+    const data = await _fetch('POST', {action: 'supprimer', index: idx});
+    if (data && data.ok) _render(data);
+  }
+
+  window.habOuvrirAjout = function() {
+    const f = document.getElementById('hab-ajout-form');
+    if (f) { f.style.display = 'flex'; document.getElementById('hab-ajout-input')?.focus(); }
+  };
+  window.habFermerAjout = function() {
+    const f = document.getElementById('hab-ajout-form');
+    if (f) f.style.display = 'none';
+  };
+  window.habAjouter = async function() {
+    const inp = document.getElementById('hab-ajout-input');
+    const nom = (inp?.value || '').trim();
+    if (!nom) return;
+    inp.value = '';
+    habFermerAjout();
+    const data = await _fetch('POST', {action: 'ajouter', nom});
+    if (data && data.ok) _render(data);
+    else if (data && data.erreur) alert(data.erreur);
+  };
+
+  document.getElementById('hab-ajout-input')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); habAjouter(); }
+    if (e.key === 'Escape') habFermerAjout();
+  });
+
+  async function chargerHabitudes() {
+    const data = await _fetch('GET');
+    _render(data);
+  }
+
+  chargerHabitudes();
+})();
+{% endif %}
+
+
+/* ── Calendrier ── */
+{% if 'calendrier' not in widgets_caches %}
+(function() {
+  const JOURS_SEM = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+  const MOIS_NOMS = ['Janvier','Février','Mars','Avril','Mai','Juin',
+                     'Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+
+  let _calData = null;      // {ok, evenements:[]}
+  let _calDecalage = 0;     // 0 = mois courant, -1 = mois précédent, etc.
+
+  function _isoJour(d) { return d.toISOString().slice(0, 10); }
+
+  function _moisAffiche() {
+    const auj = new Date();
+    auj.setDate(1);
+    auj.setMonth(auj.getMonth() + _calDecalage);
+    return auj;
+  }
+
+  function _render(data) {
+    _calData = data;
+    const corps = document.getElementById('cal-corps');
+    const titre = document.getElementById('cal-titre');
+    if (!corps || !titre) return;
+
+    const mois = _moisAffiche();
+    titre.textContent = MOIS_NOMS[mois.getMonth()] + ' ' + mois.getFullYear();
+
+    if (!data || !data.ok) {
+      if (data && data.etat === 'non_configure') return; // placeholder déjà en HTML
+      corps.innerHTML = '<p class="cal-vide">Calendrier indisponible.</p>';
+      return;
+    }
+
+    const annee = mois.getFullYear();
+    const mo    = mois.getMonth();
+    const premierJour = new Date(annee, mo, 1);
+    const dernierJour = new Date(annee, mo + 1, 0);
+    const isoMoisDebut = _isoJour(new Date(annee, mo, 1));
+    const isoMoisFin   = _isoJour(new Date(annee, mo + 1, 0));
+    const auj = _isoJour(new Date());
+
+    // Indexer les événements par date de début dans ce mois
+    const parJour = {};
+    (data.evenements || []).forEach(ev => {
+      if (!ev.debut) return;
+      if (ev.debut >= isoMoisDebut && ev.debut <= isoMoisFin) {
+        (parJour[ev.debut] = parJour[ev.debut] || []).push(ev);
+      }
+    });
+
+    // Jour de semaine du 1er (lundi=0)
+    let jourSemaine = premierJour.getDay(); // 0=dim
+    jourSemaine = (jourSemaine + 6) % 7;    // → lundi=0
+
+    const grille = document.createElement('div');
+    grille.className = 'cal-grille';
+
+    // En-têtes jours
+    JOURS_SEM.forEach(j => {
+      const el = document.createElement('div');
+      el.className = 'cal-ent-semaine';
+      el.textContent = j;
+      grille.appendChild(el);
+    });
+
+    // Cases vides avant le 1er
+    for (let i = 0; i < jourSemaine; i++) {
+      const el = document.createElement('div');
+      el.className = 'cal-jour hors-mois';
+      grille.appendChild(el);
+    }
+
+    // Jours du mois
+    for (let d = 1; d <= dernierJour.getDate(); d++) {
+      const dateStr = `${annee}-${String(mo+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const el = document.createElement('div');
+      el.className = 'cal-jour' + (dateStr === auj ? ' aujourd-hui' : '');
+      const num = document.createElement('div');
+      num.className = 'cal-jour-num';
+      num.textContent = d;
+      el.appendChild(num);
+      (parJour[dateStr] || []).slice(0, 3).forEach(ev => {
+        const dot = document.createElement('div');
+        dot.className = 'cal-event' + (ev.journee_entiere ? ' journee-entiere' : '');
+        dot.textContent = ev.titre || '—';
+        dot.title = ev.titre + (ev.fin && ev.fin !== ev.debut ? ` → ${ev.fin}` : '');
+        el.appendChild(dot);
+      });
+      if ((parJour[dateStr] || []).length > 3) {
+        const plus = document.createElement('div');
+        plus.className = 'cal-event';
+        plus.style.background = 'var(--ink-soft)';
+        plus.textContent = '+' + ((parJour[dateStr] || []).length - 3);
+        el.appendChild(plus);
+      }
+      grille.appendChild(el);
+    }
+
+    corps.innerHTML = '';
+    corps.appendChild(grille);
+  }
+
+  window.calMois = function(delta) {
+    _calDecalage += delta;
+    _render(_calData);
+  };
+
+  async function chargerCalendrier() {
+    const r = await fetch('/api/calendrier/').catch(() => null);
+    if (!r) return;
+    const data = await r.json().catch(() => null);
+    _render(data);
+  }
+
+  chargerCalendrier();
+})();
 {% endif %}
 
 </script>

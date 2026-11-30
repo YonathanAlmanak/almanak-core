@@ -380,3 +380,182 @@ class TwentyPontTest(TestCase):
             self.client.post("/reglages/", {"section": "agence", "casquettes": "Artiste"})
         s.assert_called_once()
         self.assertEqual(len(s.call_args.args), 1)  # pas de statut : contexte seulement
+
+
+class HabitudesTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('pierre', password='test123')
+        self.client.login(username='pierre', password='test123')
+
+    def test_habitudes_non_liee(self):
+        """Voûte non liée → etat non_liee"""
+        r = self.client.get('/api/voute/habitudes/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['etat'], 'non_liee')
+
+    def test_habitudes_url_non_connecte(self):
+        self.client.logout()
+        r = self.client.get('/api/voute/habitudes/')
+        self.assertEqual(r.status_code, 302)
+
+    def test_parse_objectifs(self):
+        from profiles.views import _parse_habitudes
+        contenu = "---\ntype: habitudes\n---\n\n## Objectifs\n- Méditation\n- Exercice\n\n## Coches\n2026-11-30: 0\n"
+        liste, coches = _parse_habitudes(contenu)
+        self.assertEqual(liste, ['Méditation', 'Exercice'])
+
+    def test_parse_coches_simples(self):
+        from profiles.views import _parse_habitudes
+        contenu = "---\ntype: habitudes\n---\n\n## Objectifs\n- Méditation\n- Exercice\n\n## Coches\n2026-11-30: 0\n2026-11-29: 0,1\n"
+        liste, coches = _parse_habitudes(contenu)
+        self.assertIn('2026-11-30', coches)
+        self.assertIn(0, coches['2026-11-30'])
+        self.assertNotIn(1, coches['2026-11-30'])
+        self.assertIn('2026-11-29', coches)
+        self.assertIn(1, coches['2026-11-29'])
+
+    def test_parse_max_six_objectifs(self):
+        from profiles.views import _parse_habitudes
+        lignes = '\n'.join(f'- Habitude {i}' for i in range(10))
+        contenu = f"---\ntype: habitudes\n---\n\n## Objectifs\n{lignes}\n\n## Coches\n"
+        liste, _ = _parse_habitudes(contenu)
+        self.assertLessEqual(len(liste), 6)
+
+    def test_parse_contenu_vide(self):
+        from profiles.views import _parse_habitudes
+        liste, coches = _parse_habitudes("")
+        self.assertEqual(liste, [])
+        self.assertEqual(coches, {})
+
+    def test_calculer_serie_continue(self):
+        from profiles.views import _calculer_serie
+        from datetime import date, timedelta
+        aujourd_hui = date.today()
+        coches = {(aujourd_hui - timedelta(days=i)).isoformat(): {0} for i in range(3)}
+        self.assertEqual(_calculer_serie(0, coches, aujourd_hui), 3)
+
+    def test_calculer_serie_cassee(self):
+        from profiles.views import _calculer_serie
+        from datetime import date, timedelta
+        aujourd_hui = date.today()
+        coches = {(aujourd_hui - timedelta(days=i)).isoformat(): {0} for i in range(1, 3)}
+        self.assertEqual(_calculer_serie(0, coches, aujourd_hui), 0)
+
+    def test_calculer_serie_non_cochee(self):
+        from profiles.views import _calculer_serie
+        from datetime import date
+        self.assertEqual(_calculer_serie(0, {}, date.today()), 0)
+
+    def test_serialiser_rond_trip(self):
+        from profiles.views import _parse_habitudes, _serialiser_habitudes
+        liste_orig = ['Méditation', 'Exercice', 'Écriture']
+        coches_orig = {'2026-11-30': {0, 2}, '2026-11-29': {0, 1, 2}}
+        md = _serialiser_habitudes(liste_orig, coches_orig)
+        liste2, coches2 = _parse_habitudes(md)
+        self.assertEqual(liste2, liste_orig)
+        self.assertEqual(coches2['2026-11-30'], {0, 2})
+        self.assertEqual(coches2['2026-11-29'], {0, 1, 2})
+
+
+class CalendrierTest(TestCase):
+    def setUp(self):
+        from profiles.models import UserProfile
+        self.user = User.objects.create_user('pierre', password='test123')
+        UserProfile.objects.get_or_create(user=self.user)
+        self.client.login(username='pierre', password='test123')
+
+    ICAL_SIMPLE = """\
+BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+DTSTART:20261201T090000Z
+DTEND:20261201T100000Z
+SUMMARY:Réunion équipe
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20261205
+DTEND;VALUE=DATE:20261206
+SUMMARY:Journée atelier
+END:VEVENT
+END:VCALENDAR
+"""
+
+    ICAL_CONTINUATION = """\
+BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+DTSTART:20261201T140000Z
+DTEND:20261201T150000Z
+SUMMARY:Réunion avec un très long titre qui
+ continue sur la ligne suivante
+END:VEVENT
+END:VCALENDAR
+"""
+
+    def test_calendrier_non_configure(self):
+        r = self.client.get('/api/calendrier/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['etat'], 'non_configure')
+
+    def test_calendrier_url_non_connecte(self):
+        self.client.logout()
+        r = self.client.get('/api/calendrier/')
+        self.assertEqual(r.status_code, 302)
+
+    def test_parse_ical_basique(self):
+        from profiles.views import _parse_ical
+        from datetime import date
+        evenements = _parse_ical(self.ICAL_SIMPLE)
+        self.assertEqual(len(evenements), 2)
+        titres = [e['titre'] for e in evenements]
+        self.assertIn('Réunion équipe', titres)
+        self.assertIn('Journée atelier', titres)
+
+    def test_parse_ical_journee_entiere(self):
+        from profiles.views import _parse_ical
+        evenements = _parse_ical(self.ICAL_SIMPLE)
+        atelier = next(e for e in evenements if e['titre'] == 'Journée atelier')
+        self.assertTrue(atelier['journee_entiere'])
+        self.assertEqual(atelier['debut'], '2026-12-05')
+
+    def test_parse_ical_heure(self):
+        from profiles.views import _parse_ical
+        evenements = _parse_ical(self.ICAL_SIMPLE)
+        reunion = next(e for e in evenements if e['titre'] == 'Réunion équipe')
+        self.assertFalse(reunion['journee_entiere'])
+        self.assertEqual(reunion['debut'], '2026-12-01')
+
+    def test_parse_ical_ligne_continuation(self):
+        from profiles.views import _parse_ical
+        evenements = _parse_ical(self.ICAL_CONTINUATION)
+        self.assertEqual(len(evenements), 1)
+        self.assertIn('continue sur la ligne suivante', evenements[0]['titre'])
+
+    def test_parse_ical_vide(self):
+        from profiles.views import _parse_ical
+        self.assertEqual(_parse_ical(''), [])
+
+    def test_parse_ical_sans_summary(self):
+        from profiles.views import _parse_ical
+        ical = """\
+BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+DTSTART:20261201T090000Z
+DTEND:20261201T100000Z
+END:VEVENT
+END:VCALENDAR
+"""
+        evenements = _parse_ical(ical)
+        self.assertEqual(len(evenements), 1)
+        self.assertEqual(evenements[0]['titre'], '')
+
+    def test_sauvegarder_ical_url(self):
+        r = self.client.post('/api/calendrier/', {
+            'action': 'sauvegarder_url',
+            'ical_url': 'https://calendar.google.com/calendar/ical/test%40gmail.com/private-abc123/basic.ics',
+        }, content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()['ok'])
+        self.user.profile.refresh_from_db()
+        self.assertIn('basic.ics', self.user.profile.ical_url)

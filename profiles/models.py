@@ -55,6 +55,9 @@ class UserProfile(models.Model):
     # Sources actives + ordre du carousel public : ["liens","photos","qdj"] ou sous-ensemble
     carrousel_sources = models.JSONField(default=list, blank=True)
 
+    # URL iCal du calendrier personnel (Google Calendar, Apple Calendar, etc.)
+    ical_url = models.CharField(max_length=1000, blank=True)
+
     # Champ privé (jamais affiché publiquement)
     saboteur = models.TextField(blank=True)
 
