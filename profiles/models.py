@@ -285,3 +285,18 @@ class Vouch(models.Model):
 
     def __str__(self):
         return f"{self.source.username} → {self.cible.username}"
+
+
+class ResonanceMicroOuvert(models.Model):
+    """Réaction d'un pionnier à la réponse QDJ d'un autre — swipe du Micro Ouvert."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='resonances_donnees')
+    reponse = models.ForeignKey(ReponseQDJ, on_delete=models.CASCADE, related_name='resonances')
+    type = models.CharField(max_length=12, default='resonance')  # 'resonance' ou 'passe'
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = ('user', 'reponse')
+        ordering = ['-created']
+
+    def __str__(self):
+        return f"{self.user.username} {self.type} → {self.reponse_id}"

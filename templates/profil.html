@@ -261,25 +261,128 @@
   .nc-vide { font-size: .85rem; color: var(--ink-soft); font-style: italic; }
   .nc-indispo { font-size: .8rem; color: var(--ink-soft); }
 
-  /* ── Micro Ouvert ── */
-  .micro-cta {
-    display: flex; flex-direction: column; align-items: center;
-    gap: .7rem; text-align: center; padding: .8rem 0;
+  /* ── Micro Ouvert — deck de cartes ── */
+  .micro-widget { padding-bottom: .5rem; }
+  .micro-widget-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: .6rem; }
+  .micro-widget-titre { font-family: 'Fraunces', serif; font-size: .85rem; font-weight: 600; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .06em; }
+  .micro-widget-voir-plus { font-size: .78rem; color: var(--accent); text-decoration: none; font-weight: 500; }
+  .micro-widget-voir-plus:hover { text-decoration: underline; }
+
+  .micro-deck-wrap { position: relative; }
+  .micro-deck {
+    position: relative;
+    height: 260px;
+    user-select: none;
   }
-  .micro-btn-rec {
-    display: inline-flex; align-items: center; gap: .5rem;
-    padding: .55rem 1.2rem;
+  .micro-carte {
+    position: absolute; inset: 0;
+    border-radius: 14px; overflow: hidden;
+    background: var(--hero-bg);
+    cursor: grab;
+    transform-origin: 50% 110%;
+    transition: box-shadow .2s;
+    box-shadow: 0 6px 24px rgba(0,0,0,.18);
+    touch-action: pan-y;
+  }
+  .micro-carte:nth-child(1) { z-index: 10; }
+  .micro-carte:nth-child(2) { z-index: 9; transform: scale(.97) translateY(6px); box-shadow: 0 3px 12px rgba(0,0,0,.12); }
+  .micro-carte:nth-child(3) { z-index: 8; transform: scale(.94) translateY(12px); box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .micro-carte:active { cursor: grabbing; }
+
+  /* Fond photo + gradient */
+  .micro-carte-bg {
+    position: absolute; inset: 0;
+    background-size: cover; background-position: center top;
+  }
+  .micro-carte-bg::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(to top, rgba(10,18,12,.92) 0%, rgba(10,18,12,.55) 55%, rgba(10,18,12,.2) 100%);
+  }
+  /* Fond sans photo = gradient de marque */
+  .micro-carte-bg.sans-photo {
+    background: linear-gradient(135deg, #1c2a1f 0%, #2f4a35 60%, #1a2918 100%);
+  }
+
+  /* Contenu sur la carte */
+  .micro-carte-corps { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 1rem 1.1rem .85rem; z-index: 2; }
+  .micro-carte-question {
+    font-size: .7rem; color: rgba(255,255,255,.65); letter-spacing: .04em;
+    text-transform: uppercase; margin-bottom: .4rem; line-height: 1.3;
+    display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .micro-carte-reponse {
+    font-family: 'Fraunces', serif; font-size: 1rem; color: #fff; line-height: 1.4;
+    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+    margin-bottom: .6rem; font-style: italic;
+  }
+  .micro-carte-auteur { display: flex; align-items: center; gap: .5rem; }
+  .micro-carte-avatar {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--accent); display: flex; align-items: center; justify-content: center;
+    font-size: .7rem; color: #fff; font-weight: 700; flex-shrink: 0;
+    overflow: hidden;
+  }
+  .micro-carte-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .micro-carte-nom { font-size: .78rem; color: rgba(255,255,255,.9); font-weight: 600; }
+  .micro-carte-village { font-size: .7rem; color: rgba(255,255,255,.55); }
+  .micro-carte-casquettes { display: flex; gap: .3rem; flex-wrap: wrap; margin-top: .25rem; }
+  .micro-carte-casquette {
+    font-size: .62rem; padding: .1rem .4rem;
+    background: rgba(255,255,255,.12); color: rgba(255,255,255,.75);
+    border-radius: 20px;
+  }
+
+  /* Compteur résonances (haut droite) */
+  .micro-carte-nb-resonances {
+    position: absolute; top: .7rem; right: .8rem; z-index: 3;
+    display: flex; align-items: center; gap: .25rem;
+    font-size: .72rem; color: rgba(255,255,255,.7);
+    background: rgba(0,0,0,.3); padding: .2rem .5rem; border-radius: 20px;
+  }
+
+  /* Overlay directionnel */
+  .micro-carte-overlay-resonance, .micro-carte-overlay-passe {
+    position: absolute; top: 1rem; z-index: 4;
+    font-size: .78rem; font-weight: 700; padding: .3rem .7rem;
+    border-radius: 6px; opacity: 0; transition: opacity .1s;
+    pointer-events: none; border: 2px solid;
+  }
+  .micro-carte-overlay-resonance { left: 1rem; color: #3ddc84; border-color: #3ddc84; background: rgba(61,220,132,.12); }
+  .micro-carte-overlay-passe     { right: 1rem; color: #aaa; border-color: #aaa; background: rgba(180,180,180,.1); }
+
+  /* Skeleton */
+  .micro-skeleton { background: var(--surface); border: 1px solid rgba(0,0,0,.06); animation: micro-sk-pulse 1.5s ease-in-out infinite; }
+  @keyframes micro-sk-pulse { 0%,100% { opacity:.6 } 50% { opacity:1 } }
+  .micro-sk-line { background: rgba(0,0,0,.08); border-radius: 4px; margin: 1rem 1rem 0; }
+  .micro-sk-q { height: 10px; width: 60%; }
+  .micro-sk-r1 { height: 14px; width: 90%; margin-top: .6rem; }
+  .micro-sk-r2 { height: 14px; width: 75%; margin-top: .4rem; }
+  .micro-sk-auteur { height: 28px; width: 50%; border-radius: 20px; background: rgba(0,0,0,.08); margin: 1.2rem 1rem; }
+
+  /* Actions sous le deck */
+  .micro-actions { display: flex; justify-content: center; align-items: center; gap: .8rem; padding: .6rem 0 .2rem; }
+  .micro-btn-action {
+    width: 44px; height: 44px; border-radius: 50%; border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem; transition: transform .15s, box-shadow .15s;
+    text-decoration: none;
+  }
+  .micro-btn-passe     { background: #fff; color: #888; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+  .micro-btn-resonance { background: var(--logo-or); color: #fff; box-shadow: 0 2px 10px rgba(225,164,59,.3); font-size: .9rem; }
+  .micro-btn-repondre  { background: #c0392b; color: #fff; box-shadow: 0 2px 10px rgba(192,57,43,.3); font-size: .85rem; }
+  .micro-btn-action:hover { transform: scale(1.1); }
+  .micro-btn-action:active { transform: scale(.95); }
+
+  /* État vide */
+  .micro-vide { text-align: center; padding: 1.5rem .5rem; }
+  .micro-vide p { font-size: .88rem; color: var(--ink-soft); margin-bottom: .8rem; }
+  .micro-btn-repondre-vide {
+    display: inline-block; padding: .45rem 1.1rem;
     background: #c0392b; color: #fff; border-radius: 20px;
-    font-size: .9rem; font-weight: 600; text-decoration: none;
-    transition: background .15s, box-shadow .15s;
+    font-size: .82rem; font-weight: 600; text-decoration: none;
   }
-  .micro-btn-rec:hover { background: #a93226; box-shadow: 0 0 0 4px rgba(192,57,43,.18); }
-  .micro-btn-rec.pulsant { animation: pulse-rouge 2s infinite; }
-  @keyframes pulse-rouge {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(192,57,43,.5); }
-    50%       { box-shadow: 0 0 0 8px rgba(192,57,43,0); }
-  }
-  .micro-qdj-texte { font-size: .82rem; color: var(--ink-soft); max-width: 200px; line-height: 1.4; }
+  @keyframes pulse-rouge { 0%,100% { box-shadow: 0 0 0 0 rgba(192,57,43,.5); } 50% { box-shadow: 0 0 0 8px rgba(192,57,43,0); } }
+  .micro-btn-repondre-vide:hover { background: #a93226; }
 
   /* ── Pionniers ── */
   .pionnier-mini-liste { display: flex; flex-direction: column; gap: .2rem; margin-bottom: .7rem; }
@@ -390,7 +493,6 @@
                 data-offset="{{ orenda_offset }}"/>
       </svg>
       <div class="orenda-label">
-        <span class="orenda-chiffre">{{ orenda_score }}</span>
         <span class="orenda-sous">Orenda</span>
       </div>
     </div>
@@ -546,15 +648,31 @@
   <!-- ── Colonne 3 : Communauté ── -->
   <div class="tb-col">
 
-    <!-- Micro Ouvert -->
+    <!-- Micro Ouvert — deck de cartes -->
     {% if 'micro-ouvert' not in widgets_caches %}
-    <div class="tb-widget">
-      <h2>Micro Ouvert</h2>
-      <div class="micro-cta">
-        <div class="micro-qdj-texte" id="micro-question-texte">Question du jour</div>
-        <a href="/questions/" class="micro-btn-rec pulsant" id="micro-btn">
-          ⏺ Répondre
-        </a>
+    <div class="tb-widget micro-widget" id="micro-widget">
+      <div class="micro-widget-header">
+        <span class="micro-widget-titre">Micro Ouvert</span>
+        <a href="/questions/" class="micro-widget-voir-plus">Tout voir →</a>
+      </div>
+      <div class="micro-deck-wrap" id="micro-deck-wrap">
+        <div class="micro-deck" id="micro-deck">
+          <div class="micro-carte micro-skeleton">
+            <div class="micro-sk-line micro-sk-q"></div>
+            <div class="micro-sk-line micro-sk-r1"></div>
+            <div class="micro-sk-line micro-sk-r2"></div>
+            <div class="micro-sk-auteur"></div>
+          </div>
+        </div>
+        <div class="micro-actions" id="micro-actions" style="display:none">
+          <button class="micro-btn-action micro-btn-passe" id="micro-btn-passe" title="Passe">←</button>
+          <a href="/questions/repondre/" class="micro-btn-action micro-btn-repondre" title="Répondre">⏺</a>
+          <button class="micro-btn-action micro-btn-resonance" id="micro-btn-resonance" title="Résonne">✦</button>
+        </div>
+        <div class="micro-vide" id="micro-vide" style="display:none">
+          <p>Tu as tout lu pour aujourd'hui ✦</p>
+          <a href="/questions/repondre/" class="micro-btn-repondre-vide">Partage ta réponse →</a>
+        </div>
       </div>
     </div>
     {% endif %}
@@ -713,17 +831,191 @@ async function chargerQdj() {
     }
     {% endif %}
 
-    {% if 'micro-ouvert' not in widgets_caches %}
-    const mqEl = document.getElementById('micro-question-texte');
-    const mbEl = document.getElementById('micro-btn');
-    if (mqEl && texte) mqEl.textContent = texte;
-    const dejaRep = reponses.some(rep => rep.auteur === MOI);
-    if (mbEl && dejaRep) mbEl.classList.remove('pulsant');
-    {% endif %}
-
   } catch(e) {}
 }
 chargerQdj();
+{% endif %}
+
+
+/* ── Micro Ouvert — deck de cartes ── */
+{% if 'micro-ouvert' not in widgets_caches %}
+(function() {
+  const deckEl = document.getElementById('micro-deck');
+  const actionsEl = document.getElementById('micro-actions');
+  const videEl = document.getElementById('micro-vide');
+  const btnPasse = document.getElementById('micro-btn-passe');
+  const btnResonance = document.getElementById('micro-btn-resonance');
+  if (!deckEl) return;
+
+  let cartes = [];
+  let idx = 0;  // indice de la carte active
+
+  function _initiales(nom) {
+    return nom.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+  }
+
+  function _creerCarteEl(carte) {
+    const el = document.createElement('div');
+    el.className = 'micro-carte';
+    el.dataset.id = carte.id;
+
+    const bgClass = carte.photo_url ? '' : 'sans-photo';
+    const bgStyle = carte.photo_url ? `background-image:url('${carte.photo_url}')` : '';
+
+    const avatarInner = carte.photo_url
+      ? `<img src="${carte.photo_url}" alt="">`
+      : _initiales(carte.auteur);
+
+    const casquettesHtml = (carte.casquettes || [])
+      .map(c => `<span class="micro-carte-casquette">${c}</span>`).join('');
+
+    el.innerHTML = `
+      <div class="micro-carte-bg ${bgClass}" style="${bgStyle}"></div>
+      <div class="micro-carte-corps">
+        <div class="micro-carte-question">${carte.question}</div>
+        <div class="micro-carte-reponse">${carte.reponse || carte.citation || ''}</div>
+        <div class="micro-carte-auteur">
+          <div class="micro-carte-avatar">${avatarInner}</div>
+          <div>
+            <div class="micro-carte-nom">${carte.auteur}</div>
+            ${carte.village ? `<div class="micro-carte-village">${carte.village}</div>` : ''}
+            ${casquettesHtml ? `<div class="micro-carte-casquettes">${casquettesHtml}</div>` : ''}
+          </div>
+        </div>
+      </div>
+      ${carte.nb_resonances > 0 ? `<div class="micro-carte-nb-resonances">✦ ${carte.nb_resonances}</div>` : ''}
+      <div class="micro-carte-overlay-resonance">RÉSONNE ✦</div>
+      <div class="micro-carte-overlay-passe">PASSE</div>
+    `;
+    return el;
+  }
+
+  function _afficherDeck() {
+    deckEl.innerHTML = '';
+    if (idx >= cartes.length) {
+      deckEl.style.display = 'none';
+      actionsEl.style.display = 'none';
+      videEl.style.display = '';
+      return;
+    }
+    // Afficher 3 cartes max (la courante + 2 en dessous)
+    for (let i = Math.min(idx + 2, cartes.length - 1); i >= idx; i--) {
+      deckEl.appendChild(_creerCarteEl(cartes[i]));
+    }
+    actionsEl.style.display = '';
+    videEl.style.display = 'none';
+    _activerSwipe(deckEl.querySelector('.micro-carte'));
+  }
+
+  async function _reagir(action) {
+    const carte = cartes[idx];
+    if (!carte) return;
+    idx++;
+    _afficherDeck();
+    // Appel API silencieux
+    fetch('/api/micro-ouvert/reagir/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+      body: JSON.stringify({ reponse_id: carte.id, action }),
+    }).catch(() => {});
+  }
+
+  function _activerSwipe(carteEl) {
+    if (!carteEl) return;
+    let startX = 0, startY = 0, dx = 0;
+    let dragging = false;
+    const SEUIL = 70;
+
+    function _reset() {
+      carteEl.style.transform = '';
+      carteEl.style.transition = 'transform .25s cubic-bezier(.2,.8,.3,1)';
+      const or = carteEl.querySelector('.micro-carte-overlay-resonance');
+      const op = carteEl.querySelector('.micro-carte-overlay-passe');
+      if (or) or.style.opacity = '0';
+      if (op) op.style.opacity = '0';
+      setTimeout(() => { carteEl.style.transition = ''; }, 260);
+    }
+
+    function _onMove(x, y) {
+      if (!dragging) return;
+      dx = x - startX;
+      const rot = dx / 18;
+      carteEl.style.transform = `translateX(${dx}px) rotate(${rot}deg)`;
+      carteEl.style.transition = 'none';
+      const ratio = Math.min(Math.abs(dx) / SEUIL, 1);
+      const or = carteEl.querySelector('.micro-carte-overlay-resonance');
+      const op = carteEl.querySelector('.micro-carte-overlay-passe');
+      if (dx > 0) {
+        if (or) or.style.opacity = ratio;
+        if (op) op.style.opacity = '0';
+      } else {
+        if (op) op.style.opacity = ratio;
+        if (or) or.style.opacity = '0';
+      }
+    }
+
+    function _onEnd() {
+      if (!dragging) return;
+      dragging = false;
+      if (Math.abs(dx) >= SEUIL) {
+        const action = dx > 0 ? 'resonance' : 'passe';
+        const dir = dx > 0 ? 1 : -1;
+        carteEl.style.transition = 'transform .3s ease-in, opacity .3s ease-in';
+        carteEl.style.transform = `translateX(${dir * 500}px) rotate(${dir * 20}deg)`;
+        carteEl.style.opacity = '0';
+        setTimeout(() => _reagir(action), 280);
+      } else {
+        _reset();
+      }
+      dx = 0;
+    }
+
+    carteEl.addEventListener('mousedown', e => { dragging = true; startX = e.clientX; startY = e.clientY; });
+    window.addEventListener('mousemove', e => _onMove(e.clientX, e.clientY));
+    window.addEventListener('mouseup', _onEnd);
+    carteEl.addEventListener('touchstart', e => { dragging = true; startX = e.touches[0].clientX; startY = e.touches[0].clientY; }, { passive: true });
+    carteEl.addEventListener('touchmove', e => _onMove(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+    carteEl.addEventListener('touchend', _onEnd);
+  }
+
+  // Chargement initial
+  fetch('/api/micro-ouvert/cartes/?preview=1')
+    .then(r => r.json())
+    .then(d => {
+      if (!d.ok || !d.cartes.length) {
+        // Pas de cartes → état vide
+        deckEl.innerHTML = '';
+        deckEl.style.display = 'none';
+        actionsEl.style.display = 'none';
+        videEl.style.display = '';
+        return;
+      }
+      cartes = d.cartes;
+      idx = 0;
+      _afficherDeck();
+    })
+    .catch(() => {
+      deckEl.innerHTML = '<p style="padding:1rem;color:var(--ink-soft);font-size:.8rem">Micro Ouvert indisponible.</p>';
+    });
+
+  if (btnPasse) btnPasse.addEventListener('click', () => {
+    // Animer manuellement vers la gauche
+    const top = deckEl.querySelector('.micro-carte');
+    if (!top) return;
+    top.style.transition = 'transform .3s ease-in, opacity .3s ease-in';
+    top.style.transform = 'translateX(-500px) rotate(-15deg)';
+    top.style.opacity = '0';
+    setTimeout(() => _reagir('passe'), 280);
+  });
+  if (btnResonance) btnResonance.addEventListener('click', () => {
+    const top = deckEl.querySelector('.micro-carte');
+    if (!top) return;
+    top.style.transition = 'transform .3s ease-in, opacity .3s ease-in';
+    top.style.transform = 'translateX(500px) rotate(15deg)';
+    top.style.opacity = '0';
+    setTimeout(() => _reagir('resonance'), 280);
+  });
+})();
 {% endif %}
 
 

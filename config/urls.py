@@ -39,6 +39,7 @@ from profiles.views import (
     mes_droits, api_exporter_profil,
     api_portraits, bienvenue,
     api_micro_ouvert_accueil, api_micro_ouvert_consent, api_audio_upload,
+    api_micro_cartes, api_micro_reagir,
 )
 
 DATA             = Path("/opt/almanak/data")
@@ -556,6 +557,8 @@ urlpatterns = [
     path("api/micro-ouvert/accueil/", api_micro_ouvert_accueil),
     path("api/micro-ouvert/consent/<str:question_id>/", api_micro_ouvert_consent),
     path("api/micro-ouvert/audio/", api_audio_upload),
+    path("api/micro-ouvert/cartes/", api_micro_cartes, name="api_micro_cartes"),
+    path("api/micro-ouvert/reagir/", api_micro_reagir, name="api_micro_reagir"),
     # Bienvenue (fin d'onboarding)
     path("bienvenue/", bienvenue, name="bienvenue"),
     # API événements

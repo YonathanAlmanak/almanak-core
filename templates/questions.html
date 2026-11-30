@@ -275,10 +275,183 @@
   .qdj-q-carte      { flex: 0 0 190px; min-height: 200px; }
 }
 
+
+/* ════════════════════════════════════════════
+   DECK MICRO OUVERT — section swipe
+   ════════════════════════════════════════════ */
+
+/* Zone plein-bleed */
+.mo-section {
+  margin: -2rem -1rem 2.4rem;
+  background: var(--hero-bg, #1c2a1f);
+  padding: 1.6rem 1rem 1rem;
+  position: relative;
+}
+.mo-section-titre {
+  font-size: .68rem; letter-spacing: .1em; text-transform: uppercase;
+  color: rgba(255,255,255,.45); margin-bottom: .9rem; display: flex; align-items: center; gap: .4rem;
+}
+.mo-section-titre::before { content: ''; display: inline-block; width: 6px; height: 6px; background: #c0392b; border-radius: 50%; animation: pulse-rouge-mo 2s infinite; }
+@keyframes pulse-rouge-mo { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.4; transform:scale(.6); } }
+
+/* Deck */
+.mo-deck { position: relative; height: 320px; margin-bottom: .3rem; }
+.mo-carte {
+  position: absolute; inset: 0;
+  border-radius: 18px; overflow: hidden;
+  background: #253326;
+  cursor: grab;
+  transform-origin: 50% 115%;
+  box-shadow: 0 10px 40px rgba(0,0,0,.35);
+  touch-action: pan-y;
+}
+.mo-carte:nth-child(1) { z-index: 10; }
+.mo-carte:nth-child(2) { z-index: 9; transform: scale(.97) translateY(8px); box-shadow: 0 6px 24px rgba(0,0,0,.2); }
+.mo-carte:nth-child(3) { z-index: 8; transform: scale(.94) translateY(16px); box-shadow: 0 3px 12px rgba(0,0,0,.12); }
+.mo-carte:active { cursor: grabbing; }
+
+/* Fond */
+.mo-carte-bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.mo-carte-bg::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(to top, rgba(8,15,10,.95) 0%, rgba(8,15,10,.6) 50%, rgba(8,15,10,.18) 100%);
+}
+.mo-carte-bg.sans-photo { background: linear-gradient(135deg, #1c2a1f 0%, #2f4a35 60%, #1a2918 100%); }
+.mo-carte-bg.sans-photo::after { background: none; }
+
+/* Contenu */
+.mo-carte-corps {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  padding: 1.2rem 1.3rem 1rem;
+}
+.mo-carte-question {
+  font-size: .68rem; color: rgba(255,255,255,.55);
+  text-transform: uppercase; letter-spacing: .06em; margin-bottom: .5rem;
+  display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
+}
+.mo-carte-reponse {
+  font-family: 'Fraunces', serif; font-size: 1.15rem; font-style: italic;
+  color: #fff; line-height: 1.45; margin-bottom: .8rem;
+  display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
+}
+.mo-carte-pied { display: flex; align-items: center; gap: .6rem; }
+.mo-carte-avatar {
+  width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+  background: var(--accent, #3b5d42); display: flex; align-items: center; justify-content: center;
+  font-size: .78rem; color: #fff; font-weight: 700; overflow: hidden; border: 2px solid rgba(255,255,255,.2);
+}
+.mo-carte-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.mo-carte-auteur-info { flex: 1; min-width: 0; }
+.mo-carte-nom { font-size: .82rem; color: #fff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mo-carte-village { font-size: .7rem; color: rgba(255,255,255,.5); }
+.mo-carte-casquettes { display: flex; gap: .3rem; flex-wrap: wrap; margin-top: .25rem; }
+.mo-carte-casquette {
+  font-size: .62rem; padding: .08rem .4rem;
+  background: rgba(255,255,255,.1); color: rgba(255,255,255,.7); border-radius: 20px;
+}
+
+/* Badge résonances */
+.mo-carte-resonances {
+  position: absolute; top: .9rem; right: .9rem; z-index: 3;
+  display: flex; align-items: center; gap: .25rem;
+  background: rgba(0,0,0,.35); padding: .22rem .55rem; border-radius: 20px;
+  font-size: .72rem; color: rgba(255,255,255,.75);
+}
+
+/* Overlays directionnels */
+.mo-overlay-resonance, .mo-overlay-passe {
+  position: absolute; top: 1.1rem; z-index: 4;
+  font-size: .78rem; font-weight: 700; padding: .3rem .7rem;
+  border-radius: 6px; opacity: 0; pointer-events: none;
+  border: 2px solid; transition: opacity .08s;
+}
+.mo-overlay-resonance { left: 1rem; color: #3ddc84; border-color: #3ddc84; background: rgba(61,220,132,.12); }
+.mo-overlay-passe     { right: 1rem; color: #aaa; border-color: #aaa; background: rgba(180,180,180,.1); }
+
+/* Actions */
+.mo-actions { display: flex; justify-content: center; align-items: center; gap: .9rem; padding: .7rem 0 .3rem; }
+.mo-btn {
+  width: 50px; height: 50px; border-radius: 50%; border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; font-size: 1.15rem;
+  transition: transform .15s, box-shadow .15s; text-decoration: none;
+  box-shadow: 0 4px 16px rgba(0,0,0,.25);
+}
+.mo-btn:hover { transform: scale(1.1); }
+.mo-btn:active { transform: scale(.93); }
+.mo-btn-passe     { background: rgba(255,255,255,.12); color: rgba(255,255,255,.7); }
+.mo-btn-resonance { background: #E1A43B; color: #fff; }
+.mo-btn-repondre  { background: #c0392b; color: #fff; font-size: 1rem; }
+
+/* État vide */
+.mo-vide { text-align: center; padding: 1.8rem .5rem; }
+.mo-vide-emoji { font-size: 2rem; margin-bottom: .5rem; }
+.mo-vide-titre { font-family: 'Fraunces', serif; font-size: 1rem; color: rgba(255,255,255,.8); margin-bottom: .4rem; }
+.mo-vide-desc { font-size: .8rem; color: rgba(255,255,255,.45); margin-bottom: 1rem; }
+.mo-vide-cta {
+  display: inline-block; padding: .5rem 1.2rem;
+  background: #c0392b; color: #fff; border-radius: 20px;
+  font-size: .84rem; font-weight: 600; text-decoration: none;
+}
+
+/* Skeleton */
+.mo-skeleton { animation: mo-sk 1.6s ease-in-out infinite; }
+@keyframes mo-sk { 0%,100%{opacity:.5} 50%{opacity:.9} }
+.mo-sk-q { position: absolute; bottom: 6rem; left: 1.3rem; right: 1.3rem; height: 10px; background: rgba(255,255,255,.12); border-radius: 4px; }
+.mo-sk-r1 { position: absolute; bottom: 4.5rem; left: 1.3rem; right: 2rem; height: 18px; background: rgba(255,255,255,.18); border-radius: 4px; }
+.mo-sk-r2 { position: absolute; bottom: 3rem; left: 1.3rem; right: 3.5rem; height: 18px; background: rgba(255,255,255,.12); border-radius: 4px; }
+.mo-sk-av { position: absolute; bottom: 1rem; left: 1.3rem; width: 34px; height: 34px; background: rgba(255,255,255,.12); border-radius: 50%; }
+
+/* Compteur et switcher de vue */
+.mo-footer-row { display: flex; justify-content: space-between; align-items: center; padding: .3rem .2rem .5rem; }
+.mo-restant { font-size: .72rem; color: rgba(255,255,255,.4); }
+.mo-voir-feed { font-size: .75rem; color: rgba(255,255,255,.4); text-decoration: none; }
+.mo-voir-feed:hover { color: rgba(255,255,255,.7); }
+
+/* Séparateur */
+.mo-separateur { height: 1px; background: var(--line); margin: 0 0 2rem; }
+
 </style>
 {% endblock %}
 
 {% block content %}
+
+{# ── Deck Micro Ouvert — swipe ──────────────────────────── #}
+{% if user.is_authenticated %}
+<div class="mo-section">
+  <div class="mo-section-titre">Micro Ouvert — Découvre les pionniers</div>
+
+  <div class="mo-deck" id="mo-deck">
+    <!-- Skeleton de chargement -->
+    <div class="mo-carte mo-skeleton">
+      <div class="mo-sk-q"></div>
+      <div class="mo-sk-r1"></div>
+      <div class="mo-sk-r2"></div>
+      <div class="mo-sk-av"></div>
+    </div>
+  </div>
+
+  <div class="mo-actions" id="mo-actions" style="display:none">
+    <button class="mo-btn mo-btn-passe" id="mo-btn-passe" title="Passe — pas pour moi">←</button>
+    <a href="/questions/repondre/" class="mo-btn mo-btn-repondre" title="Partage ta réponse">⏺</a>
+    <button class="mo-btn mo-btn-resonance" id="mo-btn-resonance" title="Ça résonne !">✦</button>
+  </div>
+
+  <div class="mo-vide" id="mo-vide" style="display:none">
+    <div class="mo-vide-emoji">✦</div>
+    <div class="mo-vide-titre">Tu as tout découvert pour aujourd'hui</div>
+    <div class="mo-vide-desc">Reviens demain pour de nouvelles réponses — ou partage la tienne.</div>
+    <a href="/questions/repondre/" class="mo-vide-cta">Partager ma réponse →</a>
+  </div>
+
+  <div class="mo-footer-row" id="mo-footer" style="display:none">
+    <span class="mo-restant" id="mo-restant"></span>
+    <a href="#qdj-feed" class="mo-voir-feed">Voir toutes les réponses ↓</a>
+  </div>
+</div>
+{% endif %}
+
+<div class="mo-separateur" id="qdj-feed-sep"></div>
 
 {# ── En-tête ───────────────────────────────────────────── #}
 <div class="qdj-entete">
@@ -1280,6 +1453,205 @@
     });
   });
 })();
+
+/* ═══════════════════════════════════════════════
+   DECK MICRO OUVERT — logique swipe (page /questions/)
+   ═══════════════════════════════════════════════ */
+{% if user.is_authenticated %}
+(function() {
+  const deckEl    = document.getElementById('mo-deck');
+  const actionsEl = document.getElementById('mo-actions');
+  const videEl    = document.getElementById('mo-vide');
+  const footerEl  = document.getElementById('mo-footer');
+  const restantEl = document.getElementById('mo-restant');
+  const btnPasse     = document.getElementById('mo-btn-passe');
+  const btnResonance = document.getElementById('mo-btn-resonance');
+  if (!deckEl) return;
+
+  let cartes = [];
+  let idx = 0;
+  let totalRestant = 0;
+
+  function getCsrf() {
+    return document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith('csrftoken='))?.split('=')[1] || '';
+  }
+  function _initiales(nom) {
+    return nom.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || '?';
+  }
+
+  function _creerCarteEl(carte) {
+    const el = document.createElement('div');
+    el.className = 'mo-carte';
+    el.dataset.id = carte.id;
+    const bgClass = carte.photo_url ? '' : 'sans-photo';
+    const bgStyle = carte.photo_url ? `background-image:url('${carte.photo_url}')` : '';
+    const avatarInner = carte.photo_url ? `<img src="${carte.photo_url}" alt="">` : _initiales(carte.auteur);
+    const casquettesHtml = (carte.casquettes||[]).map(c => `<span class="mo-carte-casquette">${c}</span>`).join('');
+    el.innerHTML = `
+      <div class="mo-carte-bg ${bgClass}" style="${bgStyle}"></div>
+      <div class="mo-carte-corps">
+        <div class="mo-carte-question">${carte.question}</div>
+        <div class="mo-carte-reponse">${carte.reponse || carte.citation || ''}</div>
+        <div class="mo-carte-pied">
+          <div class="mo-carte-avatar">${avatarInner}</div>
+          <div class="mo-carte-auteur-info">
+            <div class="mo-carte-nom">${carte.auteur}</div>
+            ${carte.village ? `<div class="mo-carte-village">${carte.village}</div>` : ''}
+            ${casquettesHtml ? `<div class="mo-carte-casquettes">${casquettesHtml}</div>` : ''}
+          </div>
+        </div>
+      </div>
+      ${carte.nb_resonances > 0 ? `<div class="mo-carte-resonances">✦ ${carte.nb_resonances}</div>` : ''}
+      <div class="mo-overlay-resonance">RÉSONNE ✦</div>
+      <div class="mo-overlay-passe">PASSE</div>
+    `;
+    return el;
+  }
+
+  function _majRestant() {
+    const r = Math.max(0, totalRestant - idx);
+    if (restantEl) restantEl.textContent = r > 0 ? `${r} autres réponses` : '';
+  }
+
+  function _afficherDeck() {
+    deckEl.innerHTML = '';
+    if (idx >= cartes.length) {
+      deckEl.style.display = 'none';
+      actionsEl.style.display = 'none';
+      videEl.style.display = '';
+      if (footerEl) footerEl.style.display = 'none';
+      return;
+    }
+    for (let i = Math.min(idx + 2, cartes.length - 1); i >= idx; i--) {
+      deckEl.appendChild(_creerCarteEl(cartes[i]));
+    }
+    deckEl.style.display = '';
+    actionsEl.style.display = '';
+    videEl.style.display = 'none';
+    if (footerEl) footerEl.style.display = '';
+    _majRestant();
+    _activerSwipe(deckEl.querySelector('.mo-carte'));
+  }
+
+  async function _reagir(action) {
+    const carte = cartes[idx];
+    if (!carte) return;
+    // Charger plus de cartes si on approche de la fin
+    if (idx >= cartes.length - 2) _chargerPlus();
+    idx++;
+    _afficherDeck();
+    fetch('/api/micro-ouvert/reagir/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+      body: JSON.stringify({ reponse_id: carte.id, action }),
+    }).catch(() => {});
+  }
+
+  async function _chargerPlus() {
+    try {
+      const r = await fetch('/api/micro-ouvert/cartes/?n=10');
+      const d = await r.json();
+      if (d.ok && d.cartes.length) {
+        // Ajouter uniquement les nouvelles (par id)
+        const existants = new Set(cartes.map(c => c.id));
+        const nouvelles = d.cartes.filter(c => !existants.has(c.id));
+        cartes = cartes.concat(nouvelles);
+        totalRestant = d.total_restant;
+      }
+    } catch(e) {}
+  }
+
+  function _activerSwipe(carteEl) {
+    if (!carteEl) return;
+    let startX = 0, dx = 0, dragging = false;
+    const SEUIL = 80;
+
+    function _reset() {
+      carteEl.style.transition = 'transform .28s cubic-bezier(.2,.8,.3,1)';
+      carteEl.style.transform = '';
+      const or = carteEl.querySelector('.mo-overlay-resonance');
+      const op = carteEl.querySelector('.mo-overlay-passe');
+      if (or) or.style.opacity = '0';
+      if (op) op.style.opacity = '0';
+      setTimeout(() => { carteEl.style.transition = ''; }, 300);
+    }
+
+    function _onMove(x) {
+      if (!dragging) return;
+      dx = x - startX;
+      const rot = dx / 16;
+      carteEl.style.transform = `translateX(${dx}px) rotate(${rot}deg)`;
+      carteEl.style.transition = 'none';
+      const r = Math.min(Math.abs(dx) / SEUIL, 1);
+      const or = carteEl.querySelector('.mo-overlay-resonance');
+      const op = carteEl.querySelector('.mo-overlay-passe');
+      if (dx > 0) { if (or) or.style.opacity = r; if (op) op.style.opacity = '0'; }
+      else        { if (op) op.style.opacity = r; if (or) or.style.opacity = '0'; }
+    }
+
+    function _onEnd() {
+      if (!dragging) return;
+      dragging = false;
+      if (Math.abs(dx) >= SEUIL) {
+        const action = dx > 0 ? 'resonance' : 'passe';
+        const dir = dx > 0 ? 1 : -1;
+        carteEl.style.transition = 'transform .3s ease-in, opacity .3s ease-in';
+        carteEl.style.transform = `translateX(${dir * 600}px) rotate(${dir * 22}deg)`;
+        carteEl.style.opacity = '0';
+        setTimeout(() => _reagir(action), 290);
+      } else {
+        _reset();
+      }
+      dx = 0;
+    }
+
+    carteEl.addEventListener('mousedown',  e => { dragging = true; startX = e.clientX; });
+    window .addEventListener('mousemove',  e => _onMove(e.clientX));
+    window .addEventListener('mouseup',    _onEnd);
+    carteEl.addEventListener('touchstart', e => { dragging = true; startX = e.touches[0].clientX; }, { passive: true });
+    carteEl.addEventListener('touchmove',  e => _onMove(e.touches[0].clientX), { passive: true });
+    carteEl.addEventListener('touchend',   _onEnd);
+  }
+
+  // Chargement initial
+  fetch('/api/micro-ouvert/cartes/?n=10')
+    .then(r => r.json())
+    .then(d => {
+      if (!d.ok || !d.cartes.length) {
+        deckEl.innerHTML = '';
+        deckEl.style.display = 'none';
+        actionsEl.style.display = 'none';
+        videEl.style.display = '';
+        return;
+      }
+      cartes = d.cartes;
+      totalRestant = d.total_restant;
+      idx = 0;
+      _afficherDeck();
+    })
+    .catch(() => {
+      deckEl.innerHTML = '<p style="padding:1.5rem;color:rgba(255,255,255,.4);font-size:.82rem;text-align:center">Micro Ouvert indisponible pour l\'instant.</p>';
+      actionsEl.style.display = 'none';
+    });
+
+  if (btnPasse) btnPasse.addEventListener('click', () => {
+    const top = deckEl.querySelector('.mo-carte');
+    if (!top) return;
+    top.style.transition = 'transform .3s ease-in, opacity .3s ease-in';
+    top.style.transform = 'translateX(-600px) rotate(-18deg)';
+    top.style.opacity = '0';
+    setTimeout(() => _reagir('passe'), 290);
+  });
+  if (btnResonance) btnResonance.addEventListener('click', () => {
+    const top = deckEl.querySelector('.mo-carte');
+    if (!top) return;
+    top.style.transition = 'transform .3s ease-in, opacity .3s ease-in';
+    top.style.transform = 'translateX(600px) rotate(18deg)';
+    top.style.opacity = '0';
+    setTimeout(() => _reagir('resonance'), 290);
+  });
+})();
+{% endif %}
 </script>
 
 {% endblock %}

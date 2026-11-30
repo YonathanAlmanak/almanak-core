@@ -15,7 +15,7 @@ from django.views.decorators.http import require_http_methods
 from config.nextcloud import (nouvelles_groupe, sur_la_table, ecrire_dans_voute,
                               creer_voute_pioneer, creer_dossier_dans_voute, deposer_dans_voute,
                               VouteAdapter)
-from .models import UserProfile, Notification, Vouch, Conversation, MessageDirect, ReponseQDJ, QUESTIONS_QDJ, Evenement, QuestionVedette
+from .models import UserProfile, Notification, Vouch, Conversation, MessageDirect, ReponseQDJ, QUESTIONS_QDJ, Evenement, QuestionVedette, ResonanceMicroOuvert
 
 PIONNIER_ROOM = "b5zpbo3j"
 
@@ -1067,6 +1067,96 @@ def repondre_qdj(request):
         'toutes_questions': QUESTIONS_QDJ,
         'existante': existante,
     })
+
+
+@login_required
+def api_micro_cartes(request):
+    """GET: retourne les prochaines cartes Micro Ouvert non encore vues par l'utilisateur.
+    ?n=5 pour choisir le nombre (défaut 10, max 20). ?preview=1 pour 2 cartes (widget dashboard).
+    """
+    n = min(int(request.GET.get('n', 10)), 20)
+    preview = request.GET.get('preview') == '1'
+    if preview:
+        n = 2
+
+    # Réponses déjà réagies par cet utilisateur
+    dejà_vues = ResonanceMicroOuvert.objects.filter(user=request.user).values_list('reponse_id', flat=True)
+
+    cartes_qs = (
+        ReponseQDJ.objects
+        .filter(publie=True, consent_profil=True)
+        .exclude(user=request.user)
+        .exclude(id__in=dejà_vues)
+        .select_related('user__profile')
+        .order_by('?')[:n]
+    )
+
+    cartes = []
+    for c in cartes_qs:
+        try:
+            p = c.user.profile
+        except Exception:
+            p = None
+        nom = ''
+        village = ''
+        photo_url = ''
+        casquettes = []
+        if p:
+            nom = p.nom_artiste or c.user.first_name or c.user.username
+            village = p.village or ''
+            photo_url = p.photo.url if p.photo else ''
+            try:
+                casquettes = p.casquettes_liste()[:3]
+            except Exception:
+                casquettes = []
+        else:
+            nom = c.user.first_name or c.user.username
+        cartes.append({
+            'id': c.id,
+            'question': c.question_texte,
+            'reponse': c.corps or c.citation or '',
+            'citation': c.citation or '',
+            'type': c.type_reponse(),
+            'audio_url': c.audio.url if c.audio else '',
+            'video_url': c.video.url if c.video else '',
+            'thumbnail_url': c.thumbnail.url if c.thumbnail else '',
+            'auteur': nom,
+            'village': village,
+            'photo_url': photo_url,
+            'casquettes': casquettes,
+            'nb_resonances': c.resonances.count(),
+        })
+
+    total_restant = (
+        ReponseQDJ.objects
+        .filter(publie=True, consent_profil=True)
+        .exclude(user=request.user)
+        .exclude(id__in=dejà_vues)
+        .count()
+    )
+
+    return JsonResponse({'ok': True, 'cartes': cartes, 'total_restant': max(0, total_restant - len(cartes))})
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_micro_reagir(request):
+    """POST {reponse_id, action: 'resonance'|'passe'} → enregistre la réaction."""
+    try:
+        data = json.loads(request.body)
+        reponse_id = data.get('reponse_id')
+        action = data.get('action', 'passe')
+        reponse = ReponseQDJ.objects.get(id=reponse_id, publie=True)
+    except (ReponseQDJ.DoesNotExist, Exception):
+        return JsonResponse({'ok': False, 'erreur': 'Introuvable'}, status=404)
+
+    ResonanceMicroOuvert.objects.get_or_create(
+        user=request.user,
+        reponse=reponse,
+        defaults={'type': action},
+    )
+    nb = reponse.resonances.filter(type='resonance').count()
+    return JsonResponse({'ok': True, 'nb_resonances': nb})
 
 
 def api_micro_ouvert_accueil(request):
