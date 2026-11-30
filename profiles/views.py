@@ -912,7 +912,7 @@ def reglages(request):
             profile.nc_server = request.POST.get("nc_server", "atelier.neovillage.org").strip()
             # Créer la voûte si l'username vient d'être défini ou changé
             if profile.nc_username and (profile.nc_username != ancien_username or not profile.voute_initialisee):
-                ok = creer_voute_pioneer(profile.nc_username)
+                ok = VouteAdapter(profile).creer_structure(prenom=request.user.first_name)
                 if ok:
                     profile.voute_initialisee = True
             profile.save()

@@ -193,6 +193,20 @@ class CloisonnementTest(TestCase):
 
 # ── Le Parvis ────────────────────────────────────────────────────────────────
 
+class PorteInviterTest(TestCase):
+    """Test du 30/11/26 : la page d'invitation était introuvable pour le superadmin."""
+    LIEN = 'href="/inviter/"   class="nav-tab'
+
+    def test_le_menu_mene_a_inviter_sauf_pour_un_collaborateur(self):
+        steve = _membre("steve")
+        _membre("yonathan", UserProfile.SUPERADMIN)
+        _collaborateur("eliott", steve)
+        for nom, attendu in (("steve", True), ("yonathan", True), ("eliott", False)):
+            self.client.login(username=nom, password="motdepasse-123")
+            html = self.client.get("/messages/").content.decode()
+            self.assertEqual(self.LIEN in html, attendu, nom)
+
+
 class PromesseVouteTest(TestCase):
     def test_l_accueil_dit_la_phrase_de_yonathan(self):
         """Q735 : ne plus promettre un espace « qui n'appartient qu'à toi »."""
@@ -283,6 +297,13 @@ class OffreTest(TestCase):
         offre = OffreCulturelle.objects.get(user=self.eliott)
         self.assertEqual(offre.type, "atelier")
         self.assertContains(self.client.get("/p/eliott/"), "Atelier d’écriture en forêt")
+
+    def test_le_prix_n_est_plus_demande_et_rien_n_est_efface(self):
+        o = OffreCulturelle.objects.create(user=self.eliott, titre="Ancienne", prix="25 $")
+        self.assertNotContains(self.client.get(f"/offre/?id={o.pk}"), 'name="prix"')
+        self.client.post("/offre/", {"id": o.pk, "titre": "Ancienne", "type": "autre"})
+        o.refresh_from_db()
+        self.assertEqual(o.prix, "25 $")
 
     def test_offre_non_publiee_cachee(self):
         OffreCulturelle.objects.create(user=self.eliott, titre="Brouillon secret", type="service")
@@ -670,3 +691,153 @@ class DepotTest(TestCase):
         p.photo = _image_jpeg()
         p.save()
         self.assertEqual(p.pourcentage_profil(), 100)
+
+
+# ── Photos (4 au plus) et voûte (30/11/26) ───────────────────────────────────
+
+from io import StringIO  # noqa: E402
+from django.core.management import call_command  # noqa: E402
+
+
+class FauxNextcloud:
+    """Se comporte comme le vrai serveur : le bot n'a accès qu'à son propre espace."""
+
+    def __init__(self):
+        self.dossiers, self.fichiers, self.partages = {"/remote.php/dav/files/bot"}, {}, []
+
+    def _chemin(self, url):
+        from urllib.parse import unquote, urlparse
+        return unquote(urlparse(url).path).rstrip("/")
+
+    def _r(self, code, texte="", donnees=None):
+        r = mock.Mock(status_code=code, text=texte)
+        r.json.return_value = {"ocs": {"data": donnees or []}}
+        return r
+
+    def request(self, methode, url, **k):
+        c = self._chemin(url)
+        if methode == "PROPFIND":
+            from urllib.parse import quote
+            return self._r(207, '<d:multistatus xmlns:d="DAV:">' + "".join(
+                f"<d:response><d:href>{quote(f)}</d:href></d:response>"
+                for f in self.fichiers if f.startswith(c + "/")) + "</d:multistatus>")
+        if not c.startswith("/remote.php/dav/files/bot/"):
+            return self._r(403)
+        if c in self.dossiers:
+            return self._r(405)
+        if c.rsplit("/", 1)[0] not in self.dossiers:
+            return self._r(409)
+        self.dossiers.add(c)
+        return self._r(201)
+
+    def put(self, url, data=None, **k):
+        c = self._chemin(url)
+        if c.rsplit("/", 1)[0] not in self.dossiers:
+            return self._r(404)
+        self.fichiers[c] = data
+        return self._r(201)
+
+    def get(self, url, **k):
+        if "files_sharing" in url:
+            return self._r(200, donnees=self.partages)
+        c = self._chemin(url)
+        return self._r(200, self.fichiers[c].decode()) if c in self.fichiers else self._r(404)
+
+    def post(self, url, data=None, **k):
+        self.partages.append({"share_with": data["shareWith"], "path": data["path"]})
+        return self._r(200)
+
+
+@override_settings(MEDIA_ROOT=MEDIA_TMP, DEPOTS_ROOT=DEPOTS_TMP)
+class VouteDepotTest(TestCase):
+    RACINE = "/remote.php/dav/files/bot/Voutes/eliott/Almanak"
+
+    def setUp(self):
+        self.nc = FauxNextcloud()
+        for cible, valeur in (("requests", self.nc), ("NC_URL", "https://nc.test"),
+                              ("NC_USER", "bot"), ("_AUTH", ("bot", "x"))):
+            m = mock.patch(f"config.nextcloud.{cible}", valeur)
+            m.start()
+            self.addCleanup(m.stop)
+        self.steve = _membre("steve")
+        self.eliott = _collaborateur("eliott", self.steve)
+        self.eliott.profile.nc_username = "eliott"
+        self.eliott.profile.save()
+        self.client.login(username="eliott", password="motdepasse-123")
+
+    def _deposer(self, **k):
+        self.client.post("/depot/", {"titre": "Chant: du/soir", "texte": "Un texte", **k})
+        return OffreCulturelle.objects.get()
+
+    def test_le_depot_arrive_etiquete_dans_la_voute(self):
+        from profiles.voute_depots import copier_depot
+        o = self._deposer(fichiers=[SimpleUploadedFile("a.jpg", b"img"), SimpleUploadedFile("b.pdf", b"pdf")])
+        self.assertTrue(copier_depot(o))
+        o.refresh_from_db()
+        self.assertIsNotNone(o.voute_le)
+        base = f"/remote.php/dav/files/bot/Voutes/eliott/{o.voute_chemin}"
+        md = self.nc.fichiers[f"{base}/dépôt.md"].decode()
+        for attendu in ('natures: ["texte", "photo", "document"]', 'parution: "en relecture"', "status: à trier", "Un texte", "type: depot"):
+            self.assertIn(attendu, md)
+        self.assertEqual(self.nc.fichiers[f"{base}/01 a.jpg"], b"img")
+        self.assertNotIn(":", o.voute_chemin)
+        self.assertEqual(self.nc.partages, [{"share_with": "eliott", "path": "/Voutes/eliott/Almanak"}])
+        self.assertIn(f"{self.RACINE}/Bienvenue.md", self.nc.fichiers)
+        for d in ("1-Inbox", "2-Projects", "3-Casquettes", "4-Resources", "5-Archives"):
+            self.assertIn(f"{self.RACINE}/{d}/_Contexte.md", self.nc.fichiers)
+        self.assertTrue(o.voute_chemin.startswith("Almanak/1-Inbox/"))
+        self.assertIn(f"{self.RACINE}/_Contexte.md", self.nc.fichiers)
+        index = self.nc.fichiers[f"{self.RACINE}/INDEX.md"].decode()
+        self.assertIn(f"- [[{o.voute_chemin.removeprefix('Almanak/')}/dépôt]]", index)
+        self.assertNotIn("_Contexte", index)
+
+    def test_le_modele_de_base_est_seme_une_seule_fois(self):
+        from config.nextcloud import VouteAdapter
+        a = VouteAdapter(self.eliott.profile)
+        self.assertTrue(a.creer_structure_collaborateur(prenom="Eliott"))
+        for nom in ("_Hub.md", "CLAUDE.md", "SKILLS.md"):
+            self.assertIn("Eliott" if nom != "SKILLS.md" else "Traiter l'inbox",
+                          self.nc.fichiers[f"{self.RACINE}/{nom}"].decode())
+        self.assertNotIn("Yonathan", self.nc.fichiers[f"{self.RACINE}/CLAUDE.md"].decode())
+        self.nc.fichiers[f"{self.RACINE}/CLAUDE.md"] = b"mes regles"
+        a.creer_structure(prenom="Eliott")
+        self.assertEqual(self.nc.fichiers[f"{self.RACINE}/CLAUDE.md"], b"mes regles")
+
+    def test_approuver_met_l_etiquette_a_jour(self):
+        from profiles.voute_depots import copier_depot
+        o = self._deposer()
+        copier_depot(o)
+        OffreCulturelle.objects.update(relue=True)
+        o = OffreCulturelle.objects.get()
+        copier_depot(o)
+        fiches = [v.decode() for c, v in self.nc.fichiers.items() if c.endswith("dépôt.md")]
+        self.assertEqual(len(fiches), 1)
+        self.assertIn('parution: "publié"', fiches[0])
+
+    def test_un_refus_n_est_jamais_affiche_comme_un_succes(self):
+        from profiles.voute_depots import copier_depot
+        o = self._deposer()
+        with mock.patch.object(self.nc, "request", return_value=self.nc._r(403)):
+            self.assertFalse(copier_depot(o))
+        o.refresh_from_db()
+        self.assertIsNone(o.voute_le)
+        self.assertFalse(UserProfile.objects.get(user=self.eliott).voute_initialisee)
+
+    def test_reparer_reessaie(self):
+        self._deposer()
+        call_command("reparer_voutes", stdout=StringIO())
+        self.assertIsNotNone(OffreCulturelle.objects.get().voute_le)
+        self.assertContains(self.client.get("/profil/"), "dans ta voûte ✓")
+
+    def test_changer_son_nom_nextcloud_n_ouvre_pas_la_voute_d_un_autre(self):
+        from config.nextcloud import VouteAdapter
+        p = self.steve.profile
+        p.nc_username = "eliott"
+        self.assertIn("/Voutes/steve/", VouteAdapter(p)._url("Almanak/x.md"))
+
+    def test_quatre_photos_oui_cinq_non(self):
+        photos = lambda n: [SimpleUploadedFile(f"{i}.jpg", b"x") for i in range(n)]
+        self.client.post("/depot/", {"texte": "Cinq", "fichiers": photos(5)})
+        self.assertFalse(OffreCulturelle.objects.exists())
+        self.client.post("/depot/", {"texte": "Quatre", "fichiers": photos(4)})
+        self.assertEqual(OffreCulturelle.objects.get().fichiers.count(), 4)

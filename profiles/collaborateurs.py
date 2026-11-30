@@ -26,6 +26,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from .decorators import role_required
+from .voute_depots import copier_en_arriere_plan
 from .models import (FichierDepot, Invitation, MessageSalon, Notification, OffreCulturelle, Salon,
                      UserProfile)
 
@@ -193,7 +194,6 @@ def offre(request):
         o.type = type_ if type_ in dict(OffreCulturelle.TYPES) else "autre"
         o.description = request.POST.get("description", "").strip()[:20000]
         o.lieu = request.POST.get("lieu", "").strip()[:150]
-        o.prix = request.POST.get("prix", "").strip()[:60]
         try:
             o.date = date.fromisoformat(request.POST.get("date", "")) if request.POST.get("date") else None
         except ValueError:
@@ -208,6 +208,7 @@ def offre(request):
                 and image.size <= 5 * 1024 * 1024:
             o.image = image
         o.save()
+        copier_en_arriere_plan(o.pk)
         if o.publie and not autonome:
             if profile.parrain_id:
                 Notification.objects.create(
@@ -229,6 +230,8 @@ def offre(request):
 
 EXTENSIONS_DEPOT = (".jpg", ".jpeg", ".png", ".webp", ".pdf", ".docx", ".odt", ".txt", ".md",
                     ".mp3", ".m4a")
+MAX_PHOTOS = 4  # Yonathan, 30/11/26 : 3 ou 4 au plus avec un texte
+MAX_FICHIERS = 8
 MAX_DEPOT = 9 * 1024 * 1024  # le serveur web refuse au-delà de 10 Mo par envoi
 
 
@@ -254,6 +257,11 @@ def deposer(request):
         erreur = "Écris un texte ou choisis un fichier à déposer."
     elif len(texte) > 20000:
         erreur = "Ton texte est très long (20 000 caractères au plus) : dépose-le plutôt en fichier."
+    elif sum(os.path.splitext(f.name)[1].lower() in (".jpg", ".jpeg", ".png", ".webp")
+             for f in fichiers) > MAX_PHOTOS:
+        erreur = f"{MAX_PHOTOS} photos au plus par dépôt. Garde tes meilleures !"
+    elif len(fichiers) > MAX_FICHIERS:
+        erreur = f"{MAX_FICHIERS} fichiers au plus par dépôt."
     elif sum(f.size for f in fichiers) > MAX_DEPOT:
         erreur = "C'est trop lourd pour un seul envoi (9 Mo au plus). Fais-le en deux dépôts."
     else:
@@ -276,6 +284,7 @@ def deposer(request):
         o = OffreCulturelle.objects.create(user=request.user, titre=titre, description=texte, publie=True)
         for f in fichiers:
             FichierDepot.objects.create(offre=o, fichier=f, nom=os.path.basename(f.name)[:200])
+    copier_en_arriere_plan(o.pk)
     request.session.pop("depot_brouillon", None)
 
     if profile.est_autonome():
@@ -295,6 +304,7 @@ def retirer_depot(request, pk):
     o.publie = False
     o.relue = False
     o.save(update_fields=["publie", "relue"])
+    copier_en_arriere_plan(o.pk)
     flash.success(request, f"« {o.titre} » est retiré : personne d'autre que toi ne le voit.")
     return redirect("/profil/#depot")
 
@@ -347,6 +357,7 @@ def approuver_offre(request, pk):
         return redirect("/profil/")
     o.relue = True
     o.save(update_fields=["relue"])
+    copier_en_arriere_plan(o.pk)
     Notification.objects.create(
         user=o.user, type=Notification.NOUVEAU_PIONNIER,
         texte=f"Ton offre « {o.titre} » a été relue : elle paraît sur ton Portrait."[:255],

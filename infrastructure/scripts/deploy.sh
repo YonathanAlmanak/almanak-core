@@ -46,4 +46,7 @@ ln -sfn "$RELEASE" "$CURRENT"
 echo "==> Redémarrage Gunicorn"
 systemctl restart gunicorn
 
+echo "==> Voûtes manquantes et dépôts en attente"
+sudo -E -u almanak "$VENV/bin/python" "$RELEASE/manage.py" reparer_voutes --settings=config.settings || echo "AVERTISSEMENT : voûtes à revoir"
+
 echo "==> Déploiement terminé : $RELEASE"

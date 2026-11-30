@@ -406,6 +406,9 @@ class OffreCulturelle(models.Model):
     curee_par = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
                                   related_name='offres_curees')
     curee_le = models.DateTimeField(null=True, blank=True)
+    # Copie dans la voûte : remplie seulement quand tout y est vraiment arrivé.
+    voute_chemin = models.CharField(max_length=255, blank=True)
+    voute_le = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['-created']
@@ -416,6 +419,15 @@ class OffreCulturelle(models.Model):
 
     def visible_sur_portrait(self):
         return self.publie and (self.relue or self.auteur_autonome())
+
+    def natures(self):
+        """Étiquettes tirées du contenu : texte, photo, document, audio."""
+        n = ['texte'] if self.description.strip() else []
+        for f in self.fichiers.all():
+            x = f.nature()
+            if x not in n:
+                n.append(x)
+        return n
 
     def titre_public(self):
         return self.titre_suggere or self.titre
@@ -446,6 +458,11 @@ class FichierDepot(models.Model):
 
     class Meta:
         ordering = ['id']
+
+    def nature(self):
+        if self.est_image():
+            return 'photo'
+        return 'audio' if self.nom.lower().endswith(('.mp3', '.m4a')) else 'document'
 
     def est_image(self):
         return self.nom.lower().endswith(('.jpg', '.jpeg', '.png', '.webp'))

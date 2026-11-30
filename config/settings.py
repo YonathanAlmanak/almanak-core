@@ -149,3 +149,6 @@ GEOCODAGE_ACTIF = os.environ.get('GEOCODAGE_ACTIF', '1') == '1' and 'test' not i
 _DONNEES = Path('/opt/almanak/data')
 DEPOTS_ROOT = Path(os.environ.get('DEPOTS_ROOT', str(
     _DONNEES / 'depots' if _DONNEES.exists() else BASE_DIR / 'depots')))
+
+# Copies vers les voûtes (profiles/voute_depots.py) : coupées pendant les tests.
+VOUTES_ACTIVES = 'test' not in _sys.argv

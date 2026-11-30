@@ -33,8 +33,8 @@
       <input type="text" name="titre" maxlength="150" placeholder="Titre (facultatif)" aria-label="Titre (facultatif)" value="{{ depot_brouillon.titre|default:'' }}" style="margin-bottom:.6rem">
       <textarea name="texte" maxlength="20000" placeholder="Écris ou colle ton texte ici…" aria-label="Ton texte">{{ depot_brouillon.texte|default:'' }}</textarea>
       <label class="bc-zone" id="depot-zone">
-        <strong>Ajouter des fichiers</strong> ou les glisser ici<br>
-        <small>Images, PDF, Word, texte, audio · 9 Mo au plus par dépôt</small>
+        <strong>Ajouter des photos ou des fichiers</strong><br>
+        <small>Jusqu'à 4 photos, allégées pour toi · PDF, Word, texte, audio</small>
         <input type="file" name="fichiers" id="depot-fichiers" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.docx,.odt,.txt,.md,.mp3,.m4a">
         <div class="bc-choisis" id="depot-choisis" aria-live="polite"></div>
       </label>
@@ -53,8 +53,8 @@
     <div class="bc-item">
       <div>
         <strong>{{ o.titre }}</strong><br>
-        <small>{{ o.created|date:"j F" }}{% with n=o.fichiers.all|length %}{% if n %} · {{ n }} fichier{{ n|pluralize }}{% endif %}{% endwith %} ·
-        {% if not o.publie %}visible par toi seulement{% elif o.visible_sur_portrait %}sur ton Portrait ✓{% else %}bien reçu, en relecture{% endif %}</small>
+        <small>{{ o.created|date:"j F" }} · {{ o.natures|join:", " }} ·
+        {% if not o.publie %}visible par toi seulement{% elif o.visible_sur_portrait %}sur ton Portrait ✓{% else %}bien reçu, en relecture{% endif %}{% if o.voute_le %} · dans ta voûte ✓{% endif %}</small>
       </div>
       <div style="display:flex;gap:.9rem;align-items:center">
         <a class="bc-lien" href="/offre/?id={{ o.pk }}">Préciser</a>
@@ -84,10 +84,31 @@
 (function () {
   const champ = document.getElementById('depot-fichiers'), zone = document.getElementById('depot-zone');
   const liste = document.getElementById('depot-choisis'), form = document.getElementById('depot-form');
-  function montrer() {
-    const f = [...champ.files], lourd = f.reduce((t, x) => t + x.size, 0) > 9 * 1024 * 1024;
-    liste.textContent = f.map(x => x.name).join(', ') + (lourd ? ' — trop lourd pour un seul dépôt (9 Mo au plus)' : '');
-    document.getElementById('depot-btn').disabled = lourd;
+  const bouton = document.getElementById('depot-btn'), estPhoto = f => /\.(jpe?g|png|webp)$/i.test(f.name);
+  // Une photo de téléphone pèse 3 à 6 Mo : on l'allège ici, sans rien demander.
+  async function alleger(f) {
+    if (!estPhoto(f) || f.size < 1.5 * 1024 * 1024) return f;
+    try {
+      const im = await createImageBitmap(f, { imageOrientation: 'from-image' });
+      const k = Math.min(1, 2000 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(im, 0, 0, c.width, c.height);
+      const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .85));
+      return b && b.size < f.size ? new File([b], f.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }) : f;
+    } catch (e) { return f; }
+  }
+  let tour = 0;
+  async function montrer() {
+    const moi = ++tour, choisis = [...champ.files];
+    bouton.disabled = true; liste.textContent = choisis.length ? 'Préparation…' : '';
+    const prets = await Promise.all(choisis.map(alleger));
+    if (moi !== tour) return;
+    try { const d = new DataTransfer(); prets.forEach(f => d.items.add(f)); champ.files = d.files; } catch (e) {}
+    const f = [...champ.files], photos = f.filter(estPhoto).length, poids = f.reduce((t, x) => t + x.size, 0);
+    const souci = photos > 4 ? ' — 4 photos au plus par dépôt' : poids > 9 * 1024 * 1024 ? ' — trop lourd pour un seul dépôt (9 Mo au plus)' : '';
+    liste.textContent = f.map(x => x.name).join(', ') + souci;
+    bouton.disabled = !!souci;
   }
   champ.addEventListener('change', montrer);
   ['dragover', 'dragenter'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.add('survol'); }));

@@ -176,6 +176,9 @@ class VouteAdapter:
 
     def __init__(self, profile):
         self.nc_username = profile.nc_username or profile.user.username
+        # Voûte locale : dans l'espace du compte de service, sous l'identifiant Almanak
+        # (immuable : le nom Nextcloud, lui, se change dans les réglages), puis partagée.
+        self.dossier_local = f"Voutes/{profile.user.username}"
         if profile.nc_externe_url and profile.nc_externe_token:
             self.est_externe = True
             self.base_url = profile.nc_externe_url.rstrip("/")
@@ -185,25 +188,126 @@ class VouteAdapter:
             self.base_url = NC_URL
             self._auth = _AUTH
 
+    def _racine_dav(self):
+        import urllib.parse
+        q = lambda v: urllib.parse.quote(v, safe="/")
+        if self.est_externe:
+            return f"/remote.php/dav/files/{urllib.parse.quote(self.nc_username, safe='')}/"
+        return f"/remote.php/dav/files/{urllib.parse.quote(NC_USER, safe='')}/{q(self.dossier_local)}/"
+
     def _url(self, chemin_relatif):
         import urllib.parse
-        return (
-            f"{self.base_url}/remote.php/dav/files/"
-            f"{urllib.parse.quote(self.nc_username, safe='')}/"
-            f"{urllib.parse.quote(chemin_relatif, safe='/')}"
-        )
+        return f"{self.base_url}{self._racine_dav()}{urllib.parse.quote(chemin_relatif, safe='/')}"
+
+    def _assurer_parents(self, chemin_relatif):
+        """Crée les dossiers qui mènent à ce chemin (405 = existe déjà)."""
+        import urllib.parse
+        if self.est_externe:
+            base, complet = self._racine_dav(), chemin_relatif
+        else:
+            base = f"/remote.php/dav/files/{urllib.parse.quote(NC_USER, safe='')}/"
+            complet = f"{self.dossier_local}/{chemin_relatif}"
+        parent = ""
+        for morceau in complet.split("/")[:-1]:
+            parent = f"{parent}/{morceau}" if parent else morceau
+            r = requests.request("MKCOL", f"{self.base_url}{base}{urllib.parse.quote(parent, safe='/')}",
+                                 auth=self._auth, timeout=10)
+            if r.status_code not in (201, 405):
+                logger.warning("Voûte %s : dossier %s → HTTP %s", self.nc_username, parent, r.status_code)
+                return False
+        return True
+
+    def _put(self, chemin_relatif, octets, mime, timeout):
+        def envoyer():
+            return requests.put(self._url(chemin_relatif), data=octets, auth=self._auth,
+                                headers={"Content-Type": mime}, timeout=timeout)
+        resp = envoyer()
+        if resp.status_code in (404, 409) and self._assurer_parents(chemin_relatif):
+            resp = envoyer()
+        return resp
+
+    def partager(self):
+        """Partage Almanak/ avec sa propriétaire ou son propriétaire : il apparaît dans son Nextcloud."""
+        if self.est_externe:
+            return True
+        url = f"{NC_URL}/ocs/v2.php/apps/files_sharing/api/v1/shares"
+        chemin = f"/{self.dossier_local}/Almanak"
+        try:
+            r = requests.get(url, params={"path": chemin, "format": "json"},
+                             headers=_OCS, auth=_AUTH, timeout=10)
+            if r.status_code == 200 and any(p.get("share_with") == self.nc_username
+                                            for p in r.json().get("ocs", {}).get("data", [])):
+                return True
+            r = requests.post(url, headers=_OCS, auth=_AUTH, timeout=10, data={
+                "path": chemin, "shareType": 0, "shareWith": self.nc_username, "permissions": 15})
+            if r.status_code != 200:
+                logger.warning("Voûte %s : partage → HTTP %s", self.nc_username, r.status_code)
+            return r.status_code == 200
+        except Exception as exc:
+            logger.warning("Voûte %s : partage impossible : %s", self.nc_username, exc)
+            return False
+
+    def ecrire_index(self):
+        """INDEX.md : la table des matières de la voûte, refaite à partir de ce qui s'y trouve."""
+        notes = [n for n in self.lire_liste("Almanak")
+                 if not n["chemin"].endswith(("/INDEX.md", "/_Contexte.md"))]
+        if not notes:
+            return False  # liste illisible : on ne remplace pas un bon index par un vide
+        par_dossier = {}
+        for n in notes:
+            reste = n["chemin"].split("Almanak/", 1)[-1]
+            dossier = reste.split("/", 1)[0] if "/" in reste else "Racine"
+            par_dossier.setdefault(dossier, []).append(reste[:-3])
+        jour = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        lignes = ["---", "type: index", "tags: [index, almanak]", f"created: {jour}", "status: actif",
+                  "---", "", "# Index de la voûte", ""]
+        for d in ("Racine", "1-Inbox", "2-Projects", "3-Casquettes", "4-Resources", "5-Archives"):
+            lignes += [f"## {d}", ""] + [f"- [[{c}]]" for c in sorted(par_dossier.pop(d, []))] + [""]
+        for d, chemins in sorted(par_dossier.items()):
+            lignes += [f"## {d}", ""] + [f"- [[{c}]]" for c in sorted(chemins)] + [""]
+        return self.ecrire("Almanak/INDEX.md", "\n".join(lignes))
+
+    def semer_modele(self, nom):
+        """_Hub.md, CLAUDE.md et SKILLS.md : semés une fois, jamais par-dessus l'existant."""
+        from .modele_voute import fichiers
+        for fichier, contenu in fichiers(nom, datetime.now(timezone.utc).strftime("%Y-%m-%d")).items():
+            if self._absent(f"Almanak/{fichier}"):
+                self.ecrire(f"Almanak/{fichier}", contenu)
+
+    def _absent(self, chemin_relatif):
+        """Vrai seulement sur un 404 franc : en cas de doute, on n'écrase pas."""
+        try:
+            return requests.get(self._url(chemin_relatif), auth=self._auth, timeout=10).status_code == 404
+        except Exception:
+            return False
+
+    def ecrire_contexte_racine(self, nom):
+        jour = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        return self.ecrire("Almanak/_Contexte.md", f"""---
+type: contexte
+tags: [voûte, almanak]
+created: {jour}
+status: actif
+---
+
+# La voûte de {nom}
+
+Cinq dossiers, le même classement pour tout le village : 1-Inbox (ce qui arrive), 2-Projects,
+3-Casquettes, 4-Resources, 5-Archives. Chacun a son `_Contexte.md` ; lire celui du dossier avant d'y écrire.
+`INDEX.md` est la table des matières, tenue à jour par Almanak.
+
+Une note = une idée. Chaque note a ses étiquettes en tête : type, tags, created, status.
+""")
+
+    def _verifier(self):
+        """La structure est vraiment là (relue), et partagée."""
+        return self.lire_contenu("Almanak/Bienvenue.md") is not None and self.partager()
 
     def ecrire(self, chemin_relatif, contenu):
         if not self.base_url:
             return False
         try:
-            resp = requests.put(
-                self._url(chemin_relatif),
-                data=contenu.encode("utf-8"),
-                auth=self._auth,
-                headers={"Content-Type": "text/markdown; charset=utf-8"},
-                timeout=10,
-            )
+            resp = self._put(chemin_relatif, contenu.encode("utf-8"), "text/markdown; charset=utf-8", 10)
             if resp.status_code not in (200, 201, 204):
                 logger.warning("VouteAdapter.ecrire %s/%s → HTTP %s",
                                self.nc_username, chemin_relatif, resp.status_code)
@@ -218,6 +322,8 @@ class VouteAdapter:
             return False
         try:
             resp = requests.request("MKCOL", self._url(dossier), auth=self._auth, timeout=10)
+            if resp.status_code == 409 and self._assurer_parents(dossier):
+                resp = requests.request("MKCOL", self._url(dossier), auth=self._auth, timeout=10)
             return resp.status_code in (201, 405)
         except Exception as exc:
             logger.warning("VouteAdapter.creer_dossier %s/%s : %s", self.nc_username, dossier, exc)
@@ -228,13 +334,7 @@ class VouteAdapter:
         if not self.base_url:
             return False
         try:
-            resp = requests.put(
-                self._url(chemin_relatif),
-                data=contenu,
-                auth=self._auth,
-                headers={"Content-Type": content_type},
-                timeout=60,
-            )
+            resp = self._put(chemin_relatif, contenu, content_type, 60)
             if resp.status_code not in (200, 201, 204):
                 logger.warning("VouteAdapter.deposer %s/%s → HTTP %s",
                                self.nc_username, chemin_relatif, resp.status_code)
@@ -294,7 +394,7 @@ class VouteAdapter:
                 logger.warning("VouteAdapter.lire_liste PROPFIND %s → HTTP %s", dossier, resp.status_code)
                 return []
             root_xml = ET.fromstring(resp.text)
-            prefix = f"/remote.php/dav/files/{_up.quote(self.nc_username, safe='')}/"
+            prefix = self._racine_dav()
             raw = []
             for response in root_xml.findall(f"{{{DAV}}}response"):
                 is_collection = response.find(f".//{{{DAV}}}resourcetype/{{{DAV}}}collection") is not None
@@ -303,7 +403,8 @@ class VouteAdapter:
                 href = response.findtext(f"{{{DAV}}}href", "")
                 displayname = response.findtext(f".//{{{DAV}}}displayname", "")
                 modifie_raw = response.findtext(f".//{{{DAV}}}getlastmodified", "")
-                chemin_relatif = _up.unquote(href[len(prefix):] if href.startswith(prefix) else href)
+                chemin, racine = _up.unquote(href), _up.unquote(prefix)
+                chemin_relatif = chemin[len(racine):] if chemin.startswith(racine) else chemin
                 nom = displayname or chemin_relatif.rsplit("/", 1)[-1]
                 if not nom.endswith(".md"):
                     continue
@@ -328,15 +429,17 @@ class VouteAdapter:
 
     def creer_structure_collaborateur(self, prenom: str = "", parrain: str = "") -> bool:
         """
-        Voûte allégée d'un collaborateur (30/11/26) : Almanak/, 1-Inbox/,
-        Bienvenue.md et « Ce qu'Alma sait de moi.md ». Ses réponses au Portrait
-        et au Micro ouvert s'y déposent comme chez les pionniers. Au passage
-        pionnier, creer_structure() ajoute les autres dossiers.
+        Voûte d'un collaborateur (30/11/26) : le même classement que les pionniers,
+        avec son Bienvenue.md et « Ce qu'Alma sait de moi.md ». Ses réponses au Portrait
+        et au Micro ouvert s'y déposent comme chez les pionniers. Le passage
+        pionnier ne change que l'accueil.
         """
         from datetime import datetime, timezone as tz
         aujourd_hui = datetime.now(tz.utc).strftime('%Y-%m-%d')
         nom = prenom or self.nc_username
-        ok = all(self.creer_dossier(d) for d in ("Almanak", "Almanak/1-Inbox"))
+        # Même classement pour toutes les voûtes (Yonathan, 30/11/26)
+        if not self.creer_structure(prenom=nom):
+            return False
 
         self.ecrire("Almanak/Bienvenue.md", f"""---
 type: bienvenue
@@ -352,21 +455,11 @@ On est en mode prototype : certaines portes ne sont pas encore ouvertes, et c'es
 Cette voûte est un espace à ton nom, d'où tu peux collaborer avec le Néovillage. Alma y garde ce qu'elle apprend de toi, pour mieux t'accompagner :
 ton Portrait, tes réponses au Micro ouvert, ton offre culturelle.
 
-- **1-Inbox/** : ce que tu déposes en vrac, Alma t'aide à le trier.
+- **1-Inbox/** : ce que tu déposes y arrive, étiqueté, avant d'être rangé.
+- **2-Projects/**, **3-Casquettes/**, **4-Resources/**, **5-Archives/** : le rangement.
 - **Ce qu'Alma sait de moi.md** : ce qu'elle retient de toi. Tu peux le lire et le corriger.
 
-Quand tu recevras ton Bidoo, ta voûte s'agrandira (projets, casquettes, ressources, archives).
-""")
-        self.ecrire("Almanak/1-Inbox/_Contexte.md", f"""---
-type: contexte
-tags: [inbox, almanak]
-created: {aujourd_hui}
-status: actif
----
-
-# Inbox
-
-Capture rapide, non triée : idées, textes, liens, images. Alma t'aide à les classer.
+Le même classement sert à tout le village.
 """)
         self.ecrire("Almanak/Ce qu'Alma sait de moi.md", f"""---
 type: alma-memoire
@@ -378,7 +471,7 @@ status: actif
 
 _Alma complète cette page au fil de ton Portrait et de tes réponses au Micro ouvert._
 """)
-        return ok
+        return self._verifier()
 
     def creer_structure(self, prenom: str = "") -> bool:
         """
@@ -556,7 +649,9 @@ Projets terminés ou en pause. Même structure que `2-Projects/` — les sous-do
 Les notes archivées restent lisibles et consultables. Rien n'est effacé.
 """)
 
-        return True
+        self.ecrire_contexte_racine(nom)
+        self.semer_modele(nom)
+        return self._verifier()
 
 
 def sur_la_table(limit=8):

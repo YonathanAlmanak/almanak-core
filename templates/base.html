@@ -244,6 +244,9 @@
     <a href="/questions/" class="nav-tab {% if request.resolver_match.url_name == 'questions' or request.resolver_match.url_name == 'repondre_qdj' %}active{% endif %}">Questions</a>
     <a href="/parvis/"    class="nav-tab {% if request.resolver_match.url_name == 'parvis' or request.resolver_match.url_name == 'salon' %}active{% endif %}">Le Parvis</a>
     <a href="/messages/"  class="nav-tab {% if request.resolver_match.url_name == 'messages' or request.resolver_match.url_name == 'conversation'  %}active{% endif %}">Messages</a>
+    {% if not user_profile.is_collaborateur %}
+    <a href="/inviter/"   class="nav-tab {% if request.resolver_match.url_name == 'inviter' %}active{% endif %}">Inviter</a>
+    {% endif %}
     {% if user_profile.is_editeur %}
     <a href="/revue/"     class="nav-tab {% if request.resolver_match.url_name == 'revue' or request.resolver_match.url_name == 'revue_tri' or request.resolver_match.url_name == 'revue_contributions' %}active{% endif %}">Revue</a>
     {% endif %}
