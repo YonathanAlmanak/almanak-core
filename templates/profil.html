@@ -6,224 +6,350 @@
   :root {
     --accent-soft: #e4ead9;
     --or: #E1A43B; --or-pale: #fdf6e3;
+    --hero-bg: #1c2a1f;
+    --hero-surface: #253326;
+    --hero-line: #3a4f3c;
+    --hero-or: #E1A43B;
+    --hero-or-pale: rgba(225, 164, 59, 0.15);
+    --hero-text: #f4f0e4;
+    --hero-soft: rgba(244, 240, 228, 0.55);
   }
 
-  /* ── Carte de profil ── */
-  .profil-carte {
-    display: flex;
+  /* ══ ZONE 1 — HERO ══════════════════════════════════════════════════════════ */
+
+  .jarvis-hero {
+    background: var(--hero-bg);
+    margin: -2rem -1rem 1.8rem -1rem;
+    padding: 1.6rem 1.5rem 1.3rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Filigrane logo dans le hero */
+  .jarvis-hero::before {
+    content: "";
+    position: absolute;
+    right: -40px; top: -40px;
+    width: 280px; height: 280px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle fill='none' stroke='%23E1A43B' stroke-width='3.6' cx='50' cy='50' r='47'/%3E%3Cpath fill='none' stroke='%23E1A43B' stroke-width='3.6' d='M43.82 10.99A39.5 39.5 0 0 0 13.12 64.16M19.3 74.86A39.5 39.5 0 0 0 80.7 74.86M86.88 64.16A39.5 39.5 0 0 0 56.18 10.99'/%3E%3Cpath fill='none' stroke='%23E1A43B' stroke-width='3.6' d='M15.79 69.75L50 10.5L84.21 69.75'/%3E%3Ccircle fill='none' stroke='%23E1A43B' stroke-width='3.96' cx='50' cy='70.5' r='9.75'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-size: contain;
+    opacity: 0.06;
+    pointer-events: none;
+  }
+
+  .hero-inner {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 1.4rem;
     align-items: center;
-    gap: 1.2rem;
-    padding: 1.4rem 1.5rem;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    margin-bottom: 1.4rem;
+    position: relative;
   }
-  .profil-avatar {
-    width: 64px; height: 64px; border-radius: 50%;
-    object-fit: cover; flex-shrink: 0;
-    border: 2px solid var(--line);
+
+  @media (max-width: 640px) {
+    .hero-inner { grid-template-columns: auto 1fr; grid-template-rows: auto auto; }
+    .hero-orenda { grid-column: 1; grid-row: 1; }
+    .hero-identite { grid-column: 2; grid-row: 1; }
+    .hero-intention { grid-column: 1 / -1; grid-row: 2; border-top: 1px solid var(--hero-line); padding-top: .9rem; }
   }
-  .profil-avatar-defaut {
-    width: 64px; height: 64px; border-radius: 50%; flex-shrink: 0;
-    background: var(--accent); color: #fff;
+
+  /* Identité */
+  .hero-identite { display: flex; flex-direction: column; gap: .2rem; }
+  .hero-avatar {
+    width: 60px; height: 60px; border-radius: 50%;
+    object-fit: cover; border: 2px solid var(--hero-or); flex-shrink: 0;
+    display: block; margin-bottom: .6rem;
+  }
+  .hero-avatar-defaut {
+    width: 60px; height: 60px; border-radius: 50%;
+    background: var(--hero-or); color: var(--hero-bg);
     display: flex; align-items: center; justify-content: center;
     font-family: "Fraunces", serif; font-size: 1.5rem; font-weight: 600;
-    border: 2px solid var(--line);
+    border: 2px solid var(--hero-or); flex-shrink: 0; margin-bottom: .6rem;
   }
-  .profil-info { flex: 1; min-width: 0; }
-  .profil-nom { font-family: "Fraunces", serif; font-size: 1.3rem; font-weight: 600; color: var(--ink); margin: 0 0 .15rem; }
-  .profil-village { font-size: .82rem; color: var(--ink-soft); margin: 0 0 .5rem; }
-  .profil-actions { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
-  .profil-lien-public { font-size: .78rem; color: var(--accent); text-decoration: none; }
-  .profil-lien-public:hover { text-decoration: underline; }
-  .profil-progression { margin-top: .4rem; }
-  .progression-label { font-size: .75rem; color: var(--ink-soft); margin-bottom: .25rem; }
-  .progression-barre { height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; }
-  .progression-rempli { height: 100%; background: var(--accent); border-radius: 3px; transition: width .3s; }
-  .btn-onboarding {
-    display: inline-block; padding: .35rem .85rem;
-    background: var(--accent); color: #fff; border-radius: 6px;
-    font-size: .82rem; font-weight: 600; text-decoration: none;
-    white-space: nowrap;
+  .hero-nom {
+    font-family: "Fraunces", serif; font-size: 1.25rem; font-weight: 600;
+    color: var(--hero-text); line-height: 1.2;
   }
-  .btn-onboarding:hover { background: #2f4c35; }
+  .hero-village { font-size: .78rem; color: var(--hero-soft); letter-spacing: .03em; }
+  .hero-lien {
+    font-size: .75rem; color: var(--hero-or); text-decoration: none; font-weight: 500; margin-top: .3rem;
+  }
+  .hero-lien:hover { text-decoration: underline; }
 
-  /* ── En-tête ── */
-  .tb-entete {
-    padding: 1.8rem 0 1.4rem;
-    border-bottom: 1px solid var(--line);
-    margin-bottom: 1.6rem;
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: .4rem;
+  /* Orenda arc */
+  .hero-orenda { position: relative; width: 96px; height: 96px; flex-shrink: 0; }
+  .orenda-svg { width: 96px; height: 96px; transform: rotate(-90deg); }
+  .orenda-bg-track {
+    fill: none; stroke: var(--hero-line); stroke-width: 7;
+    stroke-linecap: round;
   }
-  .tb-bonjour { font-family: "Fraunces", Georgia, serif; font-size: 1.7rem; font-weight: 600; color: var(--ink); margin: 0; }
-  .tb-date { font-size: .82rem; color: var(--ink-soft); margin: 0; }
+  .orenda-arc-fill {
+    fill: none; stroke: var(--hero-or); stroke-width: 7;
+    stroke-linecap: round;
+    stroke-dasharray: 339.3 339.3;
+    stroke-dashoffset: {{ orenda_offset }};
+    transition: stroke-dashoffset 1.2s cubic-bezier(.4,0,.2,1);
+  }
+  .orenda-label {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: var(--hero-text);
+  }
+  .orenda-chiffre { font-family: "Fraunces", serif; font-size: 1.4rem; font-weight: 600; line-height: 1; }
+  .orenda-sous { font-size: .62rem; color: var(--hero-soft); letter-spacing: .08em; text-transform: uppercase; }
 
-  /* ── Grille de widgets ── */
-  .tb-grille {
+  /* Intention du jour */
+  .hero-intention { display: flex; flex-direction: column; gap: .5rem; }
+  .intention-label {
+    font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 700;
+    color: var(--hero-or); margin-bottom: .1rem;
+  }
+  .intention-texte {
+    font-family: "Fraunces", serif; font-size: 1.05rem; font-weight: 600;
+    color: var(--hero-text); line-height: 1.4; min-height: 1.5rem;
+    cursor: pointer;
+  }
+  .intention-texte.vide { color: var(--hero-soft); font-weight: 400; font-style: italic; font-size: .9rem; }
+  .intention-form { display: flex; gap: .5rem; align-items: center; }
+  .intention-input {
+    flex: 1; padding: .4rem .7rem; font-size: .88rem; font-family: inherit;
+    background: var(--hero-surface); border: 1px solid var(--hero-line);
+    border-radius: 6px; color: var(--hero-text); outline: none;
+  }
+  .intention-input:focus { border-color: var(--hero-or); }
+  .intention-btn {
+    padding: .4rem .8rem; background: var(--hero-or); color: var(--hero-bg);
+    border: none; border-radius: 6px; font-family: inherit; font-size: .82rem;
+    font-weight: 700; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  }
+  .intention-btn:hover { background: #c8911f; }
+  .intention-annuler {
+    font-size: .75rem; color: var(--hero-soft); background: none;
+    border: none; cursor: pointer; padding: 0 .3rem;
+  }
+
+  /* Saboteur badge */
+  .hero-saboteur {
+    display: flex; align-items: center; gap: .5rem;
+    margin-top: .9rem; padding: .4rem .9rem;
+    background: var(--hero-or-pale); border: 1px solid rgba(225,164,59,.25);
+    border-radius: 20px; font-size: .78rem; color: var(--hero-or);
+    font-weight: 500; width: fit-content;
+    position: relative;
+  }
+  .hero-saboteur a { color: inherit; text-decoration: none; opacity: .7; font-size: .7rem; margin-left: .4rem; }
+  .hero-saboteur a:hover { opacity: 1; }
+
+  /* Orenda animation au chargement : on part de 339.3 et on arrive à la valeur */
+  @keyframes orenda-draw {
+    from { stroke-dashoffset: 339.3; }
+    to   { stroke-dashoffset: {{ orenda_offset }}; }
+  }
+  .orenda-arc-fill { animation: orenda-draw 1.2s cubic-bezier(.4,0,.2,1) forwards; }
+
+  /* ══ ZONE 2 — GRILLE 3 COLONNES ═════════════════════════════════════════════ */
+
+  .tb-grille-3 {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1.2rem;
+    grid-template-columns: 1fr 1.1fr 1fr;
+    gap: 1.1rem;
+    align-items: start;
   }
-  @media (max-width: 640px) { .tb-grille { grid-template-columns: 1fr; } }
+  @media (max-width: 860px) { .tb-grille-3 { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 540px) { .tb-grille-3 { grid-template-columns: 1fr; } }
+
+  .tb-col { display: flex; flex-direction: column; gap: 1.1rem; }
 
   .tb-widget {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 12px;
-    padding: 1.2rem 1.3rem;
+    padding: 1.1rem 1.2rem;
   }
-  .tb-widget--plein { grid-column: 1 / -1; }
-  .tb-widget--bientot { opacity: .65; }
-
   .tb-widget h2 {
-    font-size: .72rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: .1em;
-    color: var(--ink-soft);
-    margin: 0 0 .9rem;
+    font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .12em;
+    color: var(--ink-soft); margin: 0 0 .85rem;
   }
+  .tb-widget--bientot { opacity: .65; }
+  .tb-widget--plein { grid-column: 1 / -1; }
 
-  /* ── Question du jour ── */
-  .qdj-texte { font-size: 1.05rem; font-weight: 500; color: var(--ink); margin: 0 0 1rem; line-height: 1.5; }
-  .qdj-form { display: flex; gap: .5rem; }
-  .qdj-input {
-    flex: 1; padding: .5rem .75rem; font-size: .9rem; font-family: inherit;
-    background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
-    color: var(--ink); outline: none; resize: none;
+  /* ── Toutdoux ── */
+  .toutdoux-liste { display: flex; flex-direction: column; gap: .2rem; margin-bottom: .7rem; }
+  .toutdoux-item {
+    display: flex; align-items: flex-start; gap: .6rem;
+    padding: .3rem .2rem; border-radius: 5px; cursor: pointer;
+    transition: background .1s;
+    font-size: .88rem; color: var(--ink); line-height: 1.4;
   }
-  .qdj-input:focus { border-color: var(--accent); }
-  .qdj-btn {
-    padding: .5rem .9rem; background: var(--accent); color: #fff; border: none;
-    border-radius: 6px; font-family: inherit; font-size: .88rem; font-weight: 600;
-    cursor: pointer; white-space: nowrap;
+  .toutdoux-item:hover { background: var(--accent-soft); }
+  .toutdoux-cb {
+    width: 16px; height: 16px; border-radius: 3px; border: 1.5px solid var(--line);
+    background: var(--bg); flex-shrink: 0; margin-top: .1rem;
+    display: flex; align-items: center; justify-content: center;
+    transition: all .15s; cursor: pointer;
   }
-  .qdj-btn:hover { background: #2f4c35; }
-  .qdj-reponses { margin-top: .9rem; display: flex; flex-direction: column; gap: .5rem; }
-  .qdj-rep { background: var(--accent-soft); border-radius: 6px; padding: .5rem .75rem; font-size: .88rem; }
-  .qdj-rep-meta { font-size: .75rem; color: var(--ink-soft); margin-bottom: .2rem; font-weight: 600; }
-  .qdj-deja { font-size: .85rem; color: var(--ink-soft); font-style: italic; }
-
-  /* ── Babillard ── */
-  .bab-posts { display: flex; flex-direction: column; gap: .6rem; max-height: 260px; overflow-y: auto; margin-bottom: .9rem; }
-  .bab-post { background: var(--bg); border-radius: 6px; padding: .55rem .75rem; font-size: .88rem; }
-  .bab-post-meta { font-size: .75rem; color: var(--ink-soft); margin-bottom: .2rem; font-weight: 600; }
-  .bab-form { display: flex; gap: .5rem; }
-  .bab-input {
-    flex: 1; padding: .5rem .75rem; font-size: .88rem; font-family: inherit;
+  .toutdoux-item.cochee .toutdoux-cb {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
+  .toutdoux-item.cochee .toutdoux-cb::after { content: "✓"; font-size: .65rem; font-weight: 700; }
+  .toutdoux-item.cochee .toutdoux-texte {
+    text-decoration: line-through; color: var(--ink-soft);
+  }
+  .toutdoux-texte { flex: 1; }
+  .toutdoux-suppr {
+    opacity: 0; font-size: .75rem; color: var(--ink-soft);
+    background: none; border: none; cursor: pointer; padding: 0 .3rem; flex-shrink: 0;
+    transition: opacity .1s;
+  }
+  .toutdoux-item:hover .toutdoux-suppr { opacity: 1; }
+  .toutdoux-form { display: flex; gap: .4rem; }
+  .toutdoux-input {
+    flex: 1; padding: .35rem .6rem; font-size: .85rem; font-family: inherit;
     background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
     color: var(--ink); outline: none;
   }
-  .bab-input:focus { border-color: var(--accent); }
-  .bab-btn {
-    padding: .5rem .9rem; background: var(--ink); color: var(--surface); border: none;
-    border-radius: 6px; font-family: inherit; font-size: .88rem; font-weight: 500;
-    cursor: pointer;
+  .toutdoux-input:focus { border-color: var(--accent); }
+  .toutdoux-add-btn {
+    padding: .35rem .7rem; background: var(--accent); color: #fff;
+    border: none; border-radius: 6px; font-family: inherit; font-size: .85rem;
+    font-weight: 600; cursor: pointer; flex-shrink: 0;
   }
-  .bab-btn:hover { background: var(--ink-soft); }
+  .toutdoux-add-btn:hover { background: #2f4c35; }
+  .toutdoux-vide { font-size: .85rem; color: var(--ink-soft); font-style: italic; margin-bottom: .6rem; }
+  .toutdoux-stats { font-size: .72rem; color: var(--ink-soft); font-weight: 600; margin-bottom: .5rem; }
 
-  /* ── Widgets Nextcloud ── */
-  .nc-item { padding: .5rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
+  /* ── Orenda détaillé ── */
+  .orenda-dimensions { display: flex; flex-direction: column; gap: .5rem; }
+  .orenda-dim { display: flex; align-items: center; gap: .7rem; }
+  .orenda-dim-label { font-size: .78rem; color: var(--ink-soft); flex: 1; }
+  .orenda-barre-wrap { flex: 2; height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .orenda-barre-fill { height: 100%; background: var(--or); border-radius: 3px; transition: width .6s ease; }
+  .orenda-dim-val { font-size: .72rem; font-weight: 600; color: var(--ink); flex-shrink: 0; min-width: 28px; text-align: right; }
+  .orenda-btn {
+    display: inline-block; margin-top: .8rem; padding: .3rem .8rem;
+    background: var(--or-pale); color: #7a5c1e; border-radius: 6px;
+    font-size: .78rem; font-weight: 600; text-decoration: none; border: 1px solid #e8d5a3;
+  }
+  .orenda-btn:hover { background: #f7e8c0; }
+
+  /* ── Question du jour ── */
+  .qdj-texte { font-size: 1rem; font-weight: 500; color: var(--ink); margin: 0 0 .9rem; line-height: 1.5; }
+  .qdj-form { display: flex; flex-direction: column; gap: .5rem; }
+  .qdj-input {
+    padding: .5rem .75rem; font-size: .88rem; font-family: inherit;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+    color: var(--ink); outline: none; resize: vertical; min-height: 60px;
+  }
+  .qdj-input:focus { border-color: var(--accent); }
+  .qdj-btn {
+    align-self: flex-end; padding: .4rem .9rem;
+    background: var(--accent); color: #fff; border: none;
+    border-radius: 6px; font-family: inherit; font-size: .85rem; font-weight: 600; cursor: pointer;
+  }
+  .qdj-btn:hover { background: #2f4c35; }
+  .qdj-reponses { margin-top: .9rem; display: flex; flex-direction: column; gap: .4rem; }
+  .qdj-rep { background: var(--accent-soft); border-radius: 6px; padding: .45rem .7rem; font-size: .85rem; }
+  .qdj-rep-meta { font-size: .72rem; color: var(--ink-soft); margin-bottom: .15rem; font-weight: 600; }
+  .qdj-deja { font-size: .83rem; color: var(--ink-soft); font-style: italic; }
+
+  /* ── Sur la Table ── */
+  .nc-item { padding: .45rem 0; border-bottom: 1px solid var(--line); font-size: .88rem; }
   .nc-item:last-child { border-bottom: none; }
   .nc-item-titre { font-weight: 500; color: var(--ink); }
-  .nc-item-desc { font-size: .8rem; color: var(--ink-soft); margin-top: .15rem; }
-  .nc-msg-meta { font-size: .75rem; color: var(--ink-soft); margin-bottom: .15rem; font-weight: 600; }
-  .nc-vide { font-size: .88rem; color: var(--ink-soft); font-style: italic; }
-  .nc-indispo { font-size: .82rem; color: var(--ink-soft); }
+  .nc-item-desc { font-size: .78rem; color: var(--ink-soft); margin-top: .1rem; }
+  .nc-vide { font-size: .85rem; color: var(--ink-soft); font-style: italic; }
+  .nc-indispo { font-size: .8rem; color: var(--ink-soft); }
 
-  /* ── Salon Talk ── */
-  .talk-fallback {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: .8rem;
-    height: 100%;
-    text-align: center;
-    padding: 1.5rem;
+  /* ── Micro Ouvert ── */
+  .micro-cta {
+    display: flex; flex-direction: column; align-items: center;
+    gap: .7rem; text-align: center; padding: .8rem 0;
   }
-  .talk-fallback p { font-size: .9rem; color: var(--ink-soft); margin: 0; }
-  .talk-ouvrir {
-    display: inline-block; padding: .4rem 1rem;
-    background: var(--accent); color: #fff; border-radius: 7px;
-    font-size: .88rem; font-weight: 600; text-decoration: none;
-    white-space: nowrap;
+  .micro-btn-rec {
+    display: inline-flex; align-items: center; gap: .5rem;
+    padding: .55rem 1.2rem;
+    background: #c0392b; color: #fff; border-radius: 20px;
+    font-size: .9rem; font-weight: 600; text-decoration: none;
+    transition: background .15s, box-shadow .15s;
   }
-  .talk-ouvrir:hover { background: #2f4c35; }
+  .micro-btn-rec:hover { background: #a93226; box-shadow: 0 0 0 4px rgba(192,57,43,.18); }
+  .micro-btn-rec.pulsant { animation: pulse-rouge 2s infinite; }
+  @keyframes pulse-rouge {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(192,57,43,.5); }
+    50%       { box-shadow: 0 0 0 8px rgba(192,57,43,0); }
+  }
+  .micro-qdj-texte { font-size: .82rem; color: var(--ink-soft); max-width: 200px; line-height: 1.4; }
 
-  /* ── Pionniers récents ── */
-  .pionnier-mini-liste { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .9rem; }
+  /* ── Pionniers ── */
+  .pionnier-mini-liste { display: flex; flex-direction: column; gap: .2rem; margin-bottom: .7rem; }
   .pionnier-mini {
-    display: flex; align-items: center; gap: .7rem;
-    padding: .4rem .5rem; border-radius: 8px;
-    text-decoration: none; color: inherit; transition: background .12s;
+    display: flex; align-items: center; gap: .6rem;
+    padding: .3rem .4rem; border-radius: 7px; text-decoration: none; color: inherit; transition: background .12s;
   }
   .pionnier-mini:hover { background: var(--accent-soft); }
   .pionnier-mini-avatar {
-    width: 36px; height: 36px; border-radius: 50%;
-    object-fit: cover; flex-shrink: 0; border: 1.5px solid var(--line);
+    width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex-shrink: 0; border: 1.5px solid var(--line);
   }
   .pionnier-mini-defaut {
     background: var(--accent); color: #fff;
     display: flex; align-items: center; justify-content: center;
-    font-family: "Fraunces", serif; font-size: .9rem; font-weight: 600;
+    font-family: "Fraunces", serif; font-size: .82rem; font-weight: 600;
   }
   .pionnier-mini-info { flex: 1; min-width: 0; }
-  .pionnier-mini-nom { font-size: .88rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pionnier-mini-lieu { font-size: .75rem; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pionnier-mini-nom { font-size: .83rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pionnier-mini-lieu { font-size: .7rem; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  /* ── Ma voûte ── */
-  .voute-dossiers {
-    display: flex; flex-direction: column; gap: .35rem; margin-bottom: .9rem;
+  /* ── Salon Talk live ── */
+  .nc-msg-meta { font-size: .72rem; color: var(--ink-soft); margin-bottom: .1rem; font-weight: 600; }
+  .talk-ouvrir {
+    display: inline-block; margin-top: .6rem; padding: .35rem .85rem;
+    background: var(--accent); color: #fff; border-radius: 6px;
+    font-size: .82rem; font-weight: 600; text-decoration: none;
   }
+  .talk-ouvrir:hover { background: #2f4c35; }
+
+  /* ── Zone 3 : voûte pliable ── */
+  .voute-section {
+    margin-top: 1.4rem;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 0;
+  }
+  .voute-section > summary {
+    padding: .8rem 1.2rem; cursor: pointer; font-size: .78rem;
+    font-weight: 600; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--ink-soft); list-style: none; display: flex; align-items: center; gap: .5rem;
+    user-select: none;
+  }
+  .voute-section > summary::after { content: "▾"; margin-left: auto; transition: transform .2s; }
+  .voute-section[open] > summary::after { transform: rotate(180deg); }
+  .voute-section > summary::-webkit-details-marker { display: none; }
+  .voute-corps {
+    padding: .2rem 1.2rem 1rem; border-top: 1px solid var(--line);
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: .6rem;
+  }
+  @media (max-width: 540px) { .voute-corps { grid-template-columns: 1fr 1fr; } }
   .voute-dossier-lien {
-    display: flex; align-items: center; gap: .6rem;
-    padding: .4rem .6rem; border-radius: 6px;
-    text-decoration: none; color: var(--ink); font-size: .88rem;
-    transition: background .12s;
+    display: flex; align-items: center; gap: .5rem;
+    padding: .5rem .6rem; border-radius: 7px; text-decoration: none;
+    color: var(--ink); font-size: .82rem; transition: background .12s; border: 1px solid transparent;
   }
-  .voute-dossier-lien:hover { background: var(--accent-soft); }
+  .voute-dossier-lien:hover { background: var(--accent-soft); border-color: var(--line); }
   .voute-dossier-icone {
-    width: 24px; height: 24px; border-radius: 5px;
-    background: var(--accent); color: #fff;
+    width: 22px; height: 22px; border-radius: 4px; background: var(--accent); color: #fff;
     display: flex; align-items: center; justify-content: center;
-    font-size: .72rem; font-weight: 700; flex-shrink: 0;
+    font-size: .65rem; font-weight: 700; flex-shrink: 0;
   }
-  .voute-ouvrir {
-    font-size: .82rem; color: var(--accent); text-decoration: none; font-weight: 500;
-  }
+  .voute-ouvrir { font-size: .8rem; color: var(--accent); text-decoration: none; font-weight: 500; }
   .voute-ouvrir:hover { text-decoration: underline; }
 
-  /* ── Casquettes ── */
-  .casquettes-liste { display: flex; flex-wrap: wrap; gap: .4rem; }
-  .casquette-tag {
-    background: var(--surface-alt, #f5f5f5); border: 1px solid var(--line);
-    border-radius: 999px; padding: .2rem .75rem; font-size: .82rem;
-    color: var(--ink-soft);
-  }
-
-  /* ── Fichiers de la voûte (widget vivant) ── */
-  .voute-fichiers-liste { margin-bottom: .9rem; }
-  .voute-fichier {
-    display: flex; align-items: baseline; gap: .5rem;
-    padding: .28rem 0; border-bottom: 1px solid var(--line);
-    font-size: .88rem;
-  }
-  .voute-fichier:last-child { border-bottom: none; }
-  .voute-fichier-nom {
-    flex: 1; min-width: 0; overflow: hidden;
-    text-overflow: ellipsis; white-space: nowrap; color: var(--ink);
-  }
-  .voute-fichier-date { font-size: .75rem; color: var(--ink-soft); flex-shrink: 0; }
-  .voute-nb { font-size: .78rem; color: var(--ink-soft); font-weight: 600; margin-bottom: .4rem; }
+  /* ── Liens utilitaires ── */
+  .util-link { font-size: .78rem; color: var(--accent); text-decoration: none; font-weight: 500; }
+  .util-link:hover { text-decoration: underline; }
 
   /* ── Placeholder "bientôt" ── */
   .placeholder-bientot {
-    font-size: .88rem; color: var(--ink-soft);
+    font-size: .85rem; color: var(--ink-soft);
     display: flex; align-items: center; gap: .5rem;
   }
   .placeholder-bientot::before {
@@ -231,422 +357,583 @@
     border-radius: 50%; background: var(--or); flex-shrink: 0;
   }
 
+  /* Fade-in smooth sur refresh HTMX */
+  .htmx-settling { opacity: 0; transition: opacity .3s; }
+  .htmx-settling:not(.htmx-settling) { opacity: 1; }
 </style>
 {% endblock %}
 
 {% block content %}
 
-<!-- ── Carte de profil ── -->
-<div class="profil-carte">
-  {% if profile.photo %}
-    <img class="profil-avatar" src="{{ profile.photo.url }}" alt="Photo de {{ profile.nom_artiste|default:user.username }}">
-  {% else %}
-    <div class="profil-avatar-defaut" aria-hidden="true">{{ user.first_name|default:user.username|first|upper }}</div>
-  {% endif %}
-  <div class="profil-info">
-    <p class="profil-nom">{{ profile.nom_artiste|default:user.first_name|default:user.username }}</p>
-    {% if profile.village %}<p class="profil-village">{{ profile.village }}</p>{% endif %}
-    <div class="profil-actions">
-      <a href="/p/{{ user.username }}/" class="profil-lien-public">Portrait →</a>
+<!-- ══ ZONE 1 — HUD HERO ══════════════════════════════════════════════════════ -->
+<div class="jarvis-hero">
+  <div class="hero-inner">
+
+    <!-- Identité -->
+    <div class="hero-identite">
+      {% if profile.photo %}
+        <img class="hero-avatar" src="{{ profile.photo.url }}" alt="">
+      {% else %}
+        <div class="hero-avatar-defaut" aria-hidden="true">{{ user.first_name|default:user.username|first|upper }}</div>
+      {% endif %}
+      <div class="hero-nom">{{ profile.nom_artiste|default:user.first_name|default:user.username }}</div>
+      {% if profile.village %}<div class="hero-village">{{ profile.village }}</div>{% endif %}
+      <a href="/p/{{ user.username }}/" class="hero-lien">Portrait →</a>
     </div>
-    {% with pct=profile.pourcentage_profil %}
-    {% if pct < 100 %}
-    <div class="profil-progression">
-      <p class="progression-label">Profil à {{ pct }} %</p>
-      <div class="progression-barre"><div class="progression-rempli" style="width:{{ pct }}%"></div></div>
+
+    <!-- Anneau Orenda -->
+    <div class="hero-orenda" title="Score Orenda : {{ orenda_score }}/100">
+      <svg class="orenda-svg" viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="orenda-bg-track" cx="60" cy="60" r="54"/>
+        <circle class="orenda-arc-fill"  cx="60" cy="60" r="54"
+                style="stroke-dashoffset:339.3;"
+                data-offset="{{ orenda_offset }}"/>
+      </svg>
+      <div class="orenda-label">
+        <span class="orenda-chiffre">{{ orenda_score }}</span>
+        <span class="orenda-sous">Orenda</span>
+      </div>
+    </div>
+
+    <!-- Intention du jour -->
+    <div class="hero-intention">
+      <div class="intention-label">La UNE chose aujourd'hui</div>
+      <div id="intention-affichage">
+        <div class="intention-texte vide" id="intention-texte" onclick="ouvrirIntentionForm()">Chargement…</div>
+      </div>
+      <div id="intention-form-wrap" style="display:none">
+        <div class="intention-form">
+          <input class="intention-input" id="intention-input" type="text"
+                 placeholder="Qu'est-ce que tu fais aujourd'hui ?"
+                 maxlength="200" autocomplete="off">
+          <button class="intention-btn" onclick="sauvegarderIntention()">OK</button>
+          <button class="intention-annuler" onclick="fermerIntentionForm()">✕</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  {% if profile.saboteur %}
+  <div class="hero-saboteur">
+    ⚠ Ton saboteur aujourd'hui : <strong>{{ profile.saboteur }}</strong>
+    <a href="/reglages/?section=agence" title="Modifier">✎</a>
+  </div>
+  {% endif %}
+</div>
+
+
+<!-- ══ ZONE 2 — GRILLE DE WIDGETS ════════════════════════════════════════════ -->
+<div class="tb-grille-3">
+
+  <!-- ── Colonne 1 : Développement personnel ── -->
+  <div class="tb-col">
+
+    <!-- Tout-doux Liste -->
+    {% if 'tout-doux-liste' not in widgets_caches %}
+    <div class="tb-widget" id="widget-toutdoux">
+      <h2>Tout-doux Liste</h2>
+      {% if profile.nc_username %}
+        <div id="toutdoux-stats" class="toutdoux-stats"></div>
+        <div id="toutdoux-liste" class="toutdoux-liste">
+          <p class="toutdoux-vide">Chargement…</p>
+        </div>
+        <div class="toutdoux-form">
+          <input class="toutdoux-input" id="toutdoux-input" type="text"
+                 placeholder="Nouvelle tâche…" maxlength="300"
+                 autocomplete="off">
+          <button class="toutdoux-add-btn" id="toutdoux-add-btn">+</button>
+        </div>
+      {% else %}
+        <p class="placeholder-bientot">Ta voûte est créée automatiquement à l'inscription.</p>
+      {% endif %}
     </div>
     {% endif %}
-    {% endwith %}
-  </div>
-  {% if profile.pourcentage_profil < 100 %}
-  <a href="/onboarding/" class="btn-onboarding">Compléter →</a>
-  {% endif %}
-</div>
 
-<div class="tb-entete">
-  <h1 class="tb-bonjour">Bonjour, {{ user.first_name|default:user.username }} !</h1>
-</div>
-
-<div class="tb-grille">
-
-  <!-- ── Question du jour ── -->
-  {% if 'qdj' not in widgets_caches %}
-  <div class="tb-widget tb-widget--plein" id="widget-qdj">
-    <h2>Question du jour</h2>
-    <p class="qdj-texte" id="qdj-texte">Chargement…</p>
-    <div id="qdj-corps"></div>
-  </div>
-  {% endif %}
-
-  <!-- ── Babillard ── -->
-  {% if 'babillard' not in widgets_caches %}
-  <div class="tb-widget" id="widget-babillard">
-    <h2>Babillard du groupe</h2>
-    <div class="bab-posts" id="bab-posts"></div>
-    <div class="bab-form">
-      <input class="bab-input" id="bab-input" type="text" placeholder="Un mot pour le groupe…" maxlength="600">
-      <button class="bab-btn" id="bab-btn">Envoyer</button>
+    <!-- Orenda Score détaillé -->
+    {% if 'orenda' not in widgets_caches %}
+    <div class="tb-widget">
+      <h2>Score Orenda</h2>
+      <div class="orenda-dimensions">
+        <div class="orenda-dim">
+          <div class="orenda-dim-label">Présence</div>
+          <div class="orenda-barre-wrap"><div class="orenda-barre-fill" style="width:20%"></div></div>
+          <div class="orenda-dim-val">20</div>
+        </div>
+        <div class="orenda-dim">
+          <div class="orenda-dim-label">Profil</div>
+          <div class="orenda-barre-wrap">
+            <div class="orenda-barre-fill" style="width:{{ profile.pourcentage_profil }}%"></div>
+          </div>
+          <div class="orenda-dim-val">{{ profile.pourcentage_profil }}%</div>
+        </div>
+        <div class="orenda-dim">
+          <div class="orenda-dim-label">Garants</div>
+          <div class="orenda-barre-wrap">
+            <div class="orenda-barre-fill" style="width:{{ hud_data.nb_garants|add:0 }}0%"></div>
+          </div>
+          <div class="orenda-dim-val">{{ hud_data.nb_garants }}</div>
+        </div>
+        <div class="orenda-dim">
+          <div class="orenda-dim-label">Questions</div>
+          <div class="orenda-barre-wrap">
+            <div class="orenda-barre-fill" style="width:{{ hud_data.nb_qdj|add:0 }}0%"></div>
+          </div>
+          <div class="orenda-dim-val">{{ hud_data.nb_qdj }}</div>
+        </div>
+      </div>
+      {% if orenda_score < 80 %}
+      <a href="/onboarding/" class="orenda-btn">Améliore ton score →</a>
+      {% endif %}
     </div>
-  </div>
-  {% endif %}
+    {% endif %}
 
-  <!-- ── Sur la table (Nextcloud Deck) ── -->
-  {% if 'sur-la-table' not in widgets_caches %}
-  <div class="tb-widget">
-    <h2>Sur la table</h2>
-    {% if sur_la_table is None %}
-      <p class="nc-indispo">Connexion Nextcloud non configurée.<br><small>Ajouter NC_URL, NC_USER, NC_APP_PASSWORD dans <code>/etc/almanak/almanak.env</code>.</small></p>
-    {% elif sur_la_table %}
-      {% for carte in sur_la_table %}
+    <!-- Casquettes -->
+    {% if 'casquettes' not in widgets_caches and profile.casquettes_liste %}
+    <div class="tb-widget">
+      <h2>Mes casquettes</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:.35rem">
+        {% for c in profile.casquettes_liste %}
+        <span style="background:var(--accent-soft);border:1px solid var(--line);border-radius:999px;padding:.2rem .7rem;font-size:.8rem;color:var(--ink-soft)">{{ c }}</span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+
+  <!-- ── Colonne 2 : Focus ── -->
+  <div class="tb-col">
+
+    <!-- Question du jour -->
+    {% if 'qdj' not in widgets_caches %}
+    <div class="tb-widget" id="widget-qdj">
+      <h2>Question du jour</h2>
+      <p class="qdj-texte" id="qdj-texte">Chargement…</p>
+      <div id="qdj-corps"></div>
+    </div>
+    {% endif %}
+
+    <!-- Sur la Table -->
+    {% if 'sur-la-table' not in widgets_caches %}
+    <div class="tb-widget">
+      <h2>Sur la Table</h2>
+      {% if sur_la_table is None %}
+        <p class="nc-indispo">Nextcloud non configuré.</p>
+      {% elif sur_la_table %}
+        {% for carte in sur_la_table %}
         <div class="nc-item">
           <div class="nc-item-titre">{{ carte.title }}</div>
           {% if carte.description %}<div class="nc-item-desc">{{ carte.description }}</div>{% endif %}
         </div>
-      {% endfor %}
-    {% else %}
-      <p class="nc-vide">Aucune carte sur la table pour l'instant.</p>
+        {% endfor %}
+      {% else %}
+        <p class="nc-vide">Aucune carte sur la table.</p>
+      {% endif %}
+    </div>
     {% endif %}
-  </div>
-  {% endif %}
 
-  <!-- ── Salon Talk ── -->
-  {% if 'salon-talk' not in widgets_caches %}
-  <div class="tb-widget tb-widget--plein" id="widget-salon-talk">
-    <h2>Salon Talk</h2>
-    {% if nouvelles_groupe %}
-      {% for msg in nouvelles_groupe %}
-      <div class="nc-item">
-        <div class="nc-msg-meta">{{ msg.actor }} · {{ msg.timestamp }}</div>
-        <div class="nc-item-titre">{{ msg.message }}</div>
-      </div>
-      {% endfor %}
-    {% elif nouvelles_groupe is not none %}
-      <p class="nc-vide">Aucun message récent.</p>
-    {% else %}
-      <p class="nc-indispo">Salon indisponible pour l'instant.</p>
+    <!-- Brief du matin -->
+    {% if 'brief-du-jour' not in widgets_caches and profile.nc_username %}
+    <div class="tb-widget">
+      <h2>Brief du matin</h2>
+      <div id="brief-contenu"><p class="nc-vide" style="font-style:italic">Chargement…</p></div>
+    </div>
     {% endif %}
-    <div class="talk-fallback" style="margin-top:.8rem">
+
+  </div>
+
+  <!-- ── Colonne 3 : Communauté ── -->
+  <div class="tb-col">
+
+    <!-- Micro Ouvert -->
+    {% if 'micro-ouvert' not in widgets_caches %}
+    <div class="tb-widget">
+      <h2>Micro Ouvert</h2>
+      <div class="micro-cta">
+        <div class="micro-qdj-texte" id="micro-question-texte">Question du jour</div>
+        <a href="/questions/" class="micro-btn-rec pulsant" id="micro-btn">
+          ⏺ Répondre
+        </a>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Pionniers -->
+    {% if 'pionniers' not in widgets_caches %}
+    <div class="tb-widget">
+      <h2>Pionniers du réseau</h2>
+      {% if pionniers_recents %}
+      <div class="pionnier-mini-liste">
+        {% for p in pionniers_recents %}
+        <a class="pionnier-mini" href="/p/{{ p.user.username }}/">
+          {% if p.photo %}
+            <img class="pionnier-mini-avatar" src="{{ p.photo.url }}" alt="">
+          {% else %}
+            <div class="pionnier-mini-avatar pionnier-mini-defaut">
+              {{ p.nom_artiste|default:p.user.first_name|default:p.user.username|first|upper }}
+            </div>
+          {% endif %}
+          <div class="pionnier-mini-info">
+            <div class="pionnier-mini-nom">{{ p.nom_artiste|default:p.user.first_name|default:p.user.username }}</div>
+            {% if p.village %}<div class="pionnier-mini-lieu">{{ p.village }}</div>{% endif %}
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="nc-vide">Les premiers pionniers apparaîtront ici.</p>
+      {% endif %}
+      <a href="/pionniers/" class="util-link">Voir tous →</a>
+    </div>
+    {% endif %}
+
+    <!-- Salon Talk -->
+    {% if 'salon-talk' not in widgets_caches %}
+    <div class="tb-widget">
+      <h2>Salon Talk</h2>
+      <div id="salon-talk-msgs">
+        {% if nouvelles_groupe %}
+          {% for msg in nouvelles_groupe %}
+          <div class="nc-item">
+            <div class="nc-msg-meta">{{ msg.actor }} · {{ msg.timestamp }}</div>
+            <div class="nc-item-titre">{{ msg.message }}</div>
+          </div>
+          {% endfor %}
+        {% elif nouvelles_groupe is not none %}
+          <p class="nc-vide">Aucun message récent.</p>
+        {% else %}
+          <p class="nc-indispo">Salon indisponible.</p>
+        {% endif %}
+      </div>
       <a class="talk-ouvrir" href="{{ talk_room_lien }}" target="_blank" rel="noopener">Ouvrir le salon →</a>
     </div>
-  </div>
-  {% endif %}
-
-  <!-- ── Ma voûte ── -->
-  {% if 'voute' not in widgets_caches %}
-  <div class="tb-widget {% if not profile.nc_username %}tb-widget--bientot{% endif %}">
-    <h2>Ma voûte</h2>
-    {% if profile.nc_username %}
-      <div id="voute-fichiers" class="voute-fichiers-liste">
-        <p class="nc-vide" style="font-style:italic">Chargement…</p>
-      </div>
-      {% with nc="https://"|add:profile.nc_server %}
-      <a class="voute-ouvrir" href="{{ nc }}/apps/files/?dir=/Almanak" target="_blank" rel="noopener">Ouvrir ma voûte →</a>
-      {% endwith %}
-    {% else %}
-      <p class="placeholder-bientot">
-        Ta voûte est créée automatiquement à l'inscription.
-      </p>
     {% endif %}
-  </div>
-  {% endif %}
 
-  <!-- ── Brief du matin ── -->
-  {% if 'brief-du-jour' not in widgets_caches %}
-  <div class="tb-widget {% if not profile.nc_username %}tb-widget--bientot{% endif %}">
-    <h2>Brief du matin</h2>
-    {% if profile.nc_username %}
-      <div id="brief-contenu" class="voute-fichiers-liste">
-        <p class="nc-vide" style="font-style:italic">Chargement…</p>
-      </div>
-    {% else %}
-      <p class="placeholder-bientot">Disponible une fois ta voûte connectée.</p>
-    {% endif %}
-  </div>
-  {% endif %}
-
-  <!-- ── Debrief du soir ── -->
-  {% if 'debrief-du-soir' not in widgets_caches %}
-  <div class="tb-widget {% if not profile.nc_username %}tb-widget--bientot{% endif %}">
-    <h2>Debrief du soir</h2>
-    {% if profile.nc_username %}
-      <div id="debrief-contenu" class="voute-fichiers-liste">
-        <p class="nc-vide" style="font-style:italic">Chargement…</p>
-      </div>
-    {% else %}
-      <p class="placeholder-bientot">Disponible une fois ta voûte connectée.</p>
-    {% endif %}
-  </div>
-  {% endif %}
-
-  <!-- ── Casquettes ── -->
-  {% if 'casquettes' not in widgets_caches %}
-  <div class="tb-widget">
-    <h2>Mes casquettes</h2>
-    {% if profile.casquettes_liste %}
-    <div class="casquettes-liste">
-      {% for c in profile.casquettes_liste %}
-      <span class="casquette-tag">{{ c }}</span>
-      {% endfor %}
+    <!-- Debrief du soir -->
+    {% if 'debrief-du-soir' not in widgets_caches and profile.nc_username %}
+    <div class="tb-widget">
+      <h2>Debrief du soir</h2>
+      <div id="debrief-contenu"><p class="nc-vide" style="font-style:italic">Chargement…</p></div>
     </div>
-    {% else %}
-    <p class="nc-vide">Ajoute tes casquettes dans <a href="/reglages/?section=agence" class="voute-ouvrir">tes réglages</a>.</p>
     {% endif %}
-  </div>
-  {% endif %}
 
-  <!-- ── Tout-doux Liste ── -->
-  {% if 'tout-doux-liste' not in widgets_caches %}
-  <div class="tb-widget {% if not profile.nc_username %}tb-widget--bientot{% endif %}">
-    <h2>Tout-doux Liste</h2>
-    {% if profile.nc_username %}
-      <div id="toutdoux-contenu" class="voute-fichiers-liste">
-        <p class="nc-vide" style="font-style:italic">Chargement…</p>
-      </div>
-    {% else %}
-      <p class="placeholder-bientot">Disponible une fois ta voûte connectée.</p>
-    {% endif %}
   </div>
-  {% endif %}
-
-  <!-- ── Escalier (The One Thing) ── -->
-  {% if 'escalier' not in widgets_caches %}
-  <div class="tb-widget {% if not profile.nc_username %}tb-widget--bientot{% endif %}">
-    <h2>Escalier</h2>
-    {% if profile.nc_username %}
-      <div id="escalier-contenu" class="voute-fichiers-liste">
-        <p class="nc-vide" style="font-style:italic">Chargement…</p>
-      </div>
-    {% else %}
-      <p class="placeholder-bientot">Disponible une fois ta voûte connectée.</p>
-    {% endif %}
-  </div>
-  {% endif %}
-
-  <!-- ── Pionniers récents ── -->
-  {% if 'pionniers' not in widgets_caches %}
-  <div class="tb-widget">
-    <h2>Pionniers du réseau</h2>
-    {% if pionniers_recents %}
-    <div class="pionnier-mini-liste">
-      {% for p in pionniers_recents %}
-      <a class="pionnier-mini" href="/p/{{ p.user.username }}/">
-        {% if p.photo %}
-          <img class="pionnier-mini-avatar" src="{{ p.photo.url }}" alt="">
-        {% else %}
-          <div class="pionnier-mini-avatar pionnier-mini-defaut">
-            {{ p.nom_artiste|default:p.user.first_name|default:p.user.username|first|upper }}
-          </div>
-        {% endif %}
-        <div class="pionnier-mini-info">
-          <div class="pionnier-mini-nom">{{ p.nom_artiste|default:p.user.first_name|default:p.user.username }}</div>
-          {% if p.village %}<div class="pionnier-mini-lieu">{{ p.village }}</div>{% endif %}
-        </div>
-      </a>
-      {% endfor %}
-    </div>
-    <a href="/pionniers/" class="voute-ouvrir">Voir tous les pionniers →</a>
-    {% else %}
-    <p class="nc-vide">Les premiers pionniers apparaîtront ici.</p>
-    <a href="/pionniers/" class="voute-ouvrir">Page des pionniers →</a>
-    {% endif %}
-  </div>
-  {% endif %}
-
-  <!-- ── Agenda du village ── -->
-  {% if 'agenda' not in widgets_caches %}
-  <div class="tb-widget tb-widget--bientot">
-    <h2>Agenda du village</h2>
-    <p class="placeholder-bientot">Les prochains événements de Sainte-Émélie et alentours.</p>
-  </div>
-  {% endif %}
 
 </div>
 
+
+<!-- ══ ZONE 3 — MA VOÛTE (pliable) ══════════════════════════════════════════ -->
+{% if profile.nc_username %}
+<details class="voute-section" id="voute-details">
+  <summary>✦ Ma voûte Nextcloud</summary>
+  <div class="voute-corps">
+    {% with prefixes="1,2,3,4,5" %}
+    {% for dossier in voute_dossiers %}
+    {% with nc_base="https://"|add:profile.nc_server %}
+    <a class="voute-dossier-lien"
+       href="{{ nc_base }}/apps/files/?dir=/Almanak/{{ dossier }}"
+       target="_blank" rel="noopener">
+      <div class="voute-dossier-icone">{{ forloop.counter }}</div>
+      <span>{{ dossier|slice:"2:" }}</span>
+    </a>
+    {% endwith %}
+    {% endfor %}
+    {% endwith %}
+  </div>
+</details>
+{% endif %}
+
+
+<!-- ══ SCRIPTS ════════════════════════════════════════════════════════════════ -->
 <script>
 const MOI = "{{ user.username }}";
 
+function getCsrf() {
+  return document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith('csrftoken='))?.split('=')[1] || '';
+}
+
+/* ── Orenda arc animation ── */
+(function() {
+  const arc = document.querySelector('.orenda-arc-fill');
+  if (!arc) return;
+  const offset = parseFloat(arc.dataset.offset);
+  // Délai pour que le browser ait le temps d'afficher l'état initial (339.3)
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      arc.style.strokeDashoffset = offset;
+    });
+  });
+})();
+
+
 /* ── Question du jour ── */
+{% if 'qdj' not in widgets_caches or 'micro-ouvert' not in widgets_caches %}
 async function chargerQdj() {
   try {
     const r = await fetch('/api/question-du-jour/');
     const d = await r.json();
     const texte = d.question || '';
     const reponses = d.reponses || [];
-    document.getElementById('qdj-texte').textContent = texte || 'Aucune question pour aujourd\'hui.';
-    const corpsEl = document.getElementById('qdj-corps');
-    const dejaRepondu = reponses.some(rep => rep.auteur === MOI);
-    if (!texte) { corpsEl.innerHTML = ''; return; }
-    if (dejaRepondu) {
-      corpsEl.innerHTML = '<p class="qdj-deja">Tu as déjà répondu aujourd\'hui.</p>';
-    } else {
-      corpsEl.innerHTML = `
-        <div class="qdj-form">
-          <textarea class="qdj-input" id="qdj-input" rows="2" placeholder="Ta réponse…" maxlength="600"></textarea>
-          <button class="qdj-btn" id="qdj-btn">Répondre</button>
-        </div>`;
-      document.getElementById('qdj-btn').addEventListener('click', async () => {
-        const texteRep = document.getElementById('qdj-input').value.trim();
-        if (!texteRep) return;
-        await fetch('/api/question-du-jour/repondre/', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
-          body: JSON.stringify({texte: texteRep}),
-        });
-        chargerQdj();
-      });
-    }
-    if (reponses.length > 0) {
-      const rDiv = document.createElement('div');
-      rDiv.className = 'qdj-reponses';
-      reponses.slice(-5).reverse().forEach(rep => {
-        rDiv.innerHTML += `<div class="qdj-rep"><div class="qdj-rep-meta">${rep.auteur_display || rep.auteur}</div>${rep.texte}</div>`;
-      });
-      corpsEl.appendChild(rDiv);
-    }
-  } catch(e) { document.getElementById('qdj-texte').textContent = 'Chargement impossible.'; }
-}
 
-/* ── Babillard ── */
-async function chargerBabillard() {
-  try {
-    const r = await fetch('/api/babillard/');
-    const d = await r.json();
-    const posts = d.posts || [];
-    const el = document.getElementById('bab-posts');
-    if (!posts.length) { el.innerHTML = '<p class="nc-vide">Aucun message pour l\'instant.</p>'; return; }
-    el.innerHTML = posts.slice(0, 20).map(p =>
-      `<div class="bab-post"><div class="bab-post-meta">${p.auteur_display || p.auteur}</div>${p.texte}</div>`
-    ).join('');
+    {% if 'qdj' not in widgets_caches %}
+    const texteEl = document.getElementById('qdj-texte');
+    if (texteEl) texteEl.textContent = texte || 'Aucune question pour aujourd\'hui.';
+    const corpsEl = document.getElementById('qdj-corps');
+    if (corpsEl) {
+      const dejaRepondu = reponses.some(rep => rep.auteur === MOI);
+      if (!texte) { corpsEl.innerHTML = ''; }
+      else if (dejaRepondu) {
+        corpsEl.innerHTML = '<p class="qdj-deja">Tu as déjà répondu aujourd\'hui. ✓</p>';
+      } else {
+        corpsEl.innerHTML = `
+          <div class="qdj-form">
+            <textarea class="qdj-input" id="qdj-input" rows="2" placeholder="Ta réponse…" maxlength="600"></textarea>
+            <button class="qdj-btn" id="qdj-btn">Répondre</button>
+          </div>`;
+        document.getElementById('qdj-btn').addEventListener('click', async () => {
+          const texteRep = document.getElementById('qdj-input').value.trim();
+          if (!texteRep) return;
+          await fetch('/api/question-du-jour/repondre/', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
+            body: JSON.stringify({texte: texteRep}),
+          });
+          chargerQdj();
+        });
+      }
+      if (reponses.length > 0) {
+        const rDiv = document.createElement('div');
+        rDiv.className = 'qdj-reponses';
+        reponses.slice(-4).reverse().forEach(rep => {
+          rDiv.innerHTML += `<div class="qdj-rep"><div class="qdj-rep-meta">${rep.auteur_display || rep.auteur}</div>${rep.texte}</div>`;
+        });
+        corpsEl.appendChild(rDiv);
+      }
+    }
+    {% endif %}
+
+    {% if 'micro-ouvert' not in widgets_caches %}
+    const mqEl = document.getElementById('micro-question-texte');
+    const mbEl = document.getElementById('micro-btn');
+    if (mqEl && texte) mqEl.textContent = texte;
+    const dejaRep = reponses.some(rep => rep.auteur === MOI);
+    if (mbEl && dejaRep) mbEl.classList.remove('pulsant');
+    {% endif %}
+
   } catch(e) {}
 }
-
-const babBtn = document.getElementById('bab-btn');
-const babInput = document.getElementById('bab-input');
-if (babBtn && babInput) {
-  babBtn.addEventListener('click', async () => {
-    const texte = babInput.value.trim();
-    if (!texte) return;
-    await fetch('/api/babillard/', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
-      body: JSON.stringify({texte}),
-    });
-    babInput.value = '';
-    chargerBabillard();
-  });
-  babInput.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); babBtn.click(); }
-  });
-}
-
-function getCsrf() {
-  return document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith('csrftoken='))?.split('=')[1] || '';
-}
-
 chargerQdj();
-chargerBabillard();
-
-/* ── Voûte ── */
-{% if profile.nc_username %}
-async function chargerVoute() {
-  const el = document.getElementById('voute-fichiers');
-  if (!el) return;
-  try {
-    const r = await fetch('/api/voute/');
-    const d = await r.json();
-    if (d.etat === 'non_liee') {
-      el.innerHTML = '<p class="nc-vide">Voûte non configurée.</p>';
-      return;
-    }
-    if (!d.fichiers.length) {
-      el.innerHTML = '<p class="nc-vide">Ta voûte est prête. Ta prochaine note apparaîtra ici.</p>';
-      return;
-    }
-    const nb = d.fichiers.length;
-    let html = `<p class="voute-nb">${nb} note${nb > 1 ? 's' : ''} dans ta voûte</p>`;
-    html += d.fichiers.map(f =>
-      `<div class="voute-fichier">
-        <span class="voute-fichier-nom">✦ ${f.nom}</span>
-        <span class="voute-fichier-date">${f.modifie}</span>
-      </div>`
-    ).join('');
-    el.innerHTML = html;
-  } catch(e) {
-    el.innerHTML = '<p class="nc-vide">Voûte inaccessible pour l\'instant.</p>';
-  }
-}
-chargerVoute();
 {% endif %}
 
-/* ── Brief du matin ── */
+
+/* ── Tout-doux Liste ── */
+{% if profile.nc_username and 'tout-doux-liste' not in widgets_caches %}
+let _toutdouxTaches = [];
+
+function _renderToutdoux(taches, nbTotal, nbFaites) {
+  _toutdouxTaches = taches;
+  const liste = document.getElementById('toutdoux-liste');
+  const stats = document.getElementById('toutdoux-stats');
+  if (!liste) return;
+  if (stats) {
+    if (nbTotal > 0) {
+      stats.textContent = `${nbFaites} / ${nbTotal} faites`;
+    } else {
+      stats.textContent = '';
+    }
+  }
+  if (!taches.length) {
+    liste.innerHTML = '<p class="toutdoux-vide">Rien à faire pour l\'instant. ✓</p>';
+    return;
+  }
+  liste.innerHTML = taches.map((t, i) => `
+    <div class="toutdoux-item ${t.cochee ? 'cochee' : ''}" data-idx="${t.index}" data-local="${i}">
+      <div class="toutdoux-cb" title="${t.cochee ? 'Décocher' : 'Cocher'}"></div>
+      <span class="toutdoux-texte">${_esc(t.texte)}</span>
+      <button class="toutdoux-suppr" title="Supprimer">✕</button>
+    </div>`).join('');
+
+  liste.querySelectorAll('.toutdoux-item').forEach(el => {
+    el.querySelector('.toutdoux-cb').addEventListener('click', () => toggleToutdoux(el));
+    el.querySelector('.toutdoux-suppr').addEventListener('click', e => {
+      e.stopPropagation();
+      supprimerToutdoux(el);
+    });
+  });
+}
+
+function _esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+async function chargerToutdoux() {
+  const r = await fetch('/api/voute/toutdoux/').catch(() => null);
+  if (!r) return;
+  const d = await r.json().catch(() => null);
+  if (!d) return;
+  if (!d.ok) {
+    document.getElementById('toutdoux-liste').innerHTML = '<p class="toutdoux-vide">Pas encore de Tout-doux Liste.</p>';
+    return;
+  }
+  _renderToutdoux(d.taches, d.nb_total, d.nb_faites);
+}
+
+async function toggleToutdoux(el) {
+  const idx = parseInt(el.dataset.idx);
+  el.style.opacity = '.5';
+  const r = await fetch('/api/voute/toutdoux/', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
+    body: JSON.stringify({action: 'toggle', index: idx}),
+  }).catch(() => null);
+  if (!r) { el.style.opacity = '1'; return; }
+  const d = await r.json().catch(() => null);
+  if (d && d.ok) _renderToutdoux(d.taches, d.nb_total, d.nb_faites);
+  else el.style.opacity = '1';
+}
+
+async function supprimerToutdoux(el) {
+  const idx = parseInt(el.dataset.idx);
+  const r = await fetch('/api/voute/toutdoux/', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
+    body: JSON.stringify({action: 'supprimer', index: idx}),
+  }).catch(() => null);
+  if (!r) return;
+  const d = await r.json().catch(() => null);
+  if (d && d.ok) _renderToutdoux(d.taches, d.nb_total, d.nb_faites);
+}
+
+async function ajouterToutdoux(texte) {
+  const r = await fetch('/api/voute/toutdoux/', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
+    body: JSON.stringify({action: 'ajouter', texte}),
+  }).catch(() => null);
+  if (!r) return;
+  const d = await r.json().catch(() => null);
+  if (d && d.ok) _renderToutdoux(d.taches, d.nb_total, d.nb_faites);
+}
+
+const addBtn = document.getElementById('toutdoux-add-btn');
+const addInput = document.getElementById('toutdoux-input');
+if (addBtn && addInput) {
+  addBtn.addEventListener('click', () => {
+    const t = addInput.value.trim();
+    if (!t) return;
+    addInput.value = '';
+    ajouterToutdoux(t);
+  });
+  addInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); addBtn.click(); }
+  });
+}
+
+chargerToutdoux();
+// Refresh silencieux toutes les 90 secondes
+setInterval(chargerToutdoux, 90000);
+{% endif %}
+
+
+/* ── Intention du jour (héro) ── */
+{% if profile.nc_username %}
+async function chargerIntention() {
+  const r = await fetch('/api/voute/escalier/').catch(() => null);
+  if (!r) return;
+  const d = await r.json().catch(() => null);
+  const el = document.getElementById('intention-texte');
+  if (!el) return;
+  if (d && d.ok && d.intention) {
+    el.textContent = d.intention;
+    el.classList.remove('vide');
+  } else {
+    el.textContent = 'Clique pour définir ta UNE chose du jour…';
+    el.classList.add('vide');
+  }
+}
+
+function ouvrirIntentionForm() {
+  document.getElementById('intention-affichage').style.display = 'none';
+  document.getElementById('intention-form-wrap').style.display = 'block';
+  const inp = document.getElementById('intention-input');
+  if (inp) {
+    inp.value = document.getElementById('intention-texte')?.textContent || '';
+    if (inp.value.includes('Clique')) inp.value = '';
+    inp.focus();
+  }
+}
+
+function fermerIntentionForm() {
+  document.getElementById('intention-affichage').style.display = '';
+  document.getElementById('intention-form-wrap').style.display = 'none';
+}
+
+async function sauvegarderIntention() {
+  const inp = document.getElementById('intention-input');
+  const val = (inp?.value || '').trim();
+  if (!val) return;
+  const r = await fetch('/api/voute/escalier/', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
+    body: JSON.stringify({intention: val}),
+  }).catch(() => null);
+  if (!r) return;
+  const d = await r.json().catch(() => null);
+  if (d && d.ok) {
+    const el = document.getElementById('intention-texte');
+    if (el) { el.textContent = val; el.classList.remove('vide'); }
+    fermerIntentionForm();
+  }
+}
+
+document.getElementById('intention-input')?.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); sauvegarderIntention(); }
+  if (e.key === 'Escape') fermerIntentionForm();
+});
+
+chargerIntention();
+{% endif %}
+
+
+/* ── Brief / Debrief ── */
 {% if profile.nc_username %}
 async function chargerBrief() {
   const el = document.getElementById('brief-contenu');
   if (!el) return;
-  try {
-    const r = await fetch('/api/voute/brief/');
-    const d = await r.json();
-    if (!d.ok) {
-      el.innerHTML = '<p class="nc-vide">Pas de brief pour aujourd\'hui.</p>';
-      return;
-    }
-    el.innerHTML = '<div class="voute-md-corps">' + d.contenu.replace(/\n/g, '<br>') + '</div>';
-  } catch(e) {
-    el.innerHTML = '<p class="nc-vide">Brief inaccessible pour l\'instant.</p>';
-  }
+  const r = await fetch('/api/voute/brief/').catch(() => null);
+  if (!r) return;
+  const d = await r.json().catch(() => null);
+  if (!d || !d.ok) { el.innerHTML = '<p class="nc-vide">Pas de brief pour aujourd\'hui.</p>'; return; }
+  el.innerHTML = '<div class="voute-md-corps">' + d.contenu.replace(/\n/g, '<br>') + '</div>';
 }
-chargerBrief();
 
 async function chargerDebrief() {
   const el = document.getElementById('debrief-contenu');
   if (!el) return;
-  try {
-    const r = await fetch('/api/voute/debrief/');
-    const d = await r.json();
-    if (!d.ok) {
-      el.innerHTML = '<p class="nc-vide">Pas de debrief pour ce soir.</p>';
-      return;
-    }
-    el.innerHTML = '<div class="voute-md-corps">' + d.contenu.replace(/\n/g, '<br>') + '</div>';
-  } catch(e) {
-    el.innerHTML = '<p class="nc-vide">Debrief inaccessible pour l\'instant.</p>';
-  }
+  const r = await fetch('/api/voute/debrief/').catch(() => null);
+  if (!r) return;
+  const d = await r.json().catch(() => null);
+  if (!d || !d.ok) { el.innerHTML = '<p class="nc-vide">Pas de debrief pour ce soir.</p>'; return; }
+  el.innerHTML = '<div class="voute-md-corps">' + d.contenu.replace(/\n/g, '<br>') + '</div>';
 }
+
+chargerBrief();
 chargerDebrief();
+{% endif %}
 
-async function chargerToutdoux() {
-  const el = document.getElementById('toutdoux-contenu');
-  if (!el) return;
-  try {
-    const r = await fetch('/api/voute/toutdoux/');
-    const d = await r.json();
-    if (!d.ok) {
-      el.innerHTML = '<p class="nc-vide">Pas encore de Tout-doux Liste.</p>';
-      return;
-    }
-    el.innerHTML = '<div class="voute-md-corps">' + d.contenu.replace(/\n/g, '<br>') + '</div>';
-  } catch(e) {
-    el.innerHTML = '<p class="nc-vide">Tout-doux Liste inaccessible pour l\'instant.</p>';
-  }
-}
-chargerToutdoux();
 
-async function chargerEscalier() {
-  const el = document.getElementById('escalier-contenu');
-  if (!el) return;
+/* ── Salon Talk : refresh toutes les 60s ── */
+{% if 'salon-talk' not in widgets_caches and nouvelles_groupe is not none %}
+async function refreshTalk() {
+  /* Reload soft : refetch la page et extrait le fragment */
   try {
-    const r = await fetch('/api/voute/escalier/');
-    const d = await r.json();
-    if (!d.ok) {
-      el.innerHTML = '<p class="nc-vide">Pas encore d\'Escalier.</p>';
-      return;
-    }
-    el.innerHTML = '<div class="voute-md-corps">' + d.contenu.replace(/\n/g, '<br>') + '</div>';
-  } catch(e) {
-    el.innerHTML = '<p class="nc-vide">Escalier inaccessible pour l\'instant.</p>';
-  }
+    const r = await fetch(window.location.pathname + '?_frg=talk');
+    /* Fallback : on ne peut pas parser du HTML facilement ici.
+       Une future migration HTMX `hx-get` propre sera plus simple. */
+  } catch(e) {}
 }
-chargerEscalier();
+// setInterval(refreshTalk, 60000); // Activé quand on aura une API dédiée Talk
 {% endif %}
 
 </script>

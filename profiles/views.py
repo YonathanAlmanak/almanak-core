@@ -219,6 +219,11 @@ def profil(request):
         .order_by("-id")[:6]
     )
     widgets_caches = [w.strip() for w in profile.widgets_caches.split(',') if w.strip()]
+    orenda = profile.orenda_score()
+    # SVG arc : circumférence du cercle r=54 ≈ 339.3
+    # dashoffset = 339.3 * (1 - score/100) → arc rempli de score%
+    orenda_offset = round(339.3 * (1 - orenda / 100), 1)
+    hud_data = profile.hud()
     return render(request, "profil.html", {
         "profile": profile,
         "voute_dossiers": VOUTE_STRUCTURE,
@@ -227,6 +232,9 @@ def profil(request):
         "nouvelles_groupe": nouvelles_groupe(PIONNIER_ROOM),
         "talk_room_lien": f"{NC_BASE}/call/{PIONNIER_ROOM}",
         "widgets_caches": widgets_caches,
+        "orenda_score": orenda,
+        "orenda_offset": orenda_offset,
+        "hud_data": hud_data,
     })
 
 
@@ -1213,38 +1221,146 @@ def api_voute_debrief(request):
 
 @login_required
 def api_voute_toutdoux(request):
-    """Lit Almanak/Tout-doux Liste.md dans la voûte du pionnier."""
+    """Lit et met à jour Almanak/Tout-doux Liste.md dans la voûte du pionnier.
+
+    GET  → {ok, taches: [{index, cochee, texte}], nb_total, nb_faites}
+    POST → {action: "toggle"|"ajouter"|"supprimer", index?, texte?}
+           → {ok, taches: [...]}
+    """
+    import re as _re
+    CHEMIN = "Almanak/Tout-doux Liste.md"
+
     profile = _profil(request.user)
     if not profile.nc_username:
         return JsonResponse({"ok": False, "etat": "non_liee"})
     adapter = VouteAdapter(profile)
-    contenu = adapter.lire_contenu("Almanak/Tout-doux Liste.md")
-    if not contenu:
-        return JsonResponse({"ok": False, "etat": "absent", "message": "Pas encore de Tout-doux Liste."})
-    corps = contenu
-    if contenu.startswith("---"):
-        fin = contenu.find("---", 3)
-        if fin != -1:
-            corps = contenu[fin + 3:].lstrip("\n")
-    return JsonResponse({"ok": True, "etat": "ok", "contenu": corps})
+
+    def _lire_taches():
+        contenu = adapter.lire_contenu(CHEMIN) or ""
+        corps = contenu
+        if contenu.startswith("---"):
+            fin = contenu.find("---", 3)
+            if fin != -1:
+                corps = contenu[fin + 3:].lstrip("\n")
+        lignes = corps.splitlines()
+        taches = []
+        for i, ligne in enumerate(lignes):
+            m = _re.match(r'^- \[( |x|X)\] (.+)', ligne)
+            if m:
+                taches.append({"index": i, "cochee": m.group(1).lower() == "x", "texte": m.group(2).strip()})
+        return lignes, taches
+
+    def _ecrire_lignes(lignes):
+        from datetime import date
+        entete = f"---\ntype: toutdoux\ncreated: {date.today().isoformat()}\n---\n\n"
+        raw = adapter.lire_contenu(CHEMIN) or ""
+        if raw.startswith("---"):
+            fin = raw.find("---", 3)
+            if fin != -1:
+                adapter.ecrire(CHEMIN, raw[:fin + 3] + "\n\n" + "\n".join(lignes) + "\n")
+            else:
+                adapter.ecrire(CHEMIN, entete + "\n".join(lignes) + "\n")
+        else:
+            adapter.ecrire(CHEMIN, entete + "\n".join(lignes) + "\n")
+
+    if request.method == "POST":
+        try:
+            data = json.loads(request.body)
+        except Exception:
+            return JsonResponse({"ok": False, "erreur": "JSON invalide"}, status=400)
+        action = data.get("action", "")
+        lignes, _ = _lire_taches()
+
+        if action == "toggle":
+            idx = data.get("index")
+            if idx is None or not (0 <= idx < len(lignes)):
+                return JsonResponse({"ok": False, "erreur": "Index invalide"}, status=400)
+            if "- [ ]" in lignes[idx]:
+                lignes[idx] = lignes[idx].replace("- [ ]", "- [x]", 1)
+            elif "- [x]" in lignes[idx] or "- [X]" in lignes[idx]:
+                import re as r2
+                lignes[idx] = r2.sub(r'- \[[xX]\]', '- [ ]', lignes[idx], count=1)
+            _ecrire_lignes(lignes)
+
+        elif action == "ajouter":
+            texte = (data.get("texte") or "").strip()
+            if not texte:
+                return JsonResponse({"ok": False, "erreur": "Texte vide"}, status=400)
+            # Chercher la dernière ligne non vide pour insérer juste après
+            lignes.append(f"- [ ] {texte}")
+            _ecrire_lignes(lignes)
+
+        elif action == "supprimer":
+            idx = data.get("index")
+            if idx is None or not (0 <= idx < len(lignes)):
+                return JsonResponse({"ok": False, "erreur": "Index invalide"}, status=400)
+            lignes.pop(idx)
+            _ecrire_lignes(lignes)
+        else:
+            return JsonResponse({"ok": False, "erreur": "Action inconnue"}, status=400)
+
+        # Relire pour retourner l'état à jour
+        _, taches = _lire_taches()
+        return JsonResponse({"ok": True, "taches": taches,
+                             "nb_total": len(taches),
+                             "nb_faites": sum(1 for t in taches if t["cochee"])})
+
+    # GET
+    contenu_brut = adapter.lire_contenu(CHEMIN)
+    if not contenu_brut:
+        return JsonResponse({"ok": False, "etat": "absent", "taches": []})
+    _, taches = _lire_taches()
+    return JsonResponse({"ok": True, "etat": "ok", "taches": taches,
+                         "nb_total": len(taches),
+                         "nb_faites": sum(1 for t in taches if t["cochee"])})
 
 
 @login_required
 def api_voute_escalier(request):
-    """Lit Almanak/Escalier.md dans la voûte du pionnier."""
+    """Lit et met à jour Almanak/Escalier.md dans la voûte du pionnier.
+
+    GET  → {ok, contenu, intention} (intention = première ligne non vide du corps)
+    POST → {intention: "..."} → écrit l'intention dans le fichier
+    """
+    CHEMIN = "Almanak/Escalier.md"
     profile = _profil(request.user)
     if not profile.nc_username:
         return JsonResponse({"ok": False, "etat": "non_liee"})
     adapter = VouteAdapter(profile)
-    contenu = adapter.lire_contenu("Almanak/Escalier.md")
+
+    if request.method == "POST":
+        try:
+            data = json.loads(request.body)
+        except Exception:
+            return JsonResponse({"ok": False, "erreur": "JSON invalide"}, status=400)
+        intention = (data.get("intention") or "").strip()
+        if not intention:
+            return JsonResponse({"ok": False, "erreur": "Intention vide"}, status=400)
+        from datetime import date
+        contenu_nouveau = (
+            f"---\ntype: escalier\ncreated: {date.today().isoformat()}\n---\n\n"
+            f"# La UNE chose aujourd'hui\n\n{intention}\n"
+        )
+        ok = adapter.ecrire(CHEMIN, contenu_nouveau)
+        return JsonResponse({"ok": ok, "intention": intention if ok else ""})
+
+    # GET
+    contenu = adapter.lire_contenu(CHEMIN)
     if not contenu:
-        return JsonResponse({"ok": False, "etat": "absent", "message": "Pas encore d'Escalier."})
+        return JsonResponse({"ok": False, "etat": "absent", "intention": "", "contenu": ""})
     corps = contenu
     if contenu.startswith("---"):
         fin = contenu.find("---", 3)
         if fin != -1:
             corps = contenu[fin + 3:].lstrip("\n")
-    return JsonResponse({"ok": True, "etat": "ok", "contenu": corps})
+    # Extraire la première ligne non vide et non-titre comme "intention"
+    intention = ""
+    for ligne in corps.splitlines():
+        ligne = ligne.strip()
+        if ligne and not ligne.startswith("#"):
+            intention = ligne
+            break
+    return JsonResponse({"ok": True, "etat": "ok", "contenu": corps, "intention": intention})
 
 
 def mes_droits(request):
