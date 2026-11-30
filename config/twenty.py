@@ -3,7 +3,11 @@ Pont Almanak → Twenty CRM (crm.neovillage.org).
 
 Chaque pionnier inscrit devient une Person dans Twenty (upsert par courriel) :
   - à la création du compte : statut d'onboarding « en cours », étiquette Pionnier ;
-  - à la fin de l'onboarding : statut « complété », ville = village.
+  - à la fin de l'onboarding : statut « complété » ;
+  - à chaque fois : contexte public tiré du profil (lien du profil, Portrait, village,
+    résumé de ce que le pionnier a rendu public — Q701). Rien de privé.
+Les champs ceQueLonSait, ceQuElleSaitDeNous et commentLaider sont remplis par l'équipe
+dans Twenty : le pont ne les envoie jamais.
 
 Le jeton vient de la variable d'environnement TWENTY_API_KEY (/etc/almanak/almanak.env).
 Sans jeton, le pont ne fait rien. L'appel part dans un fil d'arrière-plan :
@@ -13,6 +17,8 @@ Champs personnalisés à créer dans Twenty (objet People) :
   - statutOnboarding : Select, options EN_COURS et COMPLETE
   - etiquettes       : Multi-select, option PIONNIER
   - ville            : Texte (ce Twenty n'a pas de champ city sur People)
+  - profilAlmanak, portraitAlmanak : Liens ; resumeAlmanak : Texte
+  - ceQueLonSait, ceQuElleSaitDeNous, commentLaider : Texte (équipe)
 Créés le 29/11/26. Si Twenty refuse un champ personnalisé, on renvoie
 les champs de base seulement (nom, courriel) et on le note au journal.
 """
@@ -70,33 +76,81 @@ def _envoyer(methode, chemin, base, perso):
     return r
 
 
-def synchroniser_maintenant(user, statut, village=""):
-    """Upsert synchrone de la Person liée à `user`. Ne lève jamais d'exception."""
+ALMANAK_URL = "https://almanak.neovillage.org"
+PORTRAITS_URL = "https://neovillage.org/portraits/"
+
+# Champs que l'équipe remplit à la main dans Twenty : le pont ne les envoie jamais.
+CHAMPS_EQUIPE = ("ceQueLonSait", "ceQuElleSaitDeNous", "commentLaider")
+
+
+def _lien(url, label):
+    return {"primaryLinkUrl": url, "primaryLinkLabel": label}
+
+
+def _resume_public(profile):
+    """Ce que le pionnier a rendu public sur sa page (Q701) — jamais ses champs privés."""
+    lignes = []
+    for libelle, valeur in (
+        ("Bio", profile.bio_courte),
+        ("Offre", profile.offre_culturelle),
+        ("Casquettes", profile.casquettes),
+        ("Spécialités", profile.specialites),
+        ("Peut enseigner", profile.peut_enseigner),
+    ):
+        valeur = (valeur or "").strip()
+        if valeur:
+            lignes.append(f"{libelle} : {valeur}")
+    return "\n".join(lignes)
+
+
+def _a_un_portrait(profile):
+    """Mêmes conditions que l'API /api/portraits/ qui alimente neovillage.org/portraits."""
+    return bool(profile.onboarding_etape >= 2 and profile.village and profile.bio_courte and profile.photo)
+
+
+def contexte_public(user):
+    """Champs Twenty tirés du profil Almanak (Almanak reste la source unique)."""
+    profile = getattr(user, "profile", None)
+    if profile is None:
+        return {}
+    ctx = {"profilAlmanak": _lien(f"{ALMANAK_URL}/p/{user.username}/", "Profil Almanak")}
+    if profile.village:
+        ctx["ville"] = profile.village
+    ctx["resumeAlmanak"] = _resume_public(profile)
+    if _a_un_portrait(profile):
+        ctx["portraitAlmanak"] = _lien(PORTRAITS_URL, "Portrait sur neovillage.org")
+    return ctx
+
+
+def synchroniser_maintenant(user, statut=None):
+    """Upsert synchrone de la Person liée à `user`. Ne lève jamais d'exception.
+
+    statut : EN_COURS, COMPLETE, ou None pour ne mettre à jour que le contexte public.
+    """
     if not TWENTY_API_KEY or not user.email:
         return
     try:
         existante = _chercher_par_courriel(user.email)
-        perso = {"statutOnboarding": statut}
+        perso = contexte_public(user)
+        if statut:
+            perso["statutOnboarding"] = statut
         if existante is None:
+            profile = getattr(user, "profile", None)
+            nom = (profile.nom_artiste if profile and profile.nom_artiste else "") or user.first_name or user.username
             base = {
-                "name": {"firstName": user.first_name or user.username, "lastName": user.last_name or ""},
+                "name": {"firstName": nom, "lastName": user.last_name or ""},
                 "emails": {"primaryEmail": user.email},
             }
-            if village:
-                perso["ville"] = village
             perso["etiquettes"] = [ETIQUETTE]
             _envoyer("POST", "people", base, perso)
         else:
-            # Personne déjà connue du CRM : on ne touche ni à son nom ni à ses données,
-            # on ajoute seulement l'étiquette, le statut, et la ville si elle manque.
-            base = {}
-            if village and not existante.get("ville"):
-                perso["ville"] = village
+            # Personne déjà connue du CRM : on ne touche ni à son nom ni aux notes de l'équipe ;
+            # on ajoute l'étiquette et on rafraîchit ce qui vient d'Almanak.
             etiquettes = list(existante.get("etiquettes") or [])
             if ETIQUETTE not in etiquettes:
                 etiquettes.append(ETIQUETTE)
             perso["etiquettes"] = etiquettes
-            _envoyer("PATCH", f"people/{existante['id']}", base, perso)
+            _envoyer("PATCH", f"people/{existante['id']}", {}, perso)
     except requests.RequestException as exc:
         if getattr(exc, "response", None) is not None and exc.response.status_code == 401:
             logger.error("Twenty : jeton refusé (401). Le pont reste inactif tant qu'il n'est pas remplacé.")
@@ -104,8 +158,8 @@ def synchroniser_maintenant(user, statut, village=""):
             logger.warning("Twenty : synchronisation de %s impossible : %s", user.username, exc)
 
 
-def synchroniser_pionnier(user, statut, village=""):
+def synchroniser_pionnier(user, statut=None):
     """Lance l'upsert en arrière-plan : la page du pionnier n'attend jamais le CRM."""
     if not TWENTY_API_KEY or not user.email:
         return
-    threading.Thread(target=synchroniser_maintenant, args=(user, statut, village), daemon=True).start()
+    threading.Thread(target=synchroniser_maintenant, args=(user, statut), daemon=True).start()

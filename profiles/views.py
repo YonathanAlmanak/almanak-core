@@ -256,7 +256,7 @@ def onboarding(request):
                 contenu = _profil_vers_md(profile)
                 VouteAdapter(profile).ecrire("Almanak/2-Projects/Mon profil Almanak.md", contenu)
             from config.twenty import synchroniser_pionnier, COMPLETE
-            synchroniser_pionnier(request.user, COMPLETE, village=profile.village)
+            synchroniser_pionnier(request.user, COMPLETE)
             return redirect("/bienvenue/")
         return redirect(f"/onboarding/?etape={prochaine}")
 
@@ -907,6 +907,8 @@ def reglages(request):
             profile.carrousel_sources = [s for s in request.POST.getlist("carrousel_sources") if s in sources_valides]
             profile.save()
             _ecrire_alma_contexte(request.user)
+            from config.twenty import synchroniser_pionnier
+            synchroniser_pionnier(request.user)
             flash.success(request, "Profil d'artiste enregistré.")
             return redirect("/reglages/?section=agence")
 

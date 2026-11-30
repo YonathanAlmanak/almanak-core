@@ -260,14 +260,19 @@ def _reponse(code=200, donnees=None):
 @mock.patch("config.twenty.TWENTY_API_KEY", "jeton-de-test")
 class TwentyPontTest(TestCase):
     def setUp(self):
+        from profiles.models import UserProfile
         self.user = User.objects.create_user("lea", "lea@exemple.org", "x", first_name="Léa")
+        self.profile, _ = UserProfile.objects.get_or_create(user=self.user)
+
+    def _brancher(self, req, personnes, *reponses):
+        req.RequestException = _requests.RequestException
+        req.get.return_value = _reponse(200, {"data": {"people": personnes}})
+        req.request.side_effect = list(reponses)
 
     @mock.patch("config.twenty.requests")
     def test_cree_person_si_courriel_inconnu(self, req):
         from config.twenty import synchroniser_maintenant, EN_COURS
-        req.get.return_value = _reponse(200, {"data": {"people": []}})
-        req.request.return_value = _reponse(201)
-        req.RequestException = _requests.RequestException
+        self._brancher(req, [], _reponse(201))
         synchroniser_maintenant(self.user, EN_COURS)
         methode, url = req.request.call_args.args[:2]
         corps = req.request.call_args.kwargs["json"]
@@ -277,35 +282,73 @@ class TwentyPontTest(TestCase):
         self.assertEqual(corps["name"]["firstName"], "Léa")
         self.assertEqual(corps["statutOnboarding"], "EN_COURS")
         self.assertEqual(corps["etiquettes"], ["PIONNIER"])
+        self.assertEqual(corps["profilAlmanak"]["primaryLinkUrl"], "https://almanak.neovillage.org/p/lea/")
 
     @mock.patch("config.twenty.requests")
-    def test_met_a_jour_sans_doublon_ni_ecraser_le_nom(self, req):
-        from config.twenty import synchroniser_maintenant, COMPLETE
-        existante = {"id": "abc", "ville": "", "etiquettes": ["AMI"]}
-        req.get.return_value = _reponse(200, {"data": {"people": [existante]}})
-        req.request.return_value = _reponse(200)
-        req.RequestException = _requests.RequestException
-        synchroniser_maintenant(self.user, COMPLETE, village="Saint-Adrien")
+    def test_nom_d_artiste_prioritaire_a_la_creation(self, req):
+        from config.twenty import synchroniser_maintenant
+        self.profile.nom_artiste = "Léa la luthière"
+        self.profile.save()
+        self._brancher(req, [], _reponse(201))
+        synchroniser_maintenant(self.user)
+        self.assertEqual(req.request.call_args.kwargs["json"]["name"]["firstName"], "Léa la luthière")
+
+    @mock.patch("config.twenty.requests")
+    def test_met_a_jour_sans_doublon_ni_toucher_nom_ni_notes_equipe(self, req):
+        from config.twenty import synchroniser_maintenant, COMPLETE, CHAMPS_EQUIPE
+        self.profile.village = "Saint-Adrien"
+        self.profile.save()
+        self._brancher(req, [{"id": "abc", "etiquettes": ["AMI"], "commentLaider": "Un local"}], _reponse(200))
+        synchroniser_maintenant(self.user, COMPLETE)
         methode, url = req.request.call_args.args[:2]
         corps = req.request.call_args.kwargs["json"]
         self.assertEqual(methode, "PATCH")
         self.assertTrue(url.endswith("/rest/people/abc"))
         self.assertNotIn("name", corps)
+        for champ in CHAMPS_EQUIPE:
+            self.assertNotIn(champ, corps)
         self.assertEqual(corps["ville"], "Saint-Adrien")
         self.assertEqual(corps["statutOnboarding"], "COMPLETE")
         self.assertEqual(corps["etiquettes"], ["AMI", "PIONNIER"])
 
     @mock.patch("config.twenty.requests")
-    def test_repli_sur_champs_de_base_si_champs_perso_absents(self, req):
+    def test_resume_public_seulement_jamais_le_prive(self, req):
+        from config.twenty import synchroniser_maintenant
+        self.profile.bio_courte = "Luthière des Laurentides"
+        self.profile.offre_culturelle = "Ateliers de lutherie"
+        self.profile.casquettes = "Artiste, Mère"
+        self.profile.saboteur = "SECRET-SABOTEUR"
+        self.profile.passions = "PASSIONS-PRIVEES"
+        self.profile.save()
+        self._brancher(req, [], _reponse(201))
+        synchroniser_maintenant(self.user)
+        corps = req.request.call_args.kwargs["json"]
+        self.assertIn("Bio : Luthière des Laurentides", corps["resumeAlmanak"])
+        self.assertIn("Offre : Ateliers de lutherie", corps["resumeAlmanak"])
+        self.assertIn("Casquettes : Artiste, Mère", corps["resumeAlmanak"])
+        texte = str(corps)
+        self.assertNotIn("SECRET-SABOTEUR", texte)
+        self.assertNotIn("PASSIONS-PRIVEES", texte)
+        self.assertNotIn("statutOnboarding", corps)  # statut=None : on ne change pas l'étape
+        self.assertNotIn("portraitAlmanak", corps)    # pas de photo : pas de Portrait
+
+    def test_portrait_selon_les_conditions_de_api_portraits(self):
+        from config.twenty import _a_un_portrait
+        self.profile.onboarding_etape = 8
+        self.profile.village = "Saint-Adrien"
+        self.profile.bio_courte = "Bio"
+        self.assertFalse(_a_un_portrait(self.profile))
+        self.profile.photo = "photos/lea.jpg"
+        self.assertTrue(_a_un_portrait(self.profile))
+
+    @mock.patch("config.twenty.requests")
+    def test_repli_sur_nom_et_courriel_si_champs_perso_refuses(self, req):
         from config.twenty import synchroniser_maintenant, EN_COURS
-        req.get.return_value = _reponse(200, {"data": {"people": []}})
-        req.request.side_effect = [_reponse(400), _reponse(201)]
-        req.RequestException = _requests.RequestException
+        self._brancher(req, [], _reponse(400), _reponse(201))
         synchroniser_maintenant(self.user, EN_COURS)
         self.assertEqual(req.request.call_count, 2)
         corps = req.request.call_args.kwargs["json"]
-        self.assertNotIn("statutOnboarding", corps)
-        self.assertEqual(corps["emails"]["primaryEmail"], "lea@exemple.org")
+        self.assertEqual(set(corps), {"name", "emails"})
 
     @mock.patch("config.twenty.requests")
     def test_crm_injoignable_ne_leve_rien(self, req):
@@ -323,14 +366,17 @@ class TwentyPontTest(TestCase):
         req.request.assert_not_called()
 
     def test_fin_onboarding_declenche_statut_complete(self):
-        from profiles.models import UserProfile
         self.client.force_login(self.user)
-        profile, _ = UserProfile.objects.get_or_create(user=self.user)
-        profile.onboarding_etape = 7
-        profile.village = "Saint-Adrien"
-        profile.save()
+        self.profile.onboarding_etape = 7
+        self.profile.save()
         with mock.patch("config.twenty.synchroniser_pionnier") as s:
             self.client.post("/onboarding/", {"etape": "8"})
         s.assert_called_once()
         self.assertEqual(s.call_args.args[1], "COMPLETE")
-        self.assertEqual(s.call_args.kwargs["village"], "Saint-Adrien")
+
+    def test_reglages_agence_rafraichit_le_contexte(self):
+        self.client.force_login(self.user)
+        with mock.patch("config.twenty.synchroniser_pionnier") as s,              mock.patch("profiles.views._ecrire_alma_contexte"):
+            self.client.post("/reglages/", {"section": "agence", "casquettes": "Artiste"})
+        s.assert_called_once()
+        self.assertEqual(len(s.call_args.args), 1)  # pas de statut : contexte seulement
