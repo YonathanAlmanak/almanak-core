@@ -12,8 +12,9 @@ un CRM lent ou en panne ne bloque jamais l'inscription d'un pionnier.
 Champs personnalisés à créer dans Twenty (objet People) :
   - statutOnboarding : Select, options EN_COURS et COMPLETE
   - etiquettes       : Multi-select, option PIONNIER
-Tant qu'ils n'existent pas, Twenty refuse la requête : on renvoie alors
-les champs de base seulement (nom, courriel, ville) et on le note au journal.
+  - ville            : Texte (ce Twenty n'a pas de champ city sur People)
+Créés le 29/11/26. Si Twenty refuse un champ personnalisé, on renvoie
+les champs de base seulement (nom, courriel) et on le note au journal.
 """
 
 import logging
@@ -82,15 +83,15 @@ def synchroniser_maintenant(user, statut, village=""):
                 "emails": {"primaryEmail": user.email},
             }
             if village:
-                base["city"] = village
+                perso["ville"] = village
             perso["etiquettes"] = [ETIQUETTE]
             _envoyer("POST", "people", base, perso)
         else:
             # Personne déjà connue du CRM : on ne touche ni à son nom ni à ses données,
             # on ajoute seulement l'étiquette, le statut, et la ville si elle manque.
             base = {}
-            if village and not existante.get("city"):
-                base["city"] = village
+            if village and not existante.get("ville"):
+                perso["ville"] = village
             etiquettes = list(existante.get("etiquettes") or [])
             if ETIQUETTE not in etiquettes:
                 etiquettes.append(ETIQUETTE)

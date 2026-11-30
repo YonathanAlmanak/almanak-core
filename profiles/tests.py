@@ -281,7 +281,7 @@ class TwentyPontTest(TestCase):
     @mock.patch("config.twenty.requests")
     def test_met_a_jour_sans_doublon_ni_ecraser_le_nom(self, req):
         from config.twenty import synchroniser_maintenant, COMPLETE
-        existante = {"id": "abc", "city": "", "etiquettes": ["AMI"]}
+        existante = {"id": "abc", "ville": "", "etiquettes": ["AMI"]}
         req.get.return_value = _reponse(200, {"data": {"people": [existante]}})
         req.request.return_value = _reponse(200)
         req.RequestException = _requests.RequestException
@@ -291,7 +291,7 @@ class TwentyPontTest(TestCase):
         self.assertEqual(methode, "PATCH")
         self.assertTrue(url.endswith("/rest/people/abc"))
         self.assertNotIn("name", corps)
-        self.assertEqual(corps["city"], "Saint-Adrien")
+        self.assertEqual(corps["ville"], "Saint-Adrien")
         self.assertEqual(corps["statutOnboarding"], "COMPLETE")
         self.assertEqual(corps["etiquettes"], ["AMI", "PIONNIER"])
 
