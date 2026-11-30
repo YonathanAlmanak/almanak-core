@@ -1,3 +1,134 @@
-from django.test import TestCase
+import json
+import tempfile
+from datetime import timedelta
+from pathlib import Path
 
-# Create your tests here.
+from django.contrib.auth.models import User
+from django.test import TestCase, override_settings
+from django.utils import timezone
+
+from profiles.models import UserProfile
+
+from .models import NouvelleMunicipale as N, semaine_iso
+
+JETON = "jeton-de-test"
+_dossier = tempfile.mkdtemp()
+_fichier_jeton = Path(_dossier) / ".admin_token"
+_fichier_jeton.write_text(JETON)
+
+
+def _usager(nom, role):
+    u = User.objects.create_user(nom, password="x")
+    profil, _ = UserProfile.objects.get_or_create(user=u)
+    profil.role = role
+    profil.save()
+    return u
+
+
+def _nouvelle(**kw):
+    valeurs = {"url": "https://mrcmatawinie.org/a", "titre": "Budget 2027", "emetteur": "MRC de Matawinie", "mrc": "Matawinie"}
+    valeurs.update(kw)
+    return N.objects.create(**valeurs)
+
+
+@override_settings(ALMANAK_ADMIN_TOKEN_FILE=str(_fichier_jeton))
+class ImportTest(TestCase):
+    def _importer(self, nouvelles, jeton=JETON):
+        return self.client.post("/api/revue/importer/", data=json.dumps({"nouvelles": nouvelles}),
+                                content_type="application/json", HTTP_X_ADMIN_TOKEN=jeton)
+
+    def test_refuse_sans_jeton(self):
+        self.assertEqual(self._importer([], jeton="mauvais").status_code, 403)
+
+    def test_import_puis_doublon_ignore(self):
+        item = {"url": "https://sutton.ca/x", "titre": "Collecte", "emetteur": "Ville de Sutton", "date_publication": "2026-11-28"}
+        r = self._importer([item]).json()
+        self.assertEqual((r["creees"], r["ignorees"]), (1, 0))
+        r = self._importer([item, {"url": "", "titre": "sans url"}]).json()
+        self.assertEqual((r["creees"], r["ignorees"], r["rejetees"]), (0, 1, 1))
+        self.assertEqual(N.objects.get().date_publication.isoformat(), "2026-11-28")
+
+    def test_doublon_ne_touche_pas_au_tri(self):
+        _nouvelle(url="https://sutton.ca/x", statut=N.ECARTEE)
+        self._importer([{"url": "https://sutton.ca/x", "titre": "Nouveau titre", "emetteur": "Sutton"}])
+        n = N.objects.get()
+        self.assertEqual((n.statut, n.titre), (N.ECARTEE, "Budget 2027"))
+
+
+@override_settings(ALMANAK_ADMIN_TOKEN_FILE=str(_fichier_jeton))
+class PageRevueTest(TestCase):
+    def setUp(self):
+        self.membre = _usager("membre", UserProfile.MEMBER)
+        self.admin = _usager("admin", UserProfile.ADMIN)
+        self.super = _usager("super", UserProfile.SUPERADMIN)
+        self.n = _nouvelle()
+
+    def test_membre_refuse(self):
+        self.client.force_login(self.membre)
+        r = self.client.get("/revue/")
+        self.assertRedirects(r, "/profil/", fetch_redirect_response=False)
+
+    def test_anonyme_vers_connexion(self):
+        self.assertRedirects(self.client.get("/revue/"), "/connexion/", fetch_redirect_response=False)
+
+    def test_admin_voit_et_garde(self):
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get("/revue/"), "Budget 2027")
+        self.client.post(f"/revue/{self.n.pk}/decider/", {"action": "garder", "resume_village": "Hausse de 2 %.", "semaine": "2026-W49"})
+        self.n.refresh_from_db()
+        self.assertEqual((self.n.statut, self.n.semaine, self.n.cure_par), (N.RETENUE, "2026-W49", self.admin))
+        self.assertEqual(self.n.resume_village, "Hausse de 2 %.")
+
+    def test_admin_ne_peut_pas_valider(self):
+        self.client.force_login(self.admin)
+        self.client.post(f"/revue/{self.n.pk}/decider/", {"action": "garder", "semaine": "2026-W49"})
+        self.client.post("/revue/valider/", {"semaine": "2026-W49"})
+        self.n.refresh_from_db()
+        self.assertFalse(self.n.validee)
+
+    def test_superadmin_valide(self):
+        self.client.force_login(self.super)
+        self.client.post(f"/revue/{self.n.pk}/decider/", {"action": "garder", "semaine": "2026-W49"})
+        self.client.post("/revue/valider/", {"semaine": "2026-W49"})
+        self.n.refresh_from_db()
+        self.assertTrue(self.n.validee)
+
+    def test_remettre_annule_validation(self):
+        self.n.statut, self.n.semaine, self.n.validee = N.RETENUE, "2026-W49", True
+        self.n.save()
+        self.client.force_login(self.admin)
+        self.client.post(f"/revue/{self.n.pk}/decider/", {"action": "remettre", "semaine": "2026-W49"})
+        self.n.refresh_from_db()
+        self.assertEqual((self.n.statut, self.n.semaine, self.n.validee), (N.A_TRIER, "", False))
+
+
+@override_settings(ALMANAK_ADMIN_TOKEN_FILE=str(_fichier_jeton))
+class ExportSemaineTest(TestCase):
+    def _get(self, semaine="2026-W49"):
+        return self.client.get(f"/api/revue/semaine/{semaine}/", HTTP_X_ADMIN_TOKEN=JETON).json()
+
+    def test_seulement_validees(self):
+        _nouvelle(url="https://a.ca/1", statut=N.RETENUE, semaine="2026-W49", validee=False)
+        self.assertEqual(self._get()["nouvelles"], [])
+        N.objects.update(validee=True)
+        self.assertEqual(len(self._get()["nouvelles"]), 1)
+
+    def test_ecartee_et_autre_semaine_exclues(self):
+        _nouvelle(url="https://a.ca/1", statut=N.ECARTEE, semaine="2026-W49", validee=True)
+        _nouvelle(url="https://a.ca/2", statut=N.RETENUE, semaine="2026-W48", validee=True)
+        self.assertEqual(self._get()["nouvelles"], [])
+
+    def test_embargo_futur_retenu(self):
+        _nouvelle(url="https://a.ca/1", statut=N.RETENUE, semaine="2026-W49", validee=True,
+                  embargo=timezone.now() + timedelta(days=2))
+        r = self._get()
+        self.assertEqual((r["nouvelles"], r["sous_embargo"]), ([], 1))
+
+    def test_refuse_sans_jeton(self):
+        self.assertEqual(self.client.get("/api/revue/semaine/2026-W49/").status_code, 403)
+
+    def test_compte_a_trier(self):
+        _nouvelle(url="https://a.ca/1")
+        r = self.client.get("/api/revue/a-trier/", HTTP_X_ADMIN_TOKEN=JETON).json()
+        self.assertEqual(r["a_trier"], 1)
+        self.assertEqual(r["semaine"], semaine_iso())

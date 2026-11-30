@@ -23,6 +23,9 @@ from accounts.auth import (
     NouveauMotDePasseView, MotDePasseChangeView,
     temp_pass_valide, lien_reinitialisation, trouver_comptes,
 )
+from territories.views import (
+    revue, revue_decider, revue_valider, api_importer, api_semaine, api_a_trier,
+)
 from profiles.views import (
     profil, voutes, reglages, onboarding, profil_public,
     pionniers, mixer, messages, conversation, api_envoyer_message,
@@ -556,6 +559,13 @@ urlpatterns = [
     # Bienvenue (fin d'onboarding)
     path("bienvenue/", bienvenue, name="bienvenue"),
     # API événements
+    path("revue/", revue, name="revue"),
+    path("revue/<int:pk>/decider/", revue_decider, name="revue_decider"),
+    path("revue/valider/", revue_valider, name="revue_valider"),
+    path("api/revue/importer/", api_importer),
+    path("api/revue/a-trier/", api_a_trier),
+    path("api/revue/semaine/<str:semaine>/", api_semaine),
+
     path("api/evenements/", api_evenements),
     path("api/evenements/bruts/", api_evenements_bruts),
     path("api/evenements/approuver/<str:event_id>/", api_approuver),

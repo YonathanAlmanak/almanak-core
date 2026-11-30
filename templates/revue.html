@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Revue de presse municipale — Almanak{% endblock %}
+
+{% block extra_head %}
+<style>
+  .rv-entete { padding: 1.8rem 0 1.2rem; border-bottom: 1px solid var(--line); margin-bottom: 1.4rem; }
+  .rv-titre { font-family: "Fraunces", Georgia, serif; font-size: 1.7rem; font-weight: 600; margin: 0 0 .3rem; }
+  .rv-sous { color: var(--ink-soft); margin: 0; }
+  .rv-semaine { display: flex; gap: .5rem; align-items: center; margin-top: .9rem; flex-wrap: wrap; }
+  .rv-semaine input { padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 6px; width: 8.5rem; }
+  .rv-colonnes { display: grid; grid-template-columns: 3fr 2fr; gap: 1.6rem; align-items: start; }
+  @media (max-width: 860px) { .rv-colonnes { grid-template-columns: 1fr; } }
+  .rv-col h2 { font-size: 1.1rem; margin: 0 0 .8rem; }
+  .rv-mrc { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); margin: 1.2rem 0 .5rem; }
+  .rv-carte { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .9rem 1rem; margin-bottom: .7rem; }
+  .rv-carte h3 { font-size: 1rem; margin: 0 0 .25rem; line-height: 1.35; }
+  .rv-carte h3 a { color: var(--ink); text-decoration: none; }
+  .rv-carte h3 a:hover { text-decoration: underline; }
+  .rv-meta { font-size: .82rem; color: var(--ink-soft); margin-bottom: .5rem; }
+  .rv-extrait { font-size: .9rem; color: var(--ink-soft); margin: 0 0 .6rem; }
+  .rv-carte textarea { width: 100%; min-height: 4.2rem; padding: .5rem; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: .9rem; box-sizing: border-box; }
+  .rv-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .5rem; }
+  .rv-btn { border: 1px solid var(--line); background: var(--bg); border-radius: 6px; padding: .4rem .8rem; cursor: pointer; font: inherit; font-size: .88rem; }
+  .rv-btn.garder { background: var(--logo-vert, #2f6b3a); color: #fff; border-color: transparent; }
+  .rv-btn.valider { background: var(--logo-or, #b8862b); color: #fff; border-color: transparent; font-weight: 600; }
+  .rv-resume { font-size: .9rem; margin: .3rem 0 .4rem; }
+  .rv-etiquette { display: inline-block; font-size: .72rem; padding: .1rem .45rem; border-radius: 999px; background: var(--or-pale, #f6ecd6); margin-left: .3rem; }
+  .rv-vide { color: var(--ink-soft); font-style: italic; }
+  .rv-valide { color: var(--logo-vert, #2f6b3a); font-weight: 600; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="rv-entete">
+  <h1 class="rv-titre">Revue de presse municipale</h1>
+  <p class="rv-sous">Garder une nouvelle, c'est écrire en 2 ou 3 phrases ce qu'elle change pour les gens du village. On cite et on relie toujours l'original.</p>
+  <form class="rv-semaine" method="get" action="/revue/">
+    <label for="semaine">Semaine</label>
+    <input id="semaine" name="semaine" value="{{ semaine }}" pattern="\d{4}-W\d{2}">
+    <button class="rv-btn" type="submit">Afficher</button>
+  </form>
+</div>
+
+<div class="rv-colonnes">
+  <section class="rv-col">
+    <h2>À trier ({{ nb_a_trier }})</h2>
+    {% for mrc, items in a_trier %}
+      <div class="rv-mrc">{{ mrc }}</div>
+      {% for n in items %}
+      <article class="rv-carte">
+        <h3><a href="{{ n.url }}" target="_blank" rel="noopener">{{ n.titre }}</a></h3>
+        <div class="rv-meta">{{ n.emetteur }}{% if n.village and n.village != n.emetteur %} · {{ n.village }}{% endif %}{% if n.date_publication %} · {{ n.date_publication|date:"j F Y" }}{% endif %} · {{ n.get_source_type_display }}</div>
+        {% if n.extrait %}<p class="rv-extrait">{{ n.extrait|truncatechars:280 }}</p>{% endif %}
+        <form method="post" action="/revue/{{ n.pk }}/decider/">
+          {% csrf_token %}
+          <input type="hidden" name="semaine" value="{{ semaine }}">
+          <textarea name="resume_village" placeholder="Angle village : ce que ça change, comment participer (pour Garder)"></textarea>
+          <div class="rv-actions">
+            <button class="rv-btn garder" name="action" value="garder">Garder</button>
+            <button class="rv-btn" name="action" value="depeche">Proposer en dépêche</button>
+            <button class="rv-btn" name="action" value="ecarter">Écarter</button>
+          </div>
+        </form>
+      </article>
+      {% endfor %}
+    {% empty %}
+      <p class="rv-vide">Rien à trier pour l'instant.</p>
+    {% endfor %}
+  </section>
+
+  <section class="rv-col">
+    <h2>Revue de la semaine {{ semaine }} ({{ nb_retenues }})</h2>
+    {% if semaine_validee %}<p class="rv-valide">✓ Semaine validée : prête à générer pour neovillage.org.</p>{% endif %}
+    {% for mrc, items in retenues %}
+      <div class="rv-mrc">{{ mrc }}</div>
+      {% for n in items %}
+      <article class="rv-carte">
+        <h3><a href="{{ n.url }}" target="_blank" rel="noopener">{{ n.titre }}</a>{% if n.statut == "en_depeche" %}<span class="rv-etiquette">dépêche</span>{% endif %}</h3>
+        <div class="rv-meta">{{ n.emetteur }}{% if n.date_publication %} · {{ n.date_publication|date:"j F Y" }}{% endif %}{% if n.cure_par %} · gardée par {{ n.cure_par.first_name|default:n.cure_par.username }}{% endif %}</div>
+        {% if n.resume_village %}<p class="rv-resume">{{ n.resume_village }}</p>{% else %}<p class="rv-vide">Pas encore de résumé village.</p>{% endif %}
+        <form method="post" action="/revue/{{ n.pk }}/decider/">
+          {% csrf_token %}
+          <input type="hidden" name="semaine" value="{{ semaine }}">
+          <button class="rv-btn" name="action" value="remettre">Remettre à trier</button>
+        </form>
+      </article>
+      {% endfor %}
+    {% empty %}
+      <p class="rv-vide">Aucune nouvelle gardée cette semaine.</p>
+    {% endfor %}
+    {% if est_superadmin and nb_retenues and not semaine_validee %}
+    <form method="post" action="/revue/valider/" style="margin-top:1rem">
+      {% csrf_token %}
+      <input type="hidden" name="semaine" value="{{ semaine }}">
+      <button class="rv-btn valider" type="submit">Valider la semaine</button>
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
