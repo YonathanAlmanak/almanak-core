@@ -99,7 +99,7 @@ hr{border:none;border-top:1px solid #e0d8d0;margin:1.4rem 0}
   {# Étape 2 : créer le compte #}
   <div class="bonjour">
     <div class="bonjour-prenom">Bonjour, {{ prenom }} !</div>
-    <div class="bonjour-texte">Ton Bidoo est reconnu. Crée maintenant ton espace.</div>
+    <div class="bonjour-texte">Ton Bidoo est reconnu. {% if user_profile and user_profile.is_collaborateur %}Il ne reste que ton mot de passe temporaire.{% else %}Crée maintenant ton espace.{% endif %}</div>
   </div>
 
   {% if erreur %}
@@ -118,6 +118,10 @@ hr{border:none;border-top:1px solid #e0d8d0;margin:1.4rem 0}
       <span id="temp-pass-hint" style="font-size:.82rem;margin-top:.3rem;display:block"></span>
     </div>
 
+    {% if user_profile and user_profile.is_collaborateur %}
+    <p class="sous-titre">Tu es déjà collaborateur : ton compte, ton Portrait et ta voûte restent les mêmes. Ton Bidoo fait de toi un pionnier.</p>
+    <button type="submit" class="btn btn-or">Devenir pionnier →</button>
+    {% else %}
     <hr>
 
     <div class="champ">
@@ -139,6 +143,7 @@ hr{border:none;border-top:1px solid #e0d8d0;margin:1.4rem 0}
     </div>
 
     <button type="submit" class="btn btn-or">Créer mon espace →</button>
+    {% endif %}
   </form>
 {% endif %}
 

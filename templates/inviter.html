@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Inviter un collaborateur — Almanak{% endblock %}
+{% block extra_head %}
+<style>
+  .iv { max-width: 620px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  .iv h1 { font-family: "Fraunces", Georgia, serif; font-size: 1.7rem; margin: 0 0 .3rem; }
+  .iv-intro { color: var(--ink-soft); font-size: .9rem; line-height: 1.5; margin: 0 0 1.4rem; }
+  .iv-form { display: grid; gap: .8rem; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.2rem; }
+  .iv-form label { font-size: .85rem; font-weight: 600; display: block; margin-bottom: .3rem; }
+  .iv-form input { width: 100%; padding: .5rem .7rem; border: 1.5px solid var(--line); border-radius: 8px; font: inherit; }
+  .iv-btn { padding: .65rem 1.2rem; border: none; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; justify-self: start; }
+  .iv-liste { margin-top: 2rem; display: grid; gap: .6rem; }
+  .iv-item { padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  .iv-item.nouveau { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .iv-lien { display: flex; gap: .4rem; margin-top: .5rem; }
+  .iv-lien input { flex: 1; min-width: 0; font-size: .8rem; padding: .4rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  .iv-lien button { padding: 0 .8rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .iv-item small { color: var(--ink-soft); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="iv">
+  <h1>Inviter un collaborateur</h1>
+  <p class="iv-intro">Un artiste, un créateur ou un organisme qui veut apporter son offre culturelle au village, sans être pionnier (pas encore !). Il pourra bâtir son Portrait, répondre au Micro ouvert et parler au Parvis. Tu deviens son parrain : il pourra t'écrire.</p>
+
+  <form method="post" class="iv-form">
+    {% csrf_token %}
+    <div><label for="prenom">Prénom</label><input type="text" id="prenom" name="prenom" maxlength="60" required></div>
+    <div><label for="courriel">Courriel <small>(facultatif, pour préremplir son inscription)</small></label><input type="email" id="courriel" name="courriel"></div>
+    <button type="submit" class="iv-btn">Créer le lien</button>
+  </form>
+
+  {% if invitations %}
+  <div class="iv-liste">
+    {% for inv in invitations %}
+    <div class="iv-item {% if inv.pk == nouveau %}nouveau{% endif %}">
+      <strong>{{ inv.prenom }}</strong>
+      <small> · {{ inv.created|date:"j M Y" }} ·
+        {% if inv.utilisee_par %}inscrit : <a href="/p/{{ inv.utilisee_par.username }}/">{{ inv.utilisee_par.username }}</a>{% else %}en attente{% endif %}</small>
+      {% if not inv.utilisee_par %}
+      <div class="iv-lien">
+        <input type="text" readonly value="{{ inv.lien }}" id="lien-{{ inv.pk }}">
+        <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('lien-{{ inv.pk }}').value);this.textContent='Copié ✓'">Copier</button>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

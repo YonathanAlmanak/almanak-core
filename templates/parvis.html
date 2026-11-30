@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ salon.nom }} — Almanak{% endblock %}
+{% block extra_head %}
+<style>
+  .pv { max-width: 720px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  .pv-salons { display: flex; gap: .5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+  .pv-salon { padding: .3rem .9rem; border-radius: 999px; border: 1px solid var(--line); text-decoration: none; color: var(--ink-soft); font-size: .85rem; }
+  .pv-salon.actif { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .pv h1 { font-family: "Fraunces", Georgia, serif; font-size: 1.7rem; margin: 0 0 .2rem; }
+  .pv-desc { color: var(--ink-soft); font-size: .9rem; margin: 0 0 1.4rem; }
+  .pv-fil { display: flex; flex-direction: column; gap: .7rem; margin-bottom: 1.2rem; }
+  .pv-msg { display: flex; gap: .7rem; align-items: flex-start; }
+  .pv-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex-shrink: 0; background: var(--accent-soft); display: flex; align-items: center; justify-content: center; font-weight: 600; color: var(--ink-soft); }
+  .pv-bulle { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .6rem .9rem; flex: 1; min-width: 0; }
+  .pv-bulle.moi { border-color: var(--accent); }
+  .pv-meta { font-size: .75rem; color: var(--ink-soft); margin-bottom: .2rem; }
+  .pv-meta a { color: inherit; font-weight: 600; text-decoration: none; }
+  .pv-badge { font-size: .68rem; padding: .05rem .45rem; border-radius: 999px; border: 1px solid var(--line); margin-left: .3rem; }
+  .pv-corps { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .pv-form { display: flex; gap: .5rem; position: sticky; bottom: 0; background: var(--bg, #f5f0eb); padding: .6rem 0; }
+  .pv-form textarea { flex: 1; resize: vertical; min-height: 44px; padding: .55rem .8rem; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; }
+  .pv-form button { padding: 0 1.2rem; border: none; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+  .pv-vide { color: var(--ink-soft); font-style: italic; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="pv">
+  {% if salons|length > 1 %}
+  <nav class="pv-salons">
+    {% for s in salons %}<a class="pv-salon {% if s.pk == salon.pk %}actif{% endif %}" href="{% if s.slug == 'parvis' %}/parvis/{% else %}/parvis/{{ s.slug }}/{% endif %}">{{ s.nom }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+  <h1>{{ salon.nom }}</h1>
+  {% if salon.description %}<p class="pv-desc">{{ salon.description }}</p>{% endif %}
+
+  <div class="pv-fil">
+    {% for m in fil %}
+    <div class="pv-msg">
+      {% if m.auteur.profile.photo %}<img class="pv-avatar" src="{{ m.auteur.profile.photo.url }}" alt="">
+      {% else %}<div class="pv-avatar">{{ m.auteur.first_name|default:m.auteur.username|first|upper }}</div>{% endif %}
+      <div class="pv-bulle {% if m.auteur == user %}moi{% endif %}">
+        <div class="pv-meta">
+          <a href="/p/{{ m.auteur.username }}/">{{ m.auteur.profile.nom_artiste|default:m.auteur.first_name|default:m.auteur.username }}</a>
+          {% if m.auteur.profile.role == 'collaborateur' %}<span class="pv-badge">Collaborateur</span>{% endif %}
+          · {{ m.created|date:"j M, H:i" }}
+        </div>
+        <div class="pv-corps">{{ m.corps }}</div>
+      </div>
+    </div>
+    {% empty %}
+    <p class="pv-vide">Personne n'a encore parlé ici. Lance la conversation !</p>
+    {% endfor %}
+  </div>
+
+  <form method="post" class="pv-form">
+    {% csrf_token %}
+    <textarea name="corps" maxlength="2000" required placeholder="Écris au village…"></textarea>
+    <button type="submit">Envoyer</button>
+  </form>
+</div>
+<script>window.scrollTo(0, document.body.scrollHeight);</script>
+{% endblock %}

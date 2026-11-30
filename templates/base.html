@@ -231,11 +231,14 @@
   {% if user.is_authenticated %}
   <nav class="nav-tabs" aria-label="Navigation principale">
     <a href="/profil/"    class="nav-tab {% if request.resolver_match.url_name == 'profil'    %}active{% endif %}">Mon Almanak</a>
+    {% if not user_profile.is_collaborateur %}
     <a href="/pionniers/" class="nav-tab {% if request.resolver_match.url_name == 'pionniers' %}active{% endif %}">Pionniers</a>
+    {% endif %}
     <a href="/questions/" class="nav-tab {% if request.resolver_match.url_name == 'questions' or request.resolver_match.url_name == 'repondre_qdj' %}active{% endif %}">Questions</a>
+    <a href="/parvis/"    class="nav-tab {% if request.resolver_match.url_name == 'parvis' or request.resolver_match.url_name == 'salon' %}active{% endif %}">Le Parvis</a>
     <a href="/messages/"  class="nav-tab {% if request.resolver_match.url_name == 'messages' or request.resolver_match.url_name == 'conversation'  %}active{% endif %}">Messages</a>
     {% if user_profile.is_editeur %}
-    <a href="/revue/"     class="nav-tab {% if request.resolver_match.url_name == 'revue' or request.resolver_match.url_name == 'revue_tri' %}active{% endif %}">Revue</a>
+    <a href="/revue/"     class="nav-tab {% if request.resolver_match.url_name == 'revue' or request.resolver_match.url_name == 'revue_tri' or request.resolver_match.url_name == 'revue_contributions' %}active{% endif %}">Revue</a>
     {% endif %}
     <a href="/reglages/"  class="nav-tab {% if request.resolver_match.url_name == 'reglages'  %}active{% endif %}">Réglages</a>
   </nav>
@@ -255,6 +258,8 @@
     <span class="badge-pionnier badge-superadmin">Superadmin</span>
     {% elif user_profile.role == 'admin' %}
     <span class="badge-pionnier badge-admin">Admin</span>
+    {% elif user_profile.role == 'collaborateur' %}
+    <span class="badge-pionnier badge-collaborateur">Collaborateur</span>
     {% else %}
     <span class="badge-pionnier">Pionnier Néovillage</span>
     {% endif %}

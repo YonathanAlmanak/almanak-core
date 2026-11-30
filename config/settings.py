@@ -29,6 +29,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'profiles.middleware.CollaborateurMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'django_htmx.middleware.HtmxMiddleware',
@@ -137,3 +138,8 @@ if 'test' in sys.argv:
     SECURE_SSL_REDIRECT = False
     SESSION_COOKIE_SECURE = False
     CSRF_COOKIE_SECURE = False
+
+
+# Géolocalisation des villages (config/geocodage.py) : coupée pendant les tests.
+import sys as _sys
+GEOCODAGE_ACTIF = os.environ.get('GEOCODAGE_ACTIF', '1') == '1' and 'test' not in _sys.argv

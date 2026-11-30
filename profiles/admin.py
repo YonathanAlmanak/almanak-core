@@ -38,3 +38,30 @@ class QuestionVedetteAdmin(admin.ModelAdmin):
     list_display = ('question_texte', 'question_id', 'active', 'created')
     list_editable = ('active',)
     ordering = ('-created',)
+
+
+# ── Chantier collaborateur (30/11/26) ────────────────────────────────────────
+from .models import Invitation, OffreCulturelle, Salon, MessageSalon  # noqa: E402
+
+
+@admin.register(Invitation)
+class InvitationAdmin(admin.ModelAdmin):
+    list_display = ("prenom", "parrain", "created", "utilisee_par")
+    search_fields = ("prenom", "courriel", "parrain__username")
+
+
+@admin.register(OffreCulturelle)
+class OffreCulturelleAdmin(admin.ModelAdmin):
+    list_display = ("titre", "user", "type", "date", "publie")
+    list_filter = ("type", "publie")
+
+
+@admin.register(Salon)
+class SalonAdmin(admin.ModelAdmin):
+    list_display = ("nom", "slug", "acces")
+
+
+@admin.register(MessageSalon)
+class MessageSalonAdmin(admin.ModelAdmin):
+    list_display = ("salon", "auteur", "created")
+    list_filter = ("salon",)

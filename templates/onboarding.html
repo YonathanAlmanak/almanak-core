@@ -57,7 +57,7 @@
   <div class="ob-progression">
     <div class="ob-prog-label">
       <span class="ob-prog-texte">Ton profil</span>
-      <span class="ob-prog-pct">Question {{ etape }} sur {{ nb_questions }}</span>
+      <span class="ob-prog-pct">Question {{ numero }} sur {{ nb_questions }}</span>
     </div>
     <div class="ob-barre">
       <div class="ob-rempli" style="width:{{ progression }}%"></div>
@@ -65,7 +65,7 @@
   </div>
 
   <div class="ob-carte">
-    <p class="ob-etape-num">Étape {{ etape }} / {{ nb_questions }}</p>
+    <p class="ob-etape-num">Étape {{ numero }} / {{ nb_questions }}</p>
     <h1 class="ob-question">{{ question.label }}</h1>
     <p class="ob-aide">{{ question.aide }}</p>
 
@@ -81,7 +81,7 @@
       </div>
       <div class="ob-actions">
         <button type="submit" class="ob-btn">Continuer →</button>
-        <a href="/onboarding/?etape={{ etape|add:1 }}" class="ob-passer">Passer pour l'instant</a>
+        <a href="/onboarding/?etape={{ etape_suivante }}" class="ob-passer">Passer pour l'instant</a>
       </div>
     </form>
     <script>
@@ -112,7 +112,7 @@
       <textarea class="ob-textarea" name="{{ question.champ }}" placeholder="{{ question.aide }}">{{ valeur_courante }}</textarea>
       <div class="ob-actions">
         <button type="submit" class="ob-btn">Continuer →</button>
-        <a href="/onboarding/?etape={{ etape|add:1 }}" class="ob-passer">Passer pour l'instant</a>
+        <a href="/onboarding/?etape={{ etape_suivante }}" class="ob-passer">Passer pour l'instant</a>
       </div>
     </form>
 
@@ -127,8 +127,8 @@
              autofocus>
       <div class="ob-actions">
         <button type="submit" class="ob-btn">Continuer →</button>
-        {% if etape > 1 %}
-        <a href="/onboarding/?etape={{ etape|add:-1 }}" class="ob-passer">← Précédent</a>
+        {% if etape_precedente %}
+        <a href="/onboarding/?etape={{ etape_precedente }}" class="ob-passer">← Précédent</a>
         {% else %}
         <a href="/profil/" class="ob-passer">Revenir au tableau de bord</a>
         {% endif %}

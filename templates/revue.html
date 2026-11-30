@@ -43,6 +43,7 @@
     <input id="semaine" name="semaine" value="{{ semaine }}" pattern="\d{4}-W\d{2}">
     <button class="rv-btn" type="submit">Afficher</button>
   </form>
+  <p style="margin:.9rem 0 0"><a class="rv-onglet" href="/revue/contributions/">Pile « Contributions » des collaborateurs et pionniers →</a></p>
   <p style="margin:.9rem 0 0"><a class="rv-btn garder" style="text-decoration:none;display:inline-block" href="/revue/tri/?rubrique={{ rubrique }}">Trier à la carte (glisser) →</a></p>
   <nav class="rv-onglets" aria-label="Rubriques">
     {% for code, nom, n in onglets %}<a class="rv-onglet{% if code == rubrique %} actif{% endif %}" href="/revue/?semaine={{ semaine }}&rubrique={{ code }}">{{ nom }} ({{ n }})</a>{% endfor %}

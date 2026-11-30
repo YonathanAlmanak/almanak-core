@@ -178,9 +178,9 @@
 
   <!-- Navigation latérale -->
   <nav class="reglages-nav" aria-label="Sections des réglages">
-    <a href="/reglages/?section=ma_voute" class="reglages-nav-item {% if section_active == 'ma_voute' %}active{% endif %}">Ma voûte</a>
+    {% if not user_profile.is_collaborateur %}<a href="/reglages/?section=ma_voute" class="reglages-nav-item {% if section_active == 'ma_voute' %}active{% endif %}">Ma voûte</a>{% endif %}
     <a href="/reglages/?section=agence" class="reglages-nav-item {% if section_active == 'agence' %}active{% endif %}">Profil d'artiste</a>
-    <a href="/reglages/?section=widgets" class="reglages-nav-item {% if section_active == 'widgets' %}active{% endif %}">Mes widgets</a>
+    {% if not user_profile.is_collaborateur %}<a href="/reglages/?section=widgets" class="reglages-nav-item {% if section_active == 'widgets' %}active{% endif %}">Mes widgets</a>{% endif %}
     <a href="/reglages/?section=motdepasse" class="reglages-nav-item {% if section_active == 'motdepasse' %}active{% endif %}">Mot de passe</a>
     <a href="/mes-droits/" class="reglages-nav-item" style="color:var(--ink-soft);font-size:.82rem;">Mes droits →</a>
   </nav>
@@ -474,6 +474,24 @@
           <input type="checkbox" name="widgets" value="calendrier" {% if 'calendrier' not in wc %}checked{% endif %}>
           <span class="widget-toggle-nom">Calendrier</span>
           <span class="widget-toggle-desc">Tes événements du mois — synchronise n'importe quel calendrier iCal (Google, Apple, Outlook).</span>
+        </label>
+
+        <label class="widget-toggle {% if 'parvis' not in wc %}active{% endif %}">
+          <input type="checkbox" name="widgets" value="parvis" {% if 'parvis' not in wc %}checked{% endif %}>
+          <span class="widget-toggle-nom">Le Parvis</span>
+          <span class="widget-toggle-desc">Le salon général du village : pionniers et collaborateurs.</span>
+        </label>
+
+        <label class="widget-toggle {% if 'offre' not in wc %}active{% endif %}">
+          <input type="checkbox" name="widgets" value="offre" {% if 'offre' not in wc %}checked{% endif %}>
+          <span class="widget-toggle-nom">Mon offre</span>
+          <span class="widget-toggle-desc">Tes offres culturelles (ateliers, spectacles, services) affichées sur ton Portrait.</span>
+        </label>
+
+        <label class="widget-toggle {% if 'mes-collaborateurs' not in wc %}active{% endif %}">
+          <input type="checkbox" name="widgets" value="mes-collaborateurs" {% if 'mes-collaborateurs' not in wc %}checked{% endif %}>
+          <span class="widget-toggle-nom">Mes collaborateurs</span>
+          <span class="widget-toggle-desc">Les personnes que tu as invitées et tes liens d'invitation.</span>
         </label>
 
       </div>

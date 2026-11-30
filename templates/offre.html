@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Mon offre — Almanak{% endblock %}
+{% block extra_head %}
+<style>
+  .of { max-width: 640px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  .of h1 { font-family: "Fraunces", Georgia, serif; font-size: 1.7rem; margin: 0 0 .3rem; }
+  .of-intro { color: var(--ink-soft); font-size: .9rem; margin: 0 0 1.4rem; }
+  .of-form { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.2rem; display: grid; gap: .9rem; }
+  .of-form label { font-size: .85rem; font-weight: 600; display: block; margin-bottom: .3rem; }
+  .of-form input[type=text], .of-form input[type=date], .of-form select, .of-form textarea { width: 100%; padding: .5rem .7rem; border: 1.5px solid var(--line); border-radius: 8px; font: inherit; background: #fff; }
+  .of-ligne { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+  .of-case { display: flex; gap: .5rem; align-items: center; font-size: .9rem; }
+  .of-btn { padding: .65rem 1.2rem; border: none; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; justify-self: start; }
+  .of-liste { margin-top: 2rem; display: grid; gap: .6rem; }
+  .of-item { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .7rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  .of-item small { color: var(--ink-soft); }
+  @media (max-width: 520px) { .of-ligne { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="of">
+  <h1>{% if a_modifier %}Modifier mon offre{% else %}Mon offre culturelle{% endif %}</h1>
+  <p class="of-intro">Un atelier, un spectacle, un service, une œuvre : ce que tu offres au village. Coche « Publier » pour l'afficher sur ton Portrait.</p>
+
+  <form method="post" enctype="multipart/form-data" class="of-form">
+    {% csrf_token %}
+    {% if a_modifier %}<input type="hidden" name="id" value="{{ a_modifier.pk }}">{% endif %}
+    <div><label for="titre">Titre</label><input type="text" id="titre" name="titre" maxlength="150" required value="{{ a_modifier.titre|default:'' }}"></div>
+    <div class="of-ligne">
+      <div><label for="type">Type</label>
+        <select id="type" name="type">
+          {% for v, l in types %}<option value="{{ v }}" {% if a_modifier.type == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select>
+      </div>
+      <div><label for="date">Date <small>(facultatif)</small></label><input type="date" id="date" name="date" value="{{ a_modifier.date|date:'Y-m-d' }}"></div>
+    </div>
+    <div><label for="description">Description</label><textarea id="description" name="description" rows="4" maxlength="3000">{{ a_modifier.description|default:'' }}</textarea></div>
+    <div class="of-ligne">
+      <div><label for="lieu">Lieu</label><input type="text" id="lieu" name="lieu" maxlength="150" value="{{ a_modifier.lieu|default:'' }}"></div>
+      <div><label for="prix">Prix</label><input type="text" id="prix" name="prix" maxlength="60" placeholder="ex : 25 $, contribution volontaire" value="{{ a_modifier.prix|default:'' }}"></div>
+    </div>
+    <div><label for="image">Image <small>(JPEG, PNG ou WebP, 5 Mo max)</small></label><input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp"></div>
+    <label class="of-case"><input type="checkbox" name="publie" {% if a_modifier.publie %}checked{% endif %}> Publier sur mon Portrait</label>
+    <button type="submit" class="of-btn">Enregistrer</button>
+  </form>
+
+  {% if offres %}
+  <div class="of-liste">
+    {% for o in offres %}
+    <div class="of-item">
+      <div><strong>{{ o.titre }}</strong><br><small>{{ o.get_type_display }}{% if o.date %} · {{ o.date|date:"j F Y" }}{% endif %} · {% if o.publie %}{% if o.visible_sur_portrait %}publiée{% else %}en relecture par ton parrain{% endif %}{% else %}brouillon{% endif %}{% if o.statut_curation == 'gardee' or o.statut_curation == 'vedette' %} · ✦ retenue pour neovillage.org{% endif %}</small></div>
+      <a href="/offre/?id={{ o.pk }}" class="util-link">Modifier</a>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

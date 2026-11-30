@@ -6,9 +6,11 @@ from .models import UserProfile
 def role_required(minimum_role):
     """
     Restreint une vue aux utilisateurs ayant au moins le rôle donné.
-    Hiérarchie : member < admin < superadmin
+    Hiérarchie : collaborateur < member < admin < superadmin
+    (un rôle inconnu est traité comme collaborateur : fermé par défaut)
     """
-    _hierarchy = {UserProfile.MEMBER: 0, UserProfile.ADMIN: 1, UserProfile.SUPERADMIN: 2}
+    _hierarchy = {UserProfile.COLLABORATEUR: -1, UserProfile.MEMBER: 0,
+                  UserProfile.ADMIN: 1, UserProfile.SUPERADMIN: 2}
 
     def decorator(view_func):
         @wraps(view_func)
@@ -16,7 +18,7 @@ def role_required(minimum_role):
             if not request.user.is_authenticated:
                 return redirect('/connexion/')
             profile, _ = UserProfile.objects.get_or_create(user=request.user)
-            if _hierarchy.get(profile.role, 0) < _hierarchy.get(minimum_role, 0):
+            if _hierarchy.get(profile.role, -1) < _hierarchy.get(minimum_role, 0):
                 return redirect('/profil/')
             return view_func(request, *args, **kwargs)
         return _wrapped

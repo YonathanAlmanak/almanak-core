@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Bienvenue — Almanak{% endblock %}
+{% block extra_head %}
+<style>
+  .bvc { max-width: 560px; margin: 0 auto; padding: 3rem 1rem 5rem; }
+  .bvc-alma { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 1.4rem 1.5rem; line-height: 1.6; }
+  .bvc-alma p + p { margin-top: .7rem; }
+  .bvc-signe { font-size: .78rem; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-soft); margin-bottom: .6rem; }
+  .bvc h1 { font-family: "Fraunces", Georgia, serif; font-size: 1.8rem; margin: 0 0 1rem; }
+  .bvc-portes { display: grid; gap: .8rem; margin-top: 1.6rem; }
+  .bvc-porte { display: block; padding: 1rem 1.2rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-decoration: none; color: var(--ink); }
+  .bvc-porte:hover { border-color: var(--accent); }
+  .bvc-porte strong { display: block; font-size: 1rem; }
+  .bvc-porte span { font-size: .85rem; color: var(--ink-soft); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="bvc">
+  <h1>Bienvenue, {{ user.first_name|default:user.username }}.</h1>
+  <div class="bvc-alma">
+    <div class="bvc-signe">Alma, l'IA d'Almanak</div>
+    <p>Je suis Alma. Je vais apprendre à te connaître au fil de ce que tu partageras, et je le garderai dans ta voûte, un espace qui n'appartient qu'à toi.</p>
+    <p>Un mot d'honnêteté : Almanak est en <strong>mode prototype</strong>. Certaines portes ne sont pas encore ouvertes, et il y aura des aspérités. Tes retours nous aident à construire.</p>
+    {% if parrain_nom %}<p>C'est <strong>{{ parrain_nom }}</strong> qui t'a invité. Tu peux lui écrire en tout temps.</p>{% endif %}
+    <p>Pour commencer, trois portes :</p>
+  </div>
+  <div class="bvc-portes">
+    <a class="bvc-porte" href="/onboarding/"><strong>1. Ton Portrait</strong><span>Tes textes et tes images forment ta page publique.</span></a>
+    <a class="bvc-porte" href="/questions/"><strong>2. Les Questions et le Micro ouvert</strong><span>Réponds à la question du jour, en texte, en audio ou en vidéo.</span></a>
+    <a class="bvc-porte" href="/parvis/"><strong>3. Le Parvis</strong><span>Le salon général du village : viens dire bonjour.</span></a>
+  </div>
+  <p style="text-align:center;margin-top:1.6rem"><a href="/profil/" class="util-link">Aller à mon tableau de bord →</a></p>
+</div>
+{% endblock %}

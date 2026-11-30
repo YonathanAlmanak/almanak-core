@@ -1,0 +1,525 @@
+"""
+Chantier collaborateur (30/11/26) — invités sans Bidoo.
+
+Un collaborateur entre par un lien d'invitation d'un pionnier (son parrain),
+bâtit son Portrait, participe aux Questions / Micro ouvert et au Parvis,
+n'écrit en privé qu'à son parrain et aux admins, et devient pionnier
+(même compte) quand il reçoit son Bidoo.
+"""
+import json
+import tempfile
+from pathlib import Path
+from unittest import mock
+
+from django.contrib.auth.models import User
+from django.test import TestCase, override_settings
+
+from profiles.models import (
+    UserProfile, Invitation, Salon, MessageSalon, OffreCulturelle, Notification,
+)
+
+MEDIA_TMP = tempfile.mkdtemp()
+
+# Aucun appel réseau (Nextcloud, Twenty) pendant les tests.
+NC_OK = mock.patch("config.urls._nc_creer_utilisateur", return_value=(True, ""))
+VOUTE_COLLAB = mock.patch("config.nextcloud.VouteAdapter.creer_structure_collaborateur", return_value=True)
+VOUTE_COMPLETE = mock.patch("config.nextcloud.VouteAdapter.creer_structure", return_value=True)
+TWENTY = mock.patch("config.twenty.synchroniser_pionnier")
+
+
+def _membre(nom, role=UserProfile.MEMBER):
+    u = User.objects.create_user(nom, f"{nom}@exemple.org", "motdepasse-123", first_name=nom.capitalize())
+    p, _ = UserProfile.objects.get_or_create(user=u)
+    p.role = role
+    p.save()
+    return u
+
+
+def _collaborateur(nom, parrain):
+    u = _membre(nom, UserProfile.COLLABORATEUR)
+    u.profile.parrain = parrain
+    u.profile.save()
+    return u
+
+
+# ── Rôle ─────────────────────────────────────────────────────────────────────
+
+class RoleCollaborateurTest(TestCase):
+    def test_role_existe_et_se_reconnait(self):
+        u = _collaborateur("eliott", _membre("steve"))
+        self.assertTrue(u.profile.is_collaborateur())
+        self.assertFalse(u.profile.is_admin())
+        self.assertEqual(u.profile.parrain.username, "steve")
+
+    def test_role_required_member_refuse_un_collaborateur(self):
+        from django.http import HttpResponse
+        from django.test import RequestFactory
+        from profiles.decorators import role_required
+        vue = role_required(UserProfile.MEMBER)(lambda r: HttpResponse("ok"))
+        req = RequestFactory().get("/x/")
+        req.user = _collaborateur("eliott", _membre("steve"))
+        self.assertEqual(vue(req).status_code, 302)
+        req.user = User.objects.get(username="steve")
+        self.assertEqual(vue(req).status_code, 200)
+
+
+# ── Invitation et inscription ────────────────────────────────────────────────
+
+@override_settings(MEDIA_ROOT=MEDIA_TMP)
+class InvitationTest(TestCase):
+    def setUp(self):
+        self.steve = _membre("steve")
+
+    def test_un_pionnier_genere_un_lien(self):
+        self.client.login(username="steve", password="motdepasse-123")
+        r = self.client.post("/inviter/", {"prenom": "Eliott", "courriel": "eliott@exemple.org"})
+        self.assertEqual(r.status_code, 302)
+        inv = Invitation.objects.get(parrain=self.steve)
+        self.assertEqual(inv.prenom, "Eliott")
+        self.assertTrue(len(inv.jeton) >= 20)
+        self.assertIn(f"/rejoindre/collaborateur/{inv.jeton}/", inv.lien())
+
+    def test_un_collaborateur_ne_peut_pas_inviter(self):
+        _collaborateur("eliott", self.steve)
+        self.client.login(username="eliott", password="motdepasse-123")
+        self.client.post("/inviter/", {"prenom": "X"})
+        self.assertFalse(Invitation.objects.filter(parrain__username="eliott").exists())
+
+    def test_page_inscription_affiche_le_parrain(self):
+        inv = Invitation.objects.create(parrain=self.steve, prenom="Eliott")
+        r = self.client.get(f"/rejoindre/collaborateur/{inv.jeton}/")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Eliott")
+        self.assertContains(r, "Steve")
+
+    def test_jeton_inconnu(self):
+        r = self.client.get("/rejoindre/collaborateur/inexistant/")
+        self.assertEqual(r.status_code, 404)
+
+    def _inscrire(self, inv, **extra):
+        donnees = {"username": "eliott", "password": "un-long-mot-de-passe",
+                   "email": "eliott@exemple.org", "entente": "on"}
+        donnees.update(extra)
+        return self.client.post(f"/rejoindre/collaborateur/{inv.jeton}/", donnees)
+
+    @TWENTY
+    @VOUTE_COLLAB
+    @NC_OK
+    def test_inscription_cree_un_collaborateur(self, nc, voute, twenty):
+        inv = Invitation.objects.create(parrain=self.steve, prenom="Eliott")
+        r = self._inscrire(inv)
+        self.assertRedirects(r, "/bienvenue-collaborateur/", fetch_redirect_response=False)
+        u = User.objects.get(username="eliott")
+        self.assertEqual(u.profile.role, UserProfile.COLLABORATEUR)
+        self.assertEqual(u.profile.parrain, self.steve)
+        self.assertIsNotNone(u.profile.entente_acceptee_le)
+        self.assertEqual(u.profile.nc_username, "eliott")
+        self.assertTrue(u.profile.voute_initialisee)
+        inv.refresh_from_db()
+        self.assertEqual(inv.utilisee_par, u)
+        nc.assert_called_once()
+        voute.assert_called_once()
+        twenty.assert_called_once()
+        self.assertTrue(Notification.objects.filter(user=self.steve, lien="/p/eliott/").exists())
+
+    @TWENTY
+    @VOUTE_COLLAB
+    @NC_OK
+    def test_entente_obligatoire(self, nc, voute, twenty):
+        inv = Invitation.objects.create(parrain=self.steve, prenom="Eliott")
+        r = self._inscrire(inv, entente="")
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(User.objects.filter(username="eliott").exists())
+        nc.assert_not_called()
+
+    @TWENTY
+    @VOUTE_COLLAB
+    @NC_OK
+    def test_lien_deja_utilise_refuse(self, nc, voute, twenty):
+        inv = Invitation.objects.create(parrain=self.steve, prenom="Eliott")
+        self._inscrire(inv)
+        self.client.logout()
+        r = self._inscrire(inv, username="autre", email="autre@exemple.org")
+        self.assertEqual(r.status_code, 410)
+        self.assertFalse(User.objects.filter(username="autre").exists())
+
+
+# ── Cloisonnement ────────────────────────────────────────────────────────────
+
+@override_settings(MEDIA_ROOT=MEDIA_TMP)
+class CloisonnementTest(TestCase):
+    def setUp(self):
+        self.steve = _membre("steve")
+        self.eliott = _collaborateur("eliott", self.steve)
+        self.client.login(username="eliott", password="motdepasse-123")
+
+    def test_pages_permises(self):
+        for chemin in ("/profil/", "/questions/", "/messages/", "/parvis/", "/offre/",
+                       "/p/steve/", "/bienvenue-collaborateur/", "/reglages/?section=agence"):
+            r = self.client.get(chemin)
+            self.assertEqual(r.status_code, 200, chemin)
+
+    def test_pages_fermees_redirigent(self):
+        for chemin in ("/pionniers/", "/mixer/", "/voutes/", "/revue/", "/inviter/"):
+            r = self.client.get(chemin)
+            self.assertRedirects(r, "/profil/", fetch_redirect_response=False, msg_prefix=chemin)
+
+    def test_api_fermees_repondent_403(self):
+        for chemin in ("/api/voute/toutdoux/", "/api/voute/escalier/", "/api/calendrier/"):
+            r = self.client.get(chemin)
+            self.assertEqual(r.status_code, 403, chemin)
+
+    def test_reglages_reserves_aux_pionniers(self):
+        r = self.client.get("/reglages/?section=widgets")
+        self.assertRedirects(r, "/reglages/?section=agence", fetch_redirect_response=False)
+
+    def test_tableau_de_bord_restreint(self):
+        r = self.client.get("/profil/")
+        self.assertContains(r, "Le Parvis")
+        self.assertContains(r, "Mon offre")
+        self.assertNotContains(r, 'id="widget-toutdoux"')
+        self.assertNotContains(r, "<h2>Salon Talk</h2>")
+        self.assertNotContains(r, "<h2>Score Orenda</h2>")
+        self.assertNotContains(r, 'class="hero-orenda"')
+
+    def test_un_pionnier_garde_tout(self):
+        self.client.login(username="steve", password="motdepasse-123")
+        self.assertEqual(self.client.get("/pionniers/").status_code, 200)
+
+
+# ── Le Parvis ────────────────────────────────────────────────────────────────
+
+class ParvisTest(TestCase):
+    def setUp(self):
+        self.steve = _membre("steve")
+        self.eliott = _collaborateur("eliott", self.steve)
+
+    def test_le_parvis_existe(self):
+        parvis = Salon.objects.get(slug="parvis")
+        self.assertEqual(parvis.nom, "Le Parvis")
+        self.assertEqual(parvis.acces, Salon.TOUS)
+
+    def test_collaborateur_ecrit_au_parvis(self):
+        self.client.login(username="eliott", password="motdepasse-123")
+        r = self.client.post("/parvis/", {"corps": "Bonjour le village !"})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(MessageSalon.objects.filter(auteur=self.eliott, salon__slug="parvis").exists())
+        self.client.login(username="steve", password="motdepasse-123")
+        self.assertContains(self.client.get("/parvis/"), "Bonjour le village !")
+
+    def test_salon_des_pionniers_ferme_au_collaborateur(self):
+        Salon.objects.create(nom="Pionniers", slug="pionniers", acces=Salon.PIONNIERS)
+        self.client.login(username="eliott", password="motdepasse-123")
+        self.assertEqual(self.client.get("/parvis/pionniers/").status_code, 403)
+        self.client.post("/parvis/pionniers/", {"corps": "intrus"})
+        self.assertFalse(MessageSalon.objects.filter(corps="intrus").exists())
+        self.client.login(username="steve", password="motdepasse-123")
+        self.assertEqual(self.client.get("/parvis/pionniers/").status_code, 200)
+
+
+# ── Messages privés ──────────────────────────────────────────────────────────
+
+class MessagesPrivesTest(TestCase):
+    def setUp(self):
+        self.steve = _membre("steve")
+        self.yonathan = _membre("yonathan", UserProfile.SUPERADMIN)
+        self.marie = _membre("marie")
+        self.eliott = _collaborateur("eliott", self.steve)
+        self.client.login(username="eliott", password="motdepasse-123")
+
+    def _envoyer(self, a):
+        return self.client.post(f"/api/messages/{a}/envoyer/", json.dumps({"corps": "allo"}),
+                                content_type="application/json")
+
+    def test_au_parrain_permis(self):
+        self.assertEqual(self._envoyer("steve").status_code, 200)
+
+    def test_aux_admins_permis(self):
+        self.assertEqual(self._envoyer("yonathan").status_code, 200)
+
+    def test_a_un_tiers_refuse(self):
+        self.assertEqual(self._envoyer("marie").status_code, 403)
+        r = self.client.post("/messages/marie/", {"corps": "allo"})
+        self.assertRedirects(r, "/messages/", fetch_redirect_response=False)
+        from profiles.models import MessageDirect
+        self.assertFalse(MessageDirect.objects.filter(auteur=self.eliott).exists())
+
+    def test_un_pionnier_peut_lui_ecrire(self):
+        self.client.login(username="marie", password="motdepasse-123")
+        self.assertEqual(self._envoyer("eliott").status_code, 200)
+
+
+# ── Offre culturelle ─────────────────────────────────────────────────────────
+
+@override_settings(MEDIA_ROOT=MEDIA_TMP)
+class OffreTest(TestCase):
+    def setUp(self):
+        self.eliott = _collaborateur("eliott", _membre("steve"))
+        self.client.login(username="eliott", password="motdepasse-123")
+
+    def test_creer_une_offre_visible_sur_le_portrait(self):
+        from profiles.models import Vouch
+        Vouch.objects.create(source=User.objects.get(username="steve"), cible=self.eliott)
+        r = self.client.post("/offre/", {
+            "titre": "Atelier d’écriture en forêt", "type": "atelier",
+            "description": "Trois heures pour écrire dehors.", "lieu": "Sainte-Émélie",
+            "date": "2026-12-12", "prix": "25 $", "publie": "on",
+        })
+        self.assertEqual(r.status_code, 302)
+        offre = OffreCulturelle.objects.get(user=self.eliott)
+        self.assertEqual(offre.type, "atelier")
+        self.assertContains(self.client.get("/p/eliott/"), "Atelier d’écriture en forêt")
+
+    def test_offre_non_publiee_cachee(self):
+        OffreCulturelle.objects.create(user=self.eliott, titre="Brouillon secret", type="service")
+        self.client.logout()
+        self.assertNotContains(self.client.get("/p/eliott/"), "Brouillon secret")
+
+
+# ── Portrait public et API ───────────────────────────────────────────────────
+
+@override_settings(MEDIA_ROOT=MEDIA_TMP)
+class PortraitCollaborateurTest(TestCase):
+    def setUp(self):
+        from profiles.tests import _image_jpeg
+        self.steve = _membre("steve")
+        self.eliott = _collaborateur("eliott", self.steve)
+        for u in (self.steve, self.eliott):
+            p = u.profile
+            p.onboarding_etape = 4
+            p.village = "Joliette"
+            p.bio_courte = "Bio"
+            p.photo = _image_jpeg()
+            p.save()
+
+    def test_api_portraits_donne_le_statut(self):
+        d = self.client.get("/api/portraits/").json()
+        statuts = {p["id"]: p["statut"] for p in d["portraits"]}
+        self.assertEqual(statuts, {"steve": "pionnier", "eliott": "collaborateur"})
+
+    def test_badge_sur_le_portrait(self):
+        r = self.client.get("/p/eliott/")
+        self.assertContains(r, "Collaborateur")
+        self.assertContains(r, "invité par")
+
+
+# ── Widget « Mes collaborateurs » ────────────────────────────────────────────
+
+class MesCollaborateursTest(TestCase):
+    def test_le_parrain_voit_ses_collaborateurs(self):
+        steve = _membre("steve")
+        _collaborateur("eliott", steve)
+        Invitation.objects.create(parrain=steve, prenom="Rachel")
+        self.client.login(username="steve", password="motdepasse-123")
+        r = self.client.get("/profil/")
+        self.assertContains(r, "Mes collaborateurs")
+        self.assertContains(r, "Eliott")
+        self.assertContains(r, "Rachel")
+
+
+# ── Twenty ───────────────────────────────────────────────────────────────────
+
+class TwentyCollaborateurTest(TestCase):
+    def test_etiquette_et_parrain(self):
+        from config import twenty
+        eliott = _collaborateur("eliott", _membre("steve"))
+        with mock.patch.object(twenty, "TWENTY_API_KEY", "x"), \
+             mock.patch.object(twenty, "_chercher_par_courriel", return_value=None), \
+             mock.patch.object(twenty, "_envoyer") as envoyer:
+            twenty.synchroniser_maintenant(eliott)
+        perso = envoyer.call_args[0][3]
+        self.assertEqual(perso["etiquettes"], ["COLLABORATEUR"])
+        self.assertEqual(perso["parrainAlmanak"], "Steve (steve)")
+
+    def test_promotion_retire_l_etiquette_collaborateur(self):
+        from config import twenty
+        steve = _membre("steve")
+        with mock.patch.object(twenty, "TWENTY_API_KEY", "x"), \
+             mock.patch.object(twenty, "_chercher_par_courriel",
+                               return_value={"id": "1", "etiquettes": ["COLLABORATEUR", "AUTRE"]}), \
+             mock.patch.object(twenty, "_envoyer") as envoyer:
+            twenty.synchroniser_maintenant(steve)
+        self.assertEqual(sorted(envoyer.call_args[0][3]["etiquettes"]), ["AUTRE", "PIONNIER"])
+
+
+# ── Passage à pionnier ───────────────────────────────────────────────────────
+
+class PromotionTest(TestCase):
+    def setUp(self):
+        self.steve = _membre("steve")
+        self.eliott = _collaborateur("eliott", self.steve)
+        self.eliott.profile.nc_username = "eliott"
+        self.eliott.profile.save()
+        self.reg = Path(tempfile.mkdtemp()) / "registre_bidoo.json"
+        self.reg.write_text(json.dumps({"emis": [
+            {"virga": 42, "prenom": "Eliott", "temp_pass": "K7QM-P2XD", "utilise": False}
+        ]}), encoding="utf-8")
+
+    @TWENTY
+    @VOUTE_COMPLETE
+    def test_le_meme_compte_devient_pionnier(self, voute, twenty):
+        id_avant = self.eliott.id
+        self.client.login(username="eliott", password="motdepasse-123")
+        with mock.patch("config.urls.REGISTRE_BIDOO", self.reg), NC_OK as nc:
+            r = self.client.post("/rejoindre/", {"etape": "2", "bidoo_num": "42", "temp_pass": "k7qm p2xd"})
+            nc.assert_not_called()
+        self.assertRedirects(r, "/profil/", fetch_redirect_response=False)
+        u = User.objects.get(username="eliott")
+        self.assertEqual(u.id, id_avant)
+        self.assertEqual(u.profile.role, UserProfile.MEMBER)
+        self.assertEqual(User.objects.count(), 2)
+        voute.assert_called_once()
+        twenty.assert_called_once()
+        registre = json.loads(self.reg.read_text(encoding="utf-8"))
+        self.assertTrue(registre["emis"][0]["utilise"])
+        self.assertEqual(registre["emis"][0]["nc_username"], "eliott")
+
+    @TWENTY
+    @VOUTE_COMPLETE
+    def test_mauvais_mot_de_passe_temporaire(self, voute, twenty):
+        self.client.login(username="eliott", password="motdepasse-123")
+        with mock.patch("config.urls.REGISTRE_BIDOO", self.reg):
+            r = self.client.post("/rejoindre/", {"etape": "2", "bidoo_num": "42", "temp_pass": "FAUX"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(User.objects.get(username="eliott").profile.role, UserProfile.COLLABORATEUR)
+
+
+# ── Relecture jusqu'au vouch (Q727) ──────────────────────────────────────────
+
+def _offre_publiee(client, titre="Atelier de chant"):
+    return client.post("/offre/", {"titre": titre, "type": "atelier", "publie": "on"})
+
+
+@override_settings(MEDIA_ROOT=MEDIA_TMP)
+class RelectureTest(TestCase):
+    def setUp(self):
+        self.steve = _membre("steve")
+        self.eliott = _collaborateur("eliott", self.steve)
+
+    def test_sans_vouch_l_offre_attend_la_relecture(self):
+        self.client.login(username="eliott", password="motdepasse-123")
+        _offre_publiee(self.client)
+        offre = OffreCulturelle.objects.get(user=self.eliott)
+        self.assertFalse(offre.relue)
+        self.assertFalse(offre.visible_sur_portrait())
+        self.client.logout()
+        self.assertNotContains(self.client.get("/p/eliott/"), "Atelier de chant")
+        self.assertTrue(Notification.objects.filter(user=self.steve, lien="/profil/").exists())
+
+    def test_le_parrain_approuve(self):
+        self.client.login(username="eliott", password="motdepasse-123")
+        _offre_publiee(self.client)
+        offre = OffreCulturelle.objects.get(user=self.eliott)
+        self.client.login(username="steve", password="motdepasse-123")
+        self.assertContains(self.client.get("/profil/"), "à relire")
+        r = self.client.post(f"/offre/{offre.pk}/approuver/")
+        self.assertEqual(r.status_code, 302)
+        offre.refresh_from_db()
+        self.assertTrue(offre.relue)
+        self.assertContains(self.client.get("/p/eliott/"), "Atelier de chant")
+
+    def test_un_tiers_ne_peut_pas_approuver(self):
+        _membre("marie")
+        offre = OffreCulturelle.objects.create(user=self.eliott, titre="X", publie=True)
+        self.client.login(username="marie", password="motdepasse-123")
+        self.client.post(f"/offre/{offre.pk}/approuver/")
+        offre.refresh_from_db()
+        self.assertFalse(offre.relue)
+
+    def test_le_vouch_rend_autonome(self):
+        from profiles.models import Vouch
+        Vouch.objects.create(source=self.steve, cible=self.eliott)
+        self.client.login(username="eliott", password="motdepasse-123")
+        _offre_publiee(self.client)
+        self.assertTrue(OffreCulturelle.objects.get(user=self.eliott).visible_sur_portrait())
+
+    def test_un_pionnier_est_autonome(self):
+        self.client.login(username="steve", password="motdepasse-123")
+        _offre_publiee(self.client)
+        self.assertTrue(OffreCulturelle.objects.get(user=self.steve).visible_sur_portrait())
+
+
+# ── Pile « Contributions » de la Revue (Q728) ────────────────────────────────
+
+@override_settings(MEDIA_ROOT=MEDIA_TMP)
+class PileContributionsTest(TestCase):
+    def setUp(self):
+        self.yonathan = _membre("yonathan", UserProfile.SUPERADMIN)
+        self.yonathan.profile.badge_editeur = True
+        self.yonathan.profile.save()
+        self.steve = _membre("steve")
+        self.offre = OffreCulturelle.objects.create(
+            user=self.steve, titre="Spectacle de contes", type="spectacle", publie=True)
+        self.brouillon = OffreCulturelle.objects.create(user=self.steve, titre="Brouillon caché")
+        self.client.login(username="yonathan", password="motdepasse-123")
+
+    def test_la_pile_montre_les_offres_publiees(self):
+        r = self.client.get("/revue/contributions/")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Spectacle de contes")
+        self.assertNotContains(r, "Brouillon caché")
+
+    def test_reservee_aux_editeurs(self):
+        self.client.login(username="steve", password="motdepasse-123")
+        r = self.client.get("/revue/contributions/")
+        self.assertRedirects(r, "/profil/", fetch_redirect_response=False)
+
+    def test_garder_avec_un_titre_suggere(self):
+        self.client.post(f"/revue/contributions/{self.offre.pk}/decider/",
+                         {"action": "garder", "titre_suggere": "Contes d'hiver au village"})
+        self.offre.refresh_from_db()
+        self.assertEqual(self.offre.statut_curation, OffreCulturelle.GARDEE)
+        self.assertEqual(self.offre.titre_suggere, "Contes d'hiver au village")
+        self.assertEqual(self.offre.curee_par, self.yonathan)
+
+    def test_ecarter_et_vedette(self):
+        self.client.post(f"/revue/contributions/{self.offre.pk}/decider/", {"action": "ecarter"})
+        self.offre.refresh_from_db()
+        self.assertEqual(self.offre.statut_curation, OffreCulturelle.ECARTEE)
+        self.client.post(f"/revue/contributions/{self.offre.pk}/decider/", {"action": "vedette"})
+        self.offre.refresh_from_db()
+        self.assertEqual(self.offre.statut_curation, OffreCulturelle.VEDETTE)
+
+    def test_l_editeur_peut_approuver_une_relecture(self):
+        eliott = _collaborateur("eliott", self.steve)
+        o = OffreCulturelle.objects.create(user=eliott, titre="Atelier à relire", publie=True)
+        self.assertContains(self.client.get("/revue/contributions/"), "Atelier à relire")
+        self.client.post(f"/offre/{o.pk}/approuver/")
+        o.refresh_from_db()
+        self.assertTrue(o.relue)
+
+    def test_api_publique_ne_donne_que_les_gardees(self):
+        ecartee = OffreCulturelle.objects.create(user=self.steve, titre="Écartée", publie=True,
+                                                 statut_curation=OffreCulturelle.ECARTEE)
+        self.client.post(f"/revue/contributions/{self.offre.pk}/decider/",
+                         {"action": "garder", "titre_suggere": "Contes d'hiver"})
+        self.client.logout()
+        d = self.client.get("/api/contributions/").json()
+        titres = [c["titre"] for c in d["contributions"]]
+        self.assertEqual(titres, ["Contes d'hiver"])
+        self.assertEqual(d["contributions"][0]["auteur"]["id"], "steve")
+        self.assertNotIn(ecartee.titre, titres)
+
+    def test_api_retire_une_offre_depubliee(self):
+        self.offre.statut_curation = OffreCulturelle.GARDEE
+        self.offre.publie = False
+        self.offre.save()
+        self.assertEqual(self.client.get("/api/contributions/").json()["contributions"], [])
+
+
+
+# ── Le village atterrit sur la carte ─────────────────────────────────────────
+
+class GeocodageTest(TestCase):
+    def test_le_village_donne_des_coordonnees_a_l_api(self):
+        eliott = _collaborateur("eliott", _membre("steve"))
+        self.client.login(username="eliott", password="motdepasse-123")
+        with mock.patch("config.geocodage.geolocaliser", return_value=(46.3175, -73.6458)) as geo:
+            self.client.post("/onboarding/", {"etape": "2", "village": "Sainte-Émélie-de-l'Énergie"})
+            geo.assert_called_once_with("Sainte-Émélie-de-l'Énergie")
+        eliott.profile.refresh_from_db()
+        self.assertEqual((eliott.profile.lat, eliott.profile.lon), (46.3175, -73.6458))
+
+    def test_geocodage_inactif_en_test(self):
+        from config.geocodage import geolocaliser
+        self.assertIsNone(geolocaliser("Joliette"))

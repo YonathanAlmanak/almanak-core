@@ -15,7 +15,8 @@ un CRM lent ou en panne ne bloque jamais l'inscription d'un pionnier.
 
 Champs personnalisés à créer dans Twenty (objet People) :
   - statutOnboarding : Select, options EN_COURS et COMPLETE
-  - etiquettes       : Multi-select, option PIONNIER
+  - etiquettes       : Multi-select, options PIONNIER et COLLABORATEUR (30/11/26)
+  - parrainAlmanak   : Texte — qui a invité le collaborateur (30/11/26)
   - ville            : Texte (ce Twenty n'a pas de champ city sur People)
   - profilAlmanak, portraitAlmanak : Liens ; resumeAlmanak : Texte
   - ceQueLonSait, ceQuElleSaitDeNous, commentLaider : Texte (équipe)
@@ -38,6 +39,7 @@ TIMEOUT = 15
 EN_COURS = "EN_COURS"
 COMPLETE = "COMPLETE"
 ETIQUETTE = "PIONNIER"
+ETIQUETTE_COLLABORATEUR = "COLLABORATEUR"  # chantier collaborateur, 30/11/26
 
 
 def _entetes():
@@ -100,7 +102,17 @@ def _resume_public(profile):
         valeur = (valeur or "").strip()
         if valeur:
             lignes.append(f"{libelle} : {valeur}")
+    offres = [o for o in profile.user.offres.filter(publie=True) if o.visible_sur_portrait()][:5]
+    for offre in offres:
+        lignes.append(f"Offre culturelle : {offre.titre} ({offre.get_type_display()})")
     return "\n".join(lignes)
+
+
+def _etiquette(profile):
+    """L'étiquette suit le rôle : Collaborateur tant qu'il n'a pas de Bidoo, Pionnier ensuite."""
+    if profile is not None and profile.is_collaborateur():
+        return ETIQUETTE_COLLABORATEUR
+    return ETIQUETTE
 
 
 def _a_un_portrait(profile):
@@ -119,6 +131,9 @@ def contexte_public(user):
     ctx["resumeAlmanak"] = _resume_public(profile)
     if _a_un_portrait(profile):
         ctx["portraitAlmanak"] = _lien(PORTRAITS_URL, "Portrait sur neovillage.org")
+    if profile.parrain_id:
+        parrain = profile.parrain
+        ctx["parrainAlmanak"] = f"{parrain.first_name or parrain.username} ({parrain.username})"
     return ctx
 
 
@@ -141,14 +156,17 @@ def synchroniser_maintenant(user, statut=None):
                 "name": {"firstName": nom, "lastName": user.last_name or ""},
                 "emails": {"primaryEmail": user.email},
             }
-            perso["etiquettes"] = [ETIQUETTE]
+            perso["etiquettes"] = [_etiquette(getattr(user, "profile", None))]
             _envoyer("POST", "people", base, perso)
         else:
             # Personne déjà connue du CRM : on ne touche ni à son nom ni aux notes de l'équipe ;
             # on ajoute l'étiquette et on rafraîchit ce qui vient d'Almanak.
-            etiquettes = list(existante.get("etiquettes") or [])
-            if ETIQUETTE not in etiquettes:
-                etiquettes.append(ETIQUETTE)
+            etiquette = _etiquette(getattr(user, "profile", None))
+            # Au passage pionnier, l'étiquette Collaborateur cède la place à Pionnier.
+            etiquettes = [e for e in (existante.get("etiquettes") or [])
+                          if e not in (ETIQUETTE, ETIQUETTE_COLLABORATEUR) or e == etiquette]
+            if etiquette not in etiquettes:
+                etiquettes.append(etiquette)
             perso["etiquettes"] = etiquettes
             _envoyer("PATCH", f"people/{existante['id']}", {}, perso)
     except requests.RequestException as exc:

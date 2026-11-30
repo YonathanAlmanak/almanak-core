@@ -326,6 +326,60 @@ class VouteAdapter:
             logger.warning("VouteAdapter.lire_liste %s : %s", dossier, exc)
             return []
 
+    def creer_structure_collaborateur(self, prenom: str = "", parrain: str = "") -> bool:
+        """
+        Voûte allégée d'un collaborateur (30/11/26) : Almanak/, 1-Inbox/,
+        Bienvenue.md et « Ce qu'Alma sait de moi.md ». Ses réponses au Portrait
+        et au Micro ouvert s'y déposent comme chez les pionniers. Au passage
+        pionnier, creer_structure() ajoute les autres dossiers.
+        """
+        from datetime import datetime, timezone as tz
+        aujourd_hui = datetime.now(tz.utc).strftime('%Y-%m-%d')
+        nom = prenom or self.nc_username
+        ok = all(self.creer_dossier(d) for d in ("Almanak", "Almanak/1-Inbox"))
+
+        self.ecrire("Almanak/Bienvenue.md", f"""---
+type: bienvenue
+created: {aujourd_hui}
+status: actif
+---
+
+# Bienvenue, {nom} !
+
+Tu entres dans Almanak comme **collaborateur**{f", invité par {parrain}" if parrain else ""}.
+On est en mode prototype : certaines portes ne sont pas encore ouvertes, et c'est normal.
+
+Cette voûte est à toi. Alma y garde ce qu'elle apprend de toi, pour mieux t'accompagner :
+ton Portrait, tes réponses au Micro ouvert, ton offre culturelle.
+
+- **1-Inbox/** : ce que tu déposes en vrac, Alma t'aide à le trier.
+- **Ce qu'Alma sait de moi.md** : ce qu'elle retient de toi. Tu peux le lire et le corriger.
+
+Quand tu recevras ton Bidoo, ta voûte s'agrandira (projets, casquettes, ressources, archives).
+""")
+        self.ecrire("Almanak/1-Inbox/_Contexte.md", f"""---
+type: contexte
+tags: [inbox, almanak]
+created: {aujourd_hui}
+status: actif
+---
+
+# Inbox
+
+Capture rapide, non triée : idées, textes, liens, images. Alma t'aide à les classer.
+""")
+        self.ecrire("Almanak/Ce qu'Alma sait de moi.md", f"""---
+type: alma-memoire
+created: {aujourd_hui}
+status: actif
+---
+
+# Ce qu'Alma sait de {nom}
+
+_Alma complète cette page au fil de ton Portrait et de tes réponses au Micro ouvert._
+""")
+        return ok
+
     def creer_structure(self, prenom: str = "") -> bool:
         """
         Crée la structure standard Almanak/ dans la voûte du pionnier.

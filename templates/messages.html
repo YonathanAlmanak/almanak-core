@@ -544,7 +544,7 @@
 
     <a href="/p/{{ autre_user.username }}/" class="btn-rdv btn-rdv-profil">Voir le profil</a>
 
-    {% if not vouch_donne %}
+    {% if not vouch_donne and not user_profile.is_collaborateur %}
     <button
       class="btn-rdv btn-rdv-vouch"
       hx-post="/api/vouch/{{ autre_user.username }}/"

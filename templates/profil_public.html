@@ -586,6 +586,19 @@
   .mo-texte p { margin: 0; }
 
   .mo-extrait { font-size:.82rem; color:#666; margin:0; line-height:1.45; font-style:italic; }
+
+  /* ── Chantier collaborateur ── */
+  .portrait-badge-collab { display:inline-block; margin:.35rem 0 0; padding:.15rem .7rem; border-radius:999px;
+    background:var(--accent-soft, #f3e7d3); border:1px solid var(--line, #e3d6c4); font-size:.78rem; color:var(--ink-soft, #6b5a48); }
+  .portrait-badge-collab a { color:inherit; font-weight:600; }
+  .portrait-offres { margin:1.4rem 0; }
+  .portrait-offres-titre { font-size:1rem; margin:0 0 .7rem; }
+  .portrait-offre { display:flex; gap:.9rem; padding:.9rem; border:1px solid var(--line, #e3d6c4); border-radius:12px; margin-bottom:.7rem; background:var(--surface, #fff); }
+  .portrait-offre-img { width:88px; height:88px; object-fit:cover; border-radius:8px; flex-shrink:0; }
+  .portrait-offre-type { font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft, #6b5a48); }
+  .portrait-offre-nom { font-weight:600; margin:.15rem 0 .3rem; }
+  .portrait-offre-desc { font-size:.88rem; margin:0 0 .3rem; }
+  .portrait-offre-prix { font-size:.85rem; font-weight:600; color:var(--accent, #b5762a); }
 </style>
 {% endblock %}
 
@@ -640,6 +653,9 @@
     <div class="portrait-ident">
       <h1 class="portrait-nom">{{ profil.nom_artiste|default:pionnier.first_name|default:pionnier.username }}</h1>
       {% if profil.village %}<p class="portrait-lieu">{{ profil.village }}</p>{% endif %}
+      {% if est_collaborateur %}
+      <p class="portrait-badge-collab">Collaborateur{% if parrain %} · invité par <a href="/p/{{ parrain.username }}/">{{ parrain.profile.nom_artiste|default:parrain.first_name|default:parrain.username }}</a>{% endif %}</p>
+      {% endif %}
       {% with g=hud.nb_garants q=hud.nb_qdj c=hud.nb_conversations %}
       {% if g or q or c %}
       <div class="portrait-stats">
@@ -678,6 +694,24 @@
       <!-- Phrase identitaire -->
       {% if profil.offre_culturelle %}
       <div class="portrait-accroche">{{ profil.offre_culturelle }}</div>
+      {% endif %}
+
+      <!-- Offres culturelles (chantier collaborateur, 30/11/26) -->
+      {% if offres %}
+      <section class="portrait-offres">
+        <h2 class="portrait-offres-titre">Ce que {{ profil.nom_artiste|default:pionnier.first_name|default:pionnier.username }} offre</h2>
+        {% for o in offres %}
+        <article class="portrait-offre">
+          {% if o.image %}<img src="{{ o.image.url }}" alt="" class="portrait-offre-img">{% endif %}
+          <div>
+            <div class="portrait-offre-type">{{ o.get_type_display }}{% if o.date %} · {{ o.date|date:"j F Y" }}{% endif %}{% if o.lieu %} · {{ o.lieu }}{% endif %}</div>
+            <div class="portrait-offre-nom">{{ o.titre }}</div>
+            {% if o.description %}<p class="portrait-offre-desc">{{ o.description|linebreaksbr }}</p>{% endif %}
+            {% if o.prix %}<div class="portrait-offre-prix">{{ o.prix }}</div>{% endif %}
+          </div>
+        </article>
+        {% endfor %}
+      </section>
       {% endif %}
 
       <!-- D. Casquettes & C. Spécialités -->
@@ -916,10 +950,14 @@
             <a href="/profil/" class="btn-portrait-primaire">Mon tableau de bord</a>
             <a href="/onboarding/" class="btn-portrait-secondaire">Modifier mon portrait</a>
           {% elif est_connecte %}
+            {% if peut_ecrire %}
             <a href="/messages/{{ pionnier.username }}/" class="btn-portrait-primaire">💬 Envoyer un message</a>
+            {% endif %}
+            {% if not user_profile.is_collaborateur %}
             <button class="btn-vouch {% if j_ai_vouche %}btn-vouch--actif{% endif %}" id="btn-vouch" onclick="toggleVouch()">
               <span id="vouch-texte">{% if j_ai_vouche %}✓ Tu as vouchi{% else %}✦ Vouch{% endif %}</span>
             </button>
+            {% endif %}
           {% endif %}
           <a href="/questions/?user={{ pionnier.username }}" class="btn-portrait-secondaire">✦ Questions du jour</a>
           <button class="btn-portrait-secondaire" onclick="partager()">↑ Partager</button>

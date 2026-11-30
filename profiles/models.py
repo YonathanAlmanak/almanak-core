@@ -7,7 +7,11 @@ class UserProfile(models.Model):
     MEMBER = 'member'
     ADMIN = 'admin'
     SUPERADMIN = 'superadmin'
+    # Collaborateur (30/11/26) : invité sans Bidoo, entré par le lien d'un pionnier (son parrain).
+    # Portrait, Questions / Micro ouvert, Le Parvis ; promu « member » à la remise de son Bidoo.
+    COLLABORATEUR = 'collaborateur'
     ROLE_CHOICES = [
+        (COLLABORATEUR, 'Collaborateur'),
         (MEMBER, 'Membre'),
         (ADMIN, 'Admin'),
         (SUPERADMIN, 'Superadmin'),
@@ -20,12 +24,19 @@ class UserProfile(models.Model):
     # Badge « éditeur » (30/11/26) : un admin ou un superadmin qui le porte a l'onglet Revue
     # (tri de la revue de presse). Le rôle donne le pouvoir, le badge donne la tâche.
     badge_editeur = models.BooleanField(default=False)
+    # Chantier collaborateur : qui l'a invité, et quand il a accepté l'Entente de collaboration.
+    parrain = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
+                                related_name='filleuls')
+    entente_acceptee_le = models.DateTimeField(null=True, blank=True)
 
     # Champs de profil public (alimentent la vitrine /p/<username>/)
     photo = models.ImageField(upload_to='photos/', blank=True)
     photo_banniere = models.ImageField(upload_to='bannieres/', blank=True)
     nom_artiste = models.CharField(max_length=100, blank=True)
     village = models.CharField(max_length=100, blank=True)
+    # Coordonnées du village (géolocalisées à l'enregistrement) : le point sur la carte du réseau.
+    lat = models.FloatField(null=True, blank=True)
+    lon = models.FloatField(null=True, blank=True)
     bio_courte = models.CharField(max_length=280, blank=True)
     passions = models.TextField(blank=True)
     experience = models.TextField(blank=True)
@@ -119,6 +130,25 @@ class UserProfile(models.Model):
 
     def is_superadmin(self):
         return self.role == self.SUPERADMIN
+
+    def is_collaborateur(self):
+        return self.role == self.COLLABORATEUR
+
+    def est_autonome(self):
+        """Publie sans relecture : tout pionnier, et le collaborateur qui a reçu un vouch (Q727)."""
+        if not self.is_collaborateur():
+            return True
+        return Vouch.objects.filter(cible_id=self.user_id).exists()
+
+    def peut_ecrire_a(self, autre_user):
+        """Un collaborateur n'écrit en privé qu'à son parrain et aux admins ;
+        les pionniers écrivent à qui ils veulent."""
+        if not self.is_collaborateur():
+            return True
+        if self.parrain_id and autre_user.pk == self.parrain_id:
+            return True
+        autre = UserProfile.objects.filter(user=autre_user).first()
+        return bool(autre and autre.is_admin())
 
     def is_editeur(self):
         return self.badge_editeur and self.is_admin()
@@ -303,3 +333,120 @@ class ResonanceMicroOuvert(models.Model):
 
     def __str__(self):
         return f"{self.user.username} {self.type} → {self.reponse_id}"
+
+
+def _jeton_invitation():
+    import secrets
+    return secrets.token_urlsafe(24)
+
+
+class Invitation(models.Model):
+    """Lien d'invitation d'un pionnier (le parrain) à un collaborateur (30/11/26)."""
+    jeton = models.CharField(max_length=64, unique=True, default=_jeton_invitation)
+    parrain = models.ForeignKey(User, on_delete=models.CASCADE, related_name='invitations_envoyees')
+    prenom = models.CharField(max_length=60)
+    courriel = models.EmailField(blank=True)
+    created = models.DateTimeField(default=timezone.now)
+    utilisee_par = models.OneToOneField(User, null=True, blank=True, on_delete=models.SET_NULL,
+                                        related_name='invitation_recue')
+    utilisee_le = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created']
+
+    def lien(self):
+        return f"https://almanak.neovillage.org/rejoindre/collaborateur/{self.jeton}/"
+
+    def __str__(self):
+        return f"Invitation de {self.parrain.username} à {self.prenom}"
+
+
+class OffreCulturelle(models.Model):
+    """Ce qu'une personne offre au village : atelier, spectacle, service, œuvre (30/11/26)."""
+    TYPES = [
+        ('atelier', 'Atelier'),
+        ('spectacle', 'Spectacle'),
+        ('service', 'Service'),
+        ('oeuvre', 'Œuvre'),
+        ('autre', 'Autre'),
+    ]
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='offres')
+    titre = models.CharField(max_length=150)
+    type = models.CharField(max_length=20, choices=TYPES, default='autre')
+    description = models.TextField(blank=True)
+    date = models.DateField(null=True, blank=True)
+    lieu = models.CharField(max_length=150, blank=True)
+    prix = models.CharField(max_length=60, blank=True)
+    image = models.ImageField(upload_to='offres/', blank=True)
+    publie = models.BooleanField(default=False)
+    created = models.DateTimeField(default=timezone.now)
+
+    # Relecture jusqu'au vouch (Q727) : un collaborateur sans vouch est relu
+    # par son parrain (ou un éditeur) avant que l'offre paraisse sur son Portrait.
+    relue = models.BooleanField(default=False)
+
+    # Curation vers neovillage.org (Q728) : la pile « Contributions » de la Revue.
+    A_TRIER = 'a_trier'
+    GARDEE = 'gardee'
+    ECARTEE = 'ecartee'
+    VEDETTE = 'vedette'
+    STATUTS_CURATION = [
+        (A_TRIER, 'À trier'),
+        (GARDEE, 'Gardée pour neovillage.org'),
+        (ECARTEE, 'Écartée'),
+        (VEDETTE, "En vedette (dépêche d'Alma)"),
+    ]
+    statut_curation = models.CharField(max_length=20, choices=STATUTS_CURATION, default=A_TRIER)
+    titre_suggere = models.CharField(max_length=150, blank=True)  # titre proposé par l'éditeur
+    curee_par = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
+                                  related_name='offres_curees')
+    curee_le = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created']
+
+    def auteur_autonome(self):
+        profile = UserProfile.objects.filter(user=self.user).first()
+        return profile is None or profile.est_autonome()
+
+    def visible_sur_portrait(self):
+        return self.publie and (self.relue or self.auteur_autonome())
+
+    def titre_public(self):
+        return self.titre_suggere or self.titre
+
+    def __str__(self):
+        return f"{self.titre} ({self.user.username})"
+
+
+class Salon(models.Model):
+    """Salon de groupe de la messagerie d'Almanak. Le Parvis est ouvert à tous (30/11/26)."""
+    TOUS = 'tous'
+    PIONNIERS = 'pionniers'
+    ACCES = [(TOUS, 'Tout le monde'), (PIONNIERS, 'Pionniers seulement')]
+    nom = models.CharField(max_length=80)
+    slug = models.SlugField(unique=True)
+    acces = models.CharField(max_length=20, choices=ACCES, default=TOUS)
+    description = models.CharField(max_length=200, blank=True)
+
+    def ouvert_a(self, user):
+        if self.acces == self.TOUS:
+            return True
+        profile = UserProfile.objects.filter(user=user).first()
+        return not (profile and profile.is_collaborateur())
+
+    def __str__(self):
+        return self.nom
+
+
+class MessageSalon(models.Model):
+    salon = models.ForeignKey(Salon, on_delete=models.CASCADE, related_name='messages_salon')
+    auteur = models.ForeignKey(User, on_delete=models.CASCADE, related_name='messages_salon')
+    corps = models.TextField(max_length=2000)
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['created']
+
+    def __str__(self):
+        return f"{self.auteur.username} @ {self.salon.slug}"

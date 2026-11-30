@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Invitation · Almanak</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#f5f0eb;color:#2a1f17;min-height:100vh;display:flex;flex-direction:column}
+.topbar{background:#2a1f17;color:#f2e6d2;padding:.7rem 1.2rem}
+.topbar-logo{font-size:1rem;font-weight:700;letter-spacing:.06em;color:#e8a948}
+.wrap{max-width:500px;margin:2rem auto;padding:0 1rem 3rem;width:100%}
+h1{font-size:1.35rem;font-weight:700;margin-bottom:.4rem}
+.sous-titre{font-size:.92rem;color:#7a6650;margin-bottom:1.5rem;line-height:1.5}
+.champ{margin-bottom:1.1rem}
+label{display:block;font-size:.88rem;font-weight:600;margin-bottom:.35rem}
+.label-hint{font-size:.78rem;font-weight:400;color:#a8916f}
+input[type=text],input[type=password],input[type=email]{width:100%;padding:.55rem .8rem;border:1.5px solid #ccc;border-radius:6px;font-size:.95rem;font-family:inherit;background:#fff}
+input:focus{outline:none;border-color:#e8a948}
+.entente{background:#fff;border:1px solid #e3d6c4;border-radius:10px;padding:1rem 1.1rem;font-size:.85rem;line-height:1.5;margin:1.4rem 0 1rem}
+.entente h2{font-size:.95rem;margin-bottom:.5rem}
+.entente ul{padding-left:1.1rem}
+.entente li{margin-bottom:.3rem}
+.case{display:flex;gap:.6rem;align-items:flex-start;font-size:.9rem;font-weight:600;margin-bottom:1.3rem}
+.case input{margin-top:.2rem;width:18px;height:18px}
+.btn{display:block;width:100%;padding:.75rem;border:none;border-radius:8px;font-size:1rem;font-weight:700;cursor:pointer;background:#e8a948;color:#2a1f17}
+.erreur{background:#fde8e4;border:1px solid #e9a99c;color:#8a2a1a;border-radius:8px;padding:.7rem .9rem;font-size:.88rem;margin-bottom:1rem}
+.lien-connexion{text-align:center;font-size:.85rem;margin-top:1.4rem;color:#7a6650}
+.lien-connexion a{color:#b5762a}
+</style>
+</head>
+<body>
+<div class="topbar"><span class="topbar-logo">ALMANAK</span></div>
+<div class="wrap">
+
+{% if deja_utilisee %}
+  <h1>Cette invitation a déjà servi</h1>
+  <p class="sous-titre">Ce lien a déjà été utilisé pour créer un compte. Si c'est le tien, connecte-toi. Sinon, demande un nouveau lien à {{ parrain_nom }}.</p>
+{% else %}
+  <h1>Bonjour, {{ invitation.prenom }} !</h1>
+  <p class="sous-titre">{{ parrain_nom }} t'invite à entrer dans Almanak comme <strong>collaborateur</strong> : un espace pour bâtir ton Portrait, déposer ton offre culturelle et prendre la parole au Micro ouvert. On est en mode prototype : merci de ta patience et de tes retours.</p>
+
+  {% if erreur %}<div class="erreur">{{ erreur }}</div>{% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    <div class="champ">
+      <label for="username">Nom d'utilisateur <span class="label-hint">— ton identifiant dans Almanak</span></label>
+      <input type="text" id="username" name="username" autocomplete="username" autocapitalize="none"
+             value="{{ username|default:'' }}" pattern="[a-zA-Z0-9_\-]+" minlength="3" maxlength="30" required
+             placeholder="ex : marie-st-charles">
+    </div>
+    <div class="champ">
+      <label for="password">Mot de passe</label>
+      <input type="password" id="password" name="password" minlength="10" required
+             autocomplete="new-password" placeholder="10 caractères minimum">
+    </div>
+    <div class="champ">
+      <label for="email">Courriel <span class="label-hint">— pour récupérer ton mot de passe</span></label>
+      <input type="email" id="email" name="email" value="{{ email|default:'' }}" required>
+    </div>
+
+    <div class="entente">
+      <h2>Entente de collaboration</h2>
+      <ul>
+        <li>Ce que tu déposes (textes, images, réponses au Micro ouvert) peut paraître sur ton Portrait, sur neovillage.org et dans les publications de Néovillage, avec ton nom.</li>
+        <li>On cite fidèlement ; si on raccourcit, on ne change pas le sens.</li>
+        <li>Les personnes reconnaissables sur tes photos ont donné leur accord (celui d'un parent pour un mineur).</li>
+        <li>Pas d'exclusivité, pas de paiement : tu gardes tous tes droits. Néovillage ne revend rien.</li>
+        <li>Sur simple demande, on retire un contenu dans les 7 jours.</li>
+      </ul>
+    </div>
+    <label class="case"><input type="checkbox" name="entente" required> J'accepte l'Entente de collaboration.</label>
+
+    <button type="submit" class="btn">Entrer dans Almanak →</button>
+  </form>
+{% endif %}
+  <div class="lien-connexion">Déjà un compte ? <a href="/connexion/">Se connecter</a></div>
+</div>
+</body>
+</html>

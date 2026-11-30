@@ -36,11 +36,29 @@ def _profil(user):
     return profile
 
 
+# Onboarding raccourci du collaborateur : nom, village, photo, bio, offre (30/11/26).
+ETAPES_COLLABORATEUR = [1, 2, 3, 4, 8]
+
+
+def _etapes_onboarding(profile):
+    return ETAPES_COLLABORATEUR if profile.is_collaborateur() else [q["etape"] for q in QUESTIONS_ONBOARDING]
+
+
 NC_BASE = "https://atelier.neovillage.org"
 
 
 
 VOUTE_STRUCTURE = ["1-Inbox", "2-Projects", "3-Casquettes", "4-Resources", "5-Archives"]
+
+# Tous les widgets du tableau de bord ; ceux que voit un collaborateur (chantier du 30/11/26).
+WIDGETS_TOUS = [
+    'micro-ouvert', 'qdj', 'babillard', 'sur-la-table',
+    'salon-talk', 'voute', 'pionniers', 'agenda',
+    'orenda', 'tout-doux-liste', 'escalier',
+    'brief-du-jour', 'debrief-du-soir', 'casquettes', 'habitudes', 'calendrier',
+    'parvis', 'offre', 'mes-collaborateurs',
+]
+WIDGETS_COLLABORATEUR = ['micro-ouvert', 'qdj', 'parvis', 'offre']
 
 
 def _ecrire_qdj_dans_voute(user, rep):
@@ -181,7 +199,9 @@ mis_a_jour: {aujourd_hui}
 
     adapter = VouteAdapter(profile)
     adapter.creer_dossier("Almanak")
-    adapter.ecrire("Almanak/alma-contexte.md", md)
+    # Collaborateur : sa mémoire d'Alma est lisible sous un nom clair (voûte allégée, 30/11/26).
+    chemin = "Almanak/Ce qu'Alma sait de moi.md" if profile.is_collaborateur() else "Almanak/alma-contexte.md"
+    adapter.ecrire(chemin, md)
 
 
 def _notifier(destinataires, type_notif, texte, lien=""):
@@ -219,6 +239,12 @@ def profil(request):
         .order_by("-id")[:6]
     )
     widgets_caches = [w.strip() for w in profile.widgets_caches.split(',') if w.strip()]
+    from .collaborateurs import derniers_messages_parvis, mes_collaborateurs
+    from .models import OffreCulturelle
+    est_collaborateur = profile.is_collaborateur()
+    if est_collaborateur:
+        # Filtre côté serveur : un collaborateur n'a que ses widgets, quels que soient ses réglages.
+        widgets_caches = [w for w in WIDGETS_TOUS if w not in WIDGETS_COLLABORATEUR]
     orenda = profile.orenda_score()
     # SVG arc : circumférence du cercle r=54 ≈ 339.3
     # dashoffset = 339.3 * (1 - score/100) → arc rempli de score%
@@ -226,10 +252,14 @@ def profil(request):
     hud_data = profile.hud()
     return render(request, "profil.html", {
         "profile": profile,
-        "voute_dossiers": VOUTE_STRUCTURE,
+        "est_collaborateur": est_collaborateur,
+        "parvis_msgs": derniers_messages_parvis() if 'parvis' not in widgets_caches else [],
+        "mes_offres": OffreCulturelle.objects.filter(user=request.user)[:3],
+        "mes_collaborateurs": None if est_collaborateur else mes_collaborateurs(request.user),
+        "voute_dossiers": ["1-Inbox"] if est_collaborateur else VOUTE_STRUCTURE,
         "pionniers_recents": pionniers_recents,
         "sur_la_table": sur_la_table(),
-        "nouvelles_groupe": nouvelles_groupe(PIONNIER_ROOM),
+        "nouvelles_groupe": None if est_collaborateur else nouvelles_groupe(PIONNIER_ROOM),
         "talk_room_lien": f"{NC_BASE}/call/{PIONNIER_ROOM}",
         "widgets_caches": widgets_caches,
         "orenda_score": orenda,
@@ -252,33 +282,54 @@ def onboarding(request):
             max_len = question.get("max")
             if max_len:
                 valeur = valeur[:max_len]
+            if champ == "village" and valeur != profile.village:
+                from config.geocodage import geolocaliser
+                coords = geolocaliser(valeur)
+                profile.lat, profile.lon = coords if coords else (None, None)
             setattr(profile, champ, valeur)
 
         if profile.onboarding_etape < etape_post:
             profile.onboarding_etape = etape_post
         profile.save()
 
-        prochaine = etape_post + 1
-        if prochaine > 8:
-            if profile.nc_username:
+        etapes = _etapes_onboarding(profile)
+        suivantes = [e for e in etapes if e > etape_post]
+        if not suivantes:
+            if profile.is_collaborateur():
+                # Voûte allégée : pas de 2-Projects ; Alma garde le Portrait dans sa mémoire.
+                _ecrire_alma_contexte(request.user)
+            elif profile.nc_username:
                 contenu = _profil_vers_md(profile)
                 VouteAdapter(profile).ecrire("Almanak/2-Projects/Mon profil Almanak.md", contenu)
             from config.twenty import synchroniser_pionnier, COMPLETE
             synchroniser_pionnier(request.user, COMPLETE)
+            if profile.is_collaborateur():
+                flash.success(request, "Ton Portrait est prêt. Tu peux l'enrichir en tout temps.")
+                return redirect(f"/p/{request.user.username}/")
             return redirect("/bienvenue/")
-        return redirect(f"/onboarding/?etape={prochaine}")
+        return redirect(f"/onboarding/?etape={suivantes[0]}")
 
     # GET : naviguer à une étape précise ou reprendre là où on en était
-    etape = int(request.GET.get("etape", max(1, profile.onboarding_etape + 1)))
-    etape = max(1, min(etape, 8))
+    etapes = _etapes_onboarding(profile)
+    defaut = next((e for e in etapes if e > profile.onboarding_etape), etapes[0])
+    try:
+        etape = int(request.GET.get("etape", defaut))
+    except ValueError:
+        etape = defaut
+    if etape not in etapes:
+        etape = next((e for e in etapes if e >= etape), etapes[-1])
     question = next((q for q in QUESTIONS_ONBOARDING if q["etape"] == etape), None)
+    rang = etapes.index(etape)
 
     return render(request, "onboarding.html", {
         "question": question,
         "profile": profile,
         "etape": etape,
-        "nb_questions": 8,
-        "progression": int((etape - 1) / 8 * 100),
+        "nb_questions": len(etapes),
+        "progression": int(rang / len(etapes) * 100),
+        "numero": rang + 1,
+        "etape_suivante": etapes[rang + 1] if rang + 1 < len(etapes) else etape + 1,
+        "etape_precedente": etapes[rang - 1] if rang > 0 else None,
         "valeur_courante": getattr(profile, question["champ"], "") if question["type"] != "photo" else "",
     })
 
@@ -355,6 +406,13 @@ def profil_public(request, username):
         elif not profil_obj.offre_culturelle:
             prochaine_etape = ("offre", "Dis en une phrase ce que tu apportes")
     peut_enseigner_tags = profil_obj.peut_enseigner_liste()
+    from .models import OffreCulturelle
+    offres = [o for o in OffreCulturelle.objects.filter(user=pionnier, publie=True)
+              if o.visible_sur_portrait()][:6]
+    peut_ecrire = (request.user.is_authenticated and not est_moi
+                   and _profil(request.user).peut_ecrire_a(pionnier))
+    if not peut_ecrire:
+        talk_dm = None
     og_title = profil_obj.nom_artiste or pionnier.username
     og_description = profil_obj.bio_courte or profil_obj.offre_culturelle or f"Pionnier du réseau Almanak — {profil_obj.village or 'Québec'}"
     og_image = request.build_absolute_uri(profil_obj.photo.url) if profil_obj.photo else ""
@@ -369,6 +427,10 @@ def profil_public(request, username):
         "est_connecte": request.user.is_authenticated,
         "talk_salon": talk_salon,
         "talk_dm": talk_dm,
+        "peut_ecrire": peut_ecrire,
+        "offres": offres,
+        "est_collaborateur": profil_obj.is_collaborateur(),
+        "parrain": profil_obj.parrain,
         "passions_tags": passions_tags,
         "casquettes_tags": casquettes_tags,
         "specialites_tags": specialites_tags,
@@ -624,6 +686,11 @@ def conversation(request, username):
     if autre_user == request.user:
         return redirect('/messages/')
 
+    if not _profil(request.user).peut_ecrire_a(autre_user):
+        flash.info(request, "En tant que collaborateur, tu écris à ton parrain et à l'équipe ; "
+                            "pour tout le monde, il y a Le Parvis.")
+        return redirect('/messages/')
+
     conv = Conversation.entre(request.user, autre_user)
 
     if request.method == 'POST':
@@ -692,6 +759,8 @@ def api_envoyer_message(request, username):
     autre_user = get_object_or_404(User, username=username)
     if autre_user == request.user:
         return JsonResponse({"erreur": "Impossible de s'écrire à soi-même."}, status=400)
+    if not _profil(request.user).peut_ecrire_a(autre_user):
+        return JsonResponse({"erreur": "Un collaborateur écrit à son parrain et à l'équipe."}, status=403)
 
     try:
         data = json.loads(request.body)
@@ -921,12 +990,7 @@ def reglages(request):
             return redirect("/reglages/?section=agence")
 
         elif section == "widgets":
-            tous_widgets = [
-                'micro-ouvert', 'qdj', 'babillard', 'sur-la-table',
-                'salon-talk', 'voute', 'pionniers', 'agenda',
-                'orenda', 'tout-doux-liste', 'escalier',
-                'brief-du-jour', 'debrief-du-soir', 'casquettes', 'habitudes', 'calendrier',
-            ]
+            tous_widgets = WIDGETS_TOUS
             visibles = request.POST.getlist('widgets')
             caches = [w for w in tous_widgets if w not in visibles]
             profile.widgets_caches = ','.join(caches)
@@ -1854,6 +1918,9 @@ def api_portraits(request):
             'citation': p.bio_courte,
             'lien': f'https://almanak.neovillage.org/p/{p.user.username}/',
             'photo': request.build_absolute_uri(p.photo.url),
+            'statut': 'collaborateur' if p.is_collaborateur() else 'pionnier',
+            'lat': p.lat,
+            'lon': p.lon,
         })
     resp = JsonResponse({'portraits': portraits}, json_dumps_params={'ensure_ascii': False})
     resp['Access-Control-Allow-Origin'] = '*'

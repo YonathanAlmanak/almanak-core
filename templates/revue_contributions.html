@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Contributions — Revue — Almanak{% endblock %}
+{% block extra_head %}
+<style>
+  .rc { max-width: 860px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  .rc h1 { font-family: "Fraunces", Georgia, serif; font-size: 1.7rem; margin: 0 0 .3rem; }
+  .rc-intro { color: var(--ink-soft); font-size: .9rem; margin: 0 0 1.4rem; line-height: 1.5; }
+  .rc h2 { font-size: 1.05rem; margin: 2rem 0 .7rem; }
+  .rc-carte { display: grid; grid-template-columns: 96px 1fr; gap: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); margin-bottom: .8rem; }
+  .rc-carte.relire { border-left: 4px solid var(--logo-or, #e1a43b); }
+  .rc-img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; background: var(--accent-soft); }
+  .rc-meta { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); }
+  .rc-titre { font-weight: 600; font-size: 1.05rem; margin: .15rem 0 .3rem; }
+  .rc-desc { font-size: .88rem; margin: 0 0 .5rem; white-space: pre-line; }
+  .rc-auteur { font-size: .82rem; color: var(--ink-soft); }
+  .rc-auteur a { color: inherit; font-weight: 600; }
+  .rc-form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .7rem; }
+  .rc-form input[type=text] { flex: 1 1 240px; padding: .45rem .7rem; border: 1.5px solid var(--line); border-radius: 8px; font: inherit; font-size: .88rem; }
+  .rc-btn { padding: .45rem .9rem; border-radius: 999px; border: 1px solid var(--line); background: #fff; cursor: pointer; font-size: .85rem; font-weight: 600; }
+  .rc-btn.garder { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .rc-btn.vedette { background: var(--logo-or, #e1a43b); color: #232620; border-color: transparent; }
+  .rc-vide { color: var(--ink-soft); font-style: italic; }
+  .rc-ligne { display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: .55rem .8rem; border-bottom: 1px solid var(--line); font-size: .88rem; }
+  .rc-pastille { font-size: .72rem; padding: .1rem .5rem; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+  @media (max-width: 560px) { .rc-carte { grid-template-columns: 1fr; } .rc-img { width: 100%; height: 160px; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="rc">
+  <p style="margin:0 0 .6rem"><a href="/revue/" class="util-link">← Revue de presse</a></p>
+  <h1>Contributions</h1>
+  <p class="rc-intro">Les offres publiées sur les Portraits. <strong>Garder</strong> les envoie vers neovillage.org (agenda si elles ont une date, sinon vitrine « Offres du village »). <strong>Vedette</strong> : Alma en fait une dépêche. <strong>Écarter</strong> : elles restent sur le Portrait, sans plus ; l'auteur n'est pas averti. Tu peux suggérer un autre titre avant de décider.</p>
+
+  {% if a_relire %}
+  <h2>À relire avant le Portrait ({{ a_relire|length }})</h2>
+  <p class="rc-intro" style="margin-bottom:.8rem">Collaborateurs sans vouch : leur parrain relit d'abord ; tu peux approuver à sa place.</p>
+  {% for o in a_relire %}
+  <div class="rc-carte relire">
+    {% if o.image %}<img class="rc-img" src="{{ o.image.url }}" alt="">{% else %}<div class="rc-img"></div>{% endif %}
+    <div>
+      <div class="rc-meta">{{ o.get_type_display }}{% if o.date %} · {{ o.date|date:"j F Y" }}{% endif %}{% if o.lieu %} · {{ o.lieu }}{% endif %}{% if o.prix %} · {{ o.prix }}{% endif %}</div>
+      <div class="rc-titre">{{ o.titre }}</div>
+      {% if o.description %}<p class="rc-desc">{{ o.description }}</p>{% endif %}
+      <div class="rc-auteur"><a href="/p/{{ o.user.username }}/">{{ o.user.profile.nom_artiste|default:o.user.first_name|default:o.user.username }}</a>{% if o.user.profile.parrain %} · parrain : {{ o.user.profile.parrain.first_name|default:o.user.profile.parrain.username }}{% endif %} · déposée {{ o.created|timesince }}</div>
+      <form method="post" action="/offre/{{ o.pk }}/approuver/" class="rc-form">
+        {% csrf_token %}
+        <input type="hidden" name="retour" value="/revue/contributions/">
+        <button type="submit" class="rc-btn garder">Approuver pour son Portrait</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  <h2>À trier ({{ a_trier|length }})</h2>
+  {% for o in a_trier %}
+  <div class="rc-carte">
+    {% if o.image %}<img class="rc-img" src="{{ o.image.url }}" alt="">{% else %}<div class="rc-img"></div>{% endif %}
+    <div>
+      <div class="rc-meta">{{ o.get_type_display }}{% if o.date %} · {{ o.date|date:"j F Y" }}{% endif %}{% if o.lieu %} · {{ o.lieu }}{% endif %}{% if o.prix %} · {{ o.prix }}{% endif %}</div>
+      <div class="rc-titre">{{ o.titre }}</div>
+      {% if o.description %}<p class="rc-desc">{{ o.description }}</p>{% endif %}
+      <div class="rc-auteur"><a href="/p/{{ o.user.username }}/">{{ o.user.profile.nom_artiste|default:o.user.first_name|default:o.user.username }}</a>{% if o.user.profile.village %} · {{ o.user.profile.village }}{% endif %} · {% if o.user.profile.role == 'collaborateur' %}collaborateur{% else %}pionnier{% endif %}</div>
+      <form method="post" action="/revue/contributions/{{ o.pk }}/decider/" class="rc-form">
+        {% csrf_token %}
+        <input type="text" name="titre_suggere" value="{{ o.titre_public }}" maxlength="150" aria-label="Titre pour neovillage.org">
+        <button type="submit" name="action" value="garder" class="rc-btn garder">→ Garder</button>
+        <button type="submit" name="action" value="vedette" class="rc-btn vedette">↑ Vedette</button>
+        <button type="submit" name="action" value="ecarter" class="rc-btn">← Écarter</button>
+      </form>
+    </div>
+  </div>
+  {% empty %}
+  <p class="rc-vide">Rien à trier pour l'instant.</p>
+  {% endfor %}
+
+  {% if decidees %}
+  <h2>Décisions récentes</h2>
+  {% for o in decidees %}
+  <div class="rc-ligne">
+    <div><strong>{{ o.titre_public }}</strong>{% if o.titre_suggere %} <small>(titre de l'auteur : {{ o.titre }})</small>{% endif %} · <small>{{ o.user.profile.nom_artiste|default:o.user.username }}</small></div>
+    <div style="display:flex;gap:.5rem;align-items:center">
+      <span class="rc-pastille">{{ o.get_statut_curation_display }}</span>
+      <form method="post" action="/revue/contributions/{{ o.pk }}/decider/">
+        {% csrf_token %}
+        <button type="submit" name="action" value="remettre" class="rc-btn" title="Remettre à trier">↺</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+  {% endif %}
+</div>
+{% endblock %}

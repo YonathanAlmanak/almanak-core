@@ -42,6 +42,10 @@ from profiles.views import (
     api_micro_ouvert_accueil, api_micro_ouvert_consent, api_audio_upload,
     api_micro_cartes, api_micro_reagir,
 )
+from profiles.collaborateurs import (
+    inviter, rejoindre_collaborateur, bienvenue_collaborateur, salon, offre,
+    approuver_offre, contributions, contributions_decider, api_contributions,
+)
 
 DATA             = Path("/opt/almanak/data")
 APPROUVES        = DATA / "evenements.json"
@@ -136,6 +140,29 @@ def _bidoo_num(p1, p2, p3, p4, p5, p6):
     return p1*7776 + p2*1296 + p3*216 + p4*36 + p5*6 + p6 + 1
 
 
+def _promouvoir_collaborateur(request, profile, registre, entree):
+    """Le collaborateur devient pionnier : Bidoo consommé, rôle member, voûte complétée, CRM à jour."""
+    from profiles.models import UserProfile
+    from config.nextcloud import VouteAdapter
+    from config.twenty import synchroniser_pionnier
+    user = request.user
+    entree["utilise"] = True
+    entree["nc_username"] = profile.nc_username or user.username
+    entree["temp_pass"] = ""
+    _ecrire_json(REGISTRE_BIDOO, registre)
+
+    profile.role = UserProfile.MEMBER
+    profile.save(update_fields=["role"])
+    if profile.nc_username and VouteAdapter(profile).creer_structure(
+            prenom=user.first_name or user.username):
+        profile.voute_initialisee = True
+        profile.save(update_fields=["voute_initialisee"])
+    synchroniser_pionnier(user)
+    from django.contrib import messages as flash
+    flash.success(request, "Ton Bidoo est reconnu : te voilà pionnier ! Ta voûte s'est agrandie.")
+    return redirect("/profil/")
+
+
 def rejoindre(request):
     if request.method == "GET":
         return render(request, "rejoindre.html", CTX_BASE)
@@ -209,6 +236,14 @@ def rejoindre(request):
         return err2("Ce Bidoo a déjà été utilisé.")
     if not temp_pass_valide(entree.get("temp_pass", ""), temp_pass):
         return err2("Mot de passe temporaire incorrect. Vérifie-le sur le livret remis avec ton Bidoo.")
+
+    # ── Passage à pionnier (30/11/26) : un collaborateur connecté reçoit son Bidoo.
+    # Même compte, même voûte, même historique : rien ne se perd.
+    if request.user.is_authenticated:
+        from profiles.models import UserProfile
+        profile = UserProfile.objects.filter(user=request.user).first()
+        if profile and profile.is_collaborateur():
+            return _promouvoir_collaborateur(request, profile, registre, entree)
     if not re.match(r"^[a-zA-Z0-9_\-]{3,30}$", username):
         return err2("Nom d'utilisateur : 3 à 30 caractères, lettres, chiffres, tirets et underscores.")
     if len(password) < 10:
@@ -515,6 +550,17 @@ urlpatterns = [
     path("", home, name="home"),
     path("rejoindre/", rejoindre, name="rejoindre"),
     path("rejoindre/verifier-temp-pass/", api_verifier_temp_pass),
+    # Chantier collaborateur (30/11/26)
+    path("rejoindre/collaborateur/<str:jeton>/", rejoindre_collaborateur, name="rejoindre_collaborateur"),
+    path("inviter/", inviter, name="inviter"),
+    path("bienvenue-collaborateur/", bienvenue_collaborateur, name="bienvenue_collaborateur"),
+    path("parvis/", salon, name="parvis"),
+    path("parvis/<slug:slug>/", salon, name="salon"),
+    path("offre/", offre, name="offre"),
+    path("offre/<int:pk>/approuver/", approuver_offre, name="approuver_offre"),
+    path("revue/contributions/", contributions, name="revue_contributions"),
+    path("revue/contributions/<int:pk>/decider/", contributions_decider, name="contributions_decider"),
+    path("api/contributions/", api_contributions),
     path("connexion/", ConnexionView.as_view(), name="connexion"),
     path("connexion/mot-de-passe-oublie/", MotDePasseOublieView.as_view(), name="mdp_oublie"),
     path("connexion/mot-de-passe-oublie/envoye/", MotDePasseEnvoyeView.as_view(), name="mdp_envoye"),

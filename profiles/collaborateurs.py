@@ -1,0 +1,340 @@
+"""
+Chantier collaborateur (30/11/26) — invités sans Bidoo.
+
+- /inviter/                              : un pionnier génère un lien (il devient le parrain)
+- /rejoindre/collaborateur/<jeton>/      : le collaborateur crée son compte
+- /bienvenue-collaborateur/              : l'accueil d'Alma, les trois portes
+- /parvis/ et /parvis/<slug>/            : salons de groupe (Le Parvis ouvert à tous)
+- /offre/                                : son offre culturelle structurée
+- /offre/<pk>/approuver/                 : relecture par le parrain ou un éditeur, jusqu'au vouch (Q727)
+- /revue/contributions/                  : la pile de l'éditeur, vers neovillage.org (Q728)
+- /api/contributions/                    : les contributions gardées, pour neovillage.org
+"""
+import re
+import secrets
+from datetime import date
+
+from django.contrib import messages as flash
+from django.contrib.auth import login as auth_login
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import User
+from django.http import HttpResponseForbidden, JsonResponse
+from django.views.decorators.http import require_POST
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+
+from .decorators import role_required
+from .models import (Invitation, MessageSalon, Notification, OffreCulturelle, Salon,
+                     UserProfile)
+
+
+def _nom(user):
+    profile = UserProfile.objects.filter(user=user).first()
+    return (profile.nom_artiste if profile and profile.nom_artiste else "") or user.first_name or user.username
+
+
+# ── Invitation ────────────────────────────────────────────────────────────────
+
+@role_required(UserProfile.MEMBER)
+def inviter(request):
+    if request.method == "POST":
+        prenom = request.POST.get("prenom", "").strip()[:60]
+        courriel = request.POST.get("courriel", "").strip()[:254]
+        if not prenom:
+            flash.error(request, "Le prénom de la personne invitée est requis.")
+        else:
+            inv = Invitation.objects.create(parrain=request.user, prenom=prenom, courriel=courriel)
+            flash.success(request, f"Lien créé pour {prenom}. Copie-le et envoie-le-lui toi-même.")
+            return redirect(f"/inviter/?nouveau={inv.pk}")
+    invitations = Invitation.objects.filter(parrain=request.user).select_related("utilisee_par")
+    nouveau = request.GET.get("nouveau")
+    return render(request, "inviter.html", {
+        "invitations": invitations,
+        "nouveau": int(nouveau) if nouveau and nouveau.isdigit() else None,
+    })
+
+
+def rejoindre_collaborateur(request, jeton):
+    inv = get_object_or_404(Invitation.objects.select_related("parrain"), jeton=jeton)
+    ctx = {"invitation": inv, "parrain_nom": _nom(inv.parrain), "email": inv.courriel}
+
+    if inv.utilisee_par_id:
+        return render(request, "rejoindre_collaborateur.html",
+                      {**ctx, "deja_utilisee": True}, status=410)
+    if request.method == "GET":
+        return render(request, "rejoindre_collaborateur.html", ctx)
+
+    username = request.POST.get("username", "").strip()
+    password = request.POST.get("password", "").strip()
+    email = request.POST.get("email", "").strip()
+    ctx.update({"username": username, "email": email})
+
+    def err(msg):
+        return render(request, "rejoindre_collaborateur.html", {**ctx, "erreur": msg})
+
+    if request.POST.get("entente") != "on":
+        return err("Pour entrer, il faut accepter l'Entente de collaboration.")
+    if not re.match(r"^[a-zA-Z0-9_\-]{3,30}$", username):
+        return err("Nom d'utilisateur : 3 à 30 caractères, lettres, chiffres, tirets et underscores.")
+    if len(password) < 10:
+        return err("Le mot de passe doit avoir au moins 10 caractères.")
+    if not email:
+        return err("Le courriel est requis : c'est ce qui te permet de récupérer ton mot de passe.")
+    if User.objects.filter(username__iexact=username).exists():
+        return err("Ce nom d'utilisateur est déjà pris.")
+    if User.objects.filter(email__iexact=email).exists():
+        return err("Ce courriel est déjà lié à un compte. Connecte-toi, ou utilise « Mot de passe oublié ? ».")
+
+    # Compte Nextcloud (pour sa voûte) — même séquence que /rejoindre/.
+    from config.urls import _nc_creer_utilisateur
+    ok, msg = _nc_creer_utilisateur(username=username, password=secrets.token_urlsafe(32),
+                                    display_name=inv.prenom or username, email=email)
+    if not ok:
+        if "already" in msg.lower() or "exist" in msg.lower():
+            return err("Ce nom d'utilisateur est déjà pris.")
+        return err(f"Erreur lors de la création du compte : {msg}")
+
+    user = User.objects.create_user(username=username, email=email, password=password,
+                                    first_name=inv.prenom or username)
+    profile, _ = UserProfile.objects.get_or_create(user=user)
+    profile.role = UserProfile.COLLABORATEUR
+    profile.parrain = inv.parrain
+    profile.entente_acceptee_le = timezone.now()
+    profile.nc_username = username
+    profile.nc_server = "atelier.neovillage.org"
+    profile.save()
+
+    inv.utilisee_par = user
+    inv.utilisee_le = timezone.now()
+    inv.save(update_fields=["utilisee_par", "utilisee_le"])
+
+    from config.nextcloud import VouteAdapter
+    if VouteAdapter(profile).creer_structure_collaborateur(prenom=inv.prenom,
+                                                           parrain=_nom(inv.parrain)):
+        profile.voute_initialisee = True
+        profile.save(update_fields=["voute_initialisee"])
+
+    Notification.objects.create(
+        user=inv.parrain, type=Notification.NOUVEAU_PIONNIER,
+        texte=f"{inv.prenom} a accepté ton invitation : bienvenue à ton collaborateur !",
+        lien=f"/p/{username}/",
+    )
+    from config.twenty import synchroniser_pionnier, EN_COURS
+    synchroniser_pionnier(user, EN_COURS)
+
+    auth_login(request, user, backend="accounts.auth.NomOuCourrielBackend")
+    return redirect("/bienvenue-collaborateur/")
+
+
+@login_required
+def bienvenue_collaborateur(request):
+    profile = UserProfile.objects.get_or_create(user=request.user)[0]
+    return render(request, "bienvenue_collaborateur.html", {
+        "profile": profile,
+        "parrain_nom": _nom(profile.parrain) if profile.parrain else "",
+    })
+
+
+# ── Salons (Le Parvis) ───────────────────────────────────────────────────────
+
+@login_required
+def salon(request, slug="parvis"):
+    le_salon = get_object_or_404(Salon, slug=slug)
+    if not le_salon.ouvert_a(request.user):
+        return HttpResponseForbidden("Ce salon est réservé aux pionniers.")
+    if request.method == "POST":
+        corps = request.POST.get("corps", "").strip()
+        if corps and len(corps) <= 2000:
+            MessageSalon.objects.create(salon=le_salon, auteur=request.user, corps=corps)
+        return redirect(request.path)
+    fil = list(le_salon.messages_salon.select_related("auteur__profile").order_by("-created")[:100])
+    fil.reverse()
+    salons = [s for s in Salon.objects.order_by("id") if s.ouvert_a(request.user)]
+    return render(request, "parvis.html", {"salon": le_salon, "fil": fil, "salons": salons})
+
+
+def derniers_messages_parvis(limite=4):
+    parvis = Salon.objects.filter(slug="parvis").first()
+    if not parvis:
+        return []
+    msgs = list(parvis.messages_salon.select_related("auteur__profile").order_by("-created")[:limite])
+    msgs.reverse()
+    return msgs
+
+
+# ── Offre culturelle ─────────────────────────────────────────────────────────
+
+@login_required
+def offre(request):
+    offres = OffreCulturelle.objects.filter(user=request.user)
+    a_modifier = None
+    pk = request.GET.get("id") or request.POST.get("id")
+    if pk and str(pk).isdigit():
+        a_modifier = offres.filter(pk=int(pk)).first()
+
+    if request.method == "POST":
+        titre = request.POST.get("titre", "").strip()[:150]
+        if not titre:
+            flash.error(request, "Donne un titre à ton offre.")
+            return redirect("/offre/")
+        o = a_modifier or OffreCulturelle(user=request.user)
+        o.titre = titre
+        type_ = request.POST.get("type", "autre")
+        o.type = type_ if type_ in dict(OffreCulturelle.TYPES) else "autre"
+        o.description = request.POST.get("description", "").strip()[:3000]
+        o.lieu = request.POST.get("lieu", "").strip()[:150]
+        o.prix = request.POST.get("prix", "").strip()[:60]
+        try:
+            o.date = date.fromisoformat(request.POST.get("date", "")) if request.POST.get("date") else None
+        except ValueError:
+            o.date = None
+        o.publie = request.POST.get("publie") == "on"
+        profile = UserProfile.objects.get_or_create(user=request.user)[0]
+        autonome = profile.est_autonome()
+        if not autonome:
+            o.relue = False  # toute modification est relue tant qu'il n'a pas de vouch (Q727)
+        image = request.FILES.get("image")
+        if image and image.content_type in ("image/jpeg", "image/png", "image/webp") \
+                and image.size <= 5 * 1024 * 1024:
+            o.image = image
+        o.save()
+        if o.publie and not autonome:
+            if profile.parrain_id:
+                Notification.objects.create(
+                    user_id=profile.parrain_id, type=Notification.NOUVEAU_PIONNIER,
+                    texte=f"{_nom(request.user)} a déposé une offre à relire : « {o.titre} »"[:255],
+                    lien="/profil/",
+                )
+            flash.success(request, "Offre enregistrée. Ton parrain la relit avant qu'elle paraisse sur ton Portrait.")
+        else:
+            flash.success(request, "Offre enregistrée." + (" Elle paraît sur ton Portrait." if o.publie else ""))
+        return redirect("/offre/")
+
+    return render(request, "offre.html", {
+        "offres": offres, "a_modifier": a_modifier, "types": OffreCulturelle.TYPES,
+    })
+
+
+# ── Widget « Mes collaborateurs » ────────────────────────────────────────────
+
+def mes_collaborateurs(user):
+    """Pour le parrain : ses collaborateurs (actifs) et ses invitations en attente."""
+    filleuls = []
+    for p in UserProfile.objects.filter(parrain=user, role=UserProfile.COLLABORATEUR).select_related("user"):
+        filleuls.append({
+            "profile": p,
+            "nom": p.nom_artiste or p.user.first_name or p.user.username,
+            "portrait_rempli": bool(p.photo and p.bio_courte and p.village),
+            "pret_bidoo": p.pourcentage_profil() >= 60,
+        })
+    en_attente = Invitation.objects.filter(parrain=user, utilisee_par__isnull=True)
+    a_relire = offres_a_relire(OffreCulturelle.objects.filter(user__profile__parrain=user))
+    return {"filleuls": filleuls, "en_attente": en_attente, "a_relire": a_relire}
+
+
+# ── Relecture jusqu'au vouch (Q727) ──────────────────────────────────────────
+
+def _peut_relire(user, offre):
+    profile = UserProfile.objects.filter(user=user).first()
+    if profile and profile.is_editeur():
+        return True
+    auteur = UserProfile.objects.filter(user=offre.user).first()
+    return bool(auteur and auteur.parrain_id == user.pk)
+
+
+@require_POST
+@login_required
+def approuver_offre(request, pk):
+    o = get_object_or_404(OffreCulturelle, pk=pk)
+    if not _peut_relire(request.user, o):
+        return redirect("/profil/")
+    o.relue = True
+    o.save(update_fields=["relue"])
+    Notification.objects.create(
+        user=o.user, type=Notification.NOUVEAU_PIONNIER,
+        texte=f"Ton offre « {o.titre} » a été relue : elle paraît sur ton Portrait."[:255],
+        lien=f"/p/{o.user.username}/",
+    )
+    retour = request.POST.get("retour", "/profil/")
+    return redirect(retour if retour.startswith("/") and not retour.startswith("//") else "/profil/")
+
+
+def offres_a_relire(qs=None):
+    """Offres publiées d'auteurs sans vouch, pas encore relues."""
+    qs = qs if qs is not None else OffreCulturelle.objects.all()
+    qs = qs.filter(publie=True, relue=False).select_related("user__profile")
+    return [o for o in qs if not o.auteur_autonome()]
+
+
+# ── Pile « Contributions » de la Revue (Q728) ────────────────────────────────
+
+def _editeur_requis(vue):
+    from territories.views import editeur_requis
+    return editeur_requis(vue)
+
+
+@_editeur_requis
+def contributions(request):
+    publiees = OffreCulturelle.objects.filter(publie=True).select_related("user__profile")
+    a_trier = [o for o in publiees.filter(statut_curation=OffreCulturelle.A_TRIER)
+               if o.visible_sur_portrait()]
+    decidees = publiees.exclude(statut_curation=OffreCulturelle.A_TRIER).order_by("-curee_le")[:30]
+    return render(request, "revue_contributions.html", {
+        "a_relire": offres_a_relire(),
+        "a_trier": a_trier,
+        "decidees": decidees,
+    })
+
+
+@require_POST
+@_editeur_requis
+def contributions_decider(request, pk):
+    o = get_object_or_404(OffreCulturelle, pk=pk)
+    action = request.POST.get("action")
+    statuts = {"garder": OffreCulturelle.GARDEE, "ecarter": OffreCulturelle.ECARTEE,
+               "vedette": OffreCulturelle.VEDETTE, "remettre": OffreCulturelle.A_TRIER}
+    if action in statuts:
+        o.statut_curation = statuts[action]
+        titre = request.POST.get("titre_suggere")
+        if titre is not None:
+            titre = titre.strip()[:150]
+            o.titre_suggere = "" if titre == o.titre else titre
+        o.curee_par = request.user
+        o.curee_le = timezone.now()
+        o.save()
+    return redirect("/revue/contributions/")
+
+
+def api_contributions(request):
+    """Contributions gardées par l'éditeur, pour neovillage.org — CORS ouvert, cache 5 min."""
+    qs = (OffreCulturelle.objects
+          .filter(publie=True, statut_curation__in=[OffreCulturelle.GARDEE, OffreCulturelle.VEDETTE])
+          .select_related("user__profile").order_by("date", "-curee_le"))
+    sortie = []
+    for o in qs:
+        if not o.visible_sur_portrait():
+            continue
+        p = o.user.profile
+        sortie.append({
+            "id": o.pk,
+            "titre": o.titre_public(),
+            "type": o.type,
+            "type_libelle": o.get_type_display(),
+            "description": o.description,
+            "date": o.date.isoformat() if o.date else None,
+            "lieu": o.lieu,
+            "prix": o.prix,
+            "image": request.build_absolute_uri(o.image.url) if o.image else None,
+            "vedette": o.statut_curation == OffreCulturelle.VEDETTE,
+            "auteur": {
+                "id": o.user.username,
+                "nom": p.nom_artiste or o.user.first_name or o.user.username,
+                "village": p.village,
+                "statut": "collaborateur" if p.is_collaborateur() else "pionnier",
+                "lien": f"https://almanak.neovillage.org/p/{o.user.username}/",
+            },
+        })
+    resp = JsonResponse({"contributions": sortie}, json_dumps_params={"ensure_ascii": False})
+    resp["Access-Control-Allow-Origin"] = "*"
+    resp["Cache-Control"] = "public, max-age=300"
+    return resp
