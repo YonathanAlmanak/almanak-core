@@ -255,6 +255,8 @@ def onboarding(request):
             if profile.nc_username:
                 contenu = _profil_vers_md(profile)
                 VouteAdapter(profile).ecrire("Almanak/2-Projects/Mon profil Almanak.md", contenu)
+            from config.twenty import synchroniser_pionnier, COMPLETE
+            synchroniser_pionnier(request.user, COMPLETE, village=profile.village)
             return redirect("/bienvenue/")
         return redirect(f"/onboarding/?etape={prochaine}")
 

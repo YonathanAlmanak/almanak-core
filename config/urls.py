@@ -248,6 +248,8 @@ def rejoindre(request):
         profile.voute_initialisee = True
         profile.save(update_fields=["voute_initialisee"])
     notifier_nouveau_pionnier(django_user)
+    from config.twenty import synchroniser_pionnier, EN_COURS
+    synchroniser_pionnier(django_user, EN_COURS)
     auth_login(request, django_user, backend="accounts.auth.NomOuCourrielBackend")
     return redirect("/onboarding/?etape=1")
 

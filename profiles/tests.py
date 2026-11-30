@@ -241,3 +241,96 @@ class VouteAdapterTest(TestCase):
         adapter = VouteAdapter(profile)
         self.assertTrue(adapter.est_externe)
         self.assertEqual(adapter.base_url, 'https://cloud.entretablees.ca')
+
+
+from unittest import mock
+import requests as _requests
+
+
+def _reponse(code=200, donnees=None):
+    r = mock.Mock(status_code=code)
+    r.json.return_value = donnees or {}
+    if code >= 400:
+        r.raise_for_status.side_effect = _requests.HTTPError(response=r)
+    else:
+        r.raise_for_status.return_value = None
+    return r
+
+
+@mock.patch("config.twenty.TWENTY_API_KEY", "jeton-de-test")
+class TwentyPontTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("lea", "lea@exemple.org", "x", first_name="Léa")
+
+    @mock.patch("config.twenty.requests")
+    def test_cree_person_si_courriel_inconnu(self, req):
+        from config.twenty import synchroniser_maintenant, EN_COURS
+        req.get.return_value = _reponse(200, {"data": {"people": []}})
+        req.request.return_value = _reponse(201)
+        req.RequestException = _requests.RequestException
+        synchroniser_maintenant(self.user, EN_COURS)
+        methode, url = req.request.call_args.args[:2]
+        corps = req.request.call_args.kwargs["json"]
+        self.assertEqual(methode, "POST")
+        self.assertTrue(url.endswith("/rest/people"))
+        self.assertEqual(corps["emails"]["primaryEmail"], "lea@exemple.org")
+        self.assertEqual(corps["name"]["firstName"], "Léa")
+        self.assertEqual(corps["statutOnboarding"], "EN_COURS")
+        self.assertEqual(corps["etiquettes"], ["PIONNIER"])
+
+    @mock.patch("config.twenty.requests")
+    def test_met_a_jour_sans_doublon_ni_ecraser_le_nom(self, req):
+        from config.twenty import synchroniser_maintenant, COMPLETE
+        existante = {"id": "abc", "city": "", "etiquettes": ["AMI"]}
+        req.get.return_value = _reponse(200, {"data": {"people": [existante]}})
+        req.request.return_value = _reponse(200)
+        req.RequestException = _requests.RequestException
+        synchroniser_maintenant(self.user, COMPLETE, village="Saint-Adrien")
+        methode, url = req.request.call_args.args[:2]
+        corps = req.request.call_args.kwargs["json"]
+        self.assertEqual(methode, "PATCH")
+        self.assertTrue(url.endswith("/rest/people/abc"))
+        self.assertNotIn("name", corps)
+        self.assertEqual(corps["city"], "Saint-Adrien")
+        self.assertEqual(corps["statutOnboarding"], "COMPLETE")
+        self.assertEqual(corps["etiquettes"], ["AMI", "PIONNIER"])
+
+    @mock.patch("config.twenty.requests")
+    def test_repli_sur_champs_de_base_si_champs_perso_absents(self, req):
+        from config.twenty import synchroniser_maintenant, EN_COURS
+        req.get.return_value = _reponse(200, {"data": {"people": []}})
+        req.request.side_effect = [_reponse(400), _reponse(201)]
+        req.RequestException = _requests.RequestException
+        synchroniser_maintenant(self.user, EN_COURS)
+        self.assertEqual(req.request.call_count, 2)
+        corps = req.request.call_args.kwargs["json"]
+        self.assertNotIn("statutOnboarding", corps)
+        self.assertEqual(corps["emails"]["primaryEmail"], "lea@exemple.org")
+
+    @mock.patch("config.twenty.requests")
+    def test_crm_injoignable_ne_leve_rien(self, req):
+        from config.twenty import synchroniser_maintenant, EN_COURS
+        req.RequestException = _requests.RequestException
+        req.get.side_effect = _requests.ConnectionError("hors ligne")
+        synchroniser_maintenant(self.user, EN_COURS)  # ne doit pas lever
+
+    @mock.patch("config.twenty.requests")
+    def test_sans_jeton_rien_n_est_envoye(self, req):
+        from config.twenty import synchroniser_maintenant, EN_COURS
+        with mock.patch("config.twenty.TWENTY_API_KEY", ""):
+            synchroniser_maintenant(self.user, EN_COURS)
+        req.get.assert_not_called()
+        req.request.assert_not_called()
+
+    def test_fin_onboarding_declenche_statut_complete(self):
+        from profiles.models import UserProfile
+        self.client.force_login(self.user)
+        profile, _ = UserProfile.objects.get_or_create(user=self.user)
+        profile.onboarding_etape = 7
+        profile.village = "Saint-Adrien"
+        profile.save()
+        with mock.patch("config.twenty.synchroniser_pionnier") as s:
+            self.client.post("/onboarding/", {"etape": "8"})
+        s.assert_called_once()
+        self.assertEqual(s.call_args.args[1], "COMPLETE")
+        self.assertEqual(s.call_args.kwargs["village"], "Saint-Adrien")
