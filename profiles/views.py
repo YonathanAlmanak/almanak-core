@@ -921,7 +921,12 @@ def reglages(request):
             return redirect("/reglages/?section=agence")
 
         elif section == "widgets":
-            tous_widgets = ['micro-ouvert', 'qdj', 'babillard', 'sur-la-table', 'salon-talk', 'voute', 'pionniers', 'agenda']
+            tous_widgets = [
+                'micro-ouvert', 'qdj', 'babillard', 'sur-la-table',
+                'salon-talk', 'voute', 'pionniers', 'agenda',
+                'orenda', 'tout-doux-liste', 'escalier',
+                'brief-du-jour', 'debrief-du-soir', 'casquettes',
+            ]
             visibles = request.POST.getlist('widgets')
             caches = [w for w in tous_widgets if w not in visibles]
             profile.widgets_caches = ','.join(caches)

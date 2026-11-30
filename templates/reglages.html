@@ -452,6 +452,18 @@
           <span class="widget-toggle-desc">Événements à venir (bientôt disponible).</span>
         </label>
 
+        <label class="widget-toggle {% if 'micro-ouvert' not in wc %}active{% endif %}">
+          <input type="checkbox" name="widgets" value="micro-ouvert" {% if 'micro-ouvert' not in wc %}checked{% endif %}>
+          <span class="widget-toggle-nom">Micro Ouvert</span>
+          <span class="widget-toggle-desc">Bouton pour répondre à la question du jour de la communauté.</span>
+        </label>
+
+        <label class="widget-toggle {% if 'orenda' not in wc %}active{% endif %}">
+          <input type="checkbox" name="widgets" value="orenda" {% if 'orenda' not in wc %}checked{% endif %}>
+          <span class="widget-toggle-nom">Score Orenda</span>
+          <span class="widget-toggle-desc">Ton score de présence et de confiance dans le réseau.</span>
+        </label>
+
       </div>
       {% endwith %}
 
