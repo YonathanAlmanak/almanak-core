@@ -17,10 +17,11 @@ _fichier_jeton = Path(_dossier) / ".admin_token"
 _fichier_jeton.write_text(JETON)
 
 
-def _usager(nom, role):
+def _usager(nom, role, editeur=True):
     u = User.objects.create_user(nom, password="x")
     profil, _ = UserProfile.objects.get_or_create(user=u)
     profil.role = role
+    profil.badge_editeur = editeur
     profil.save()
     return u
 
@@ -67,6 +68,19 @@ class PageRevueTest(TestCase):
         self.client.force_login(self.membre)
         r = self.client.get("/revue/")
         self.assertRedirects(r, "/profil/", fetch_redirect_response=False)
+
+    def test_admin_sans_badge_refuse(self):
+        self.client.force_login(_usager("admin2", UserProfile.ADMIN, editeur=False))
+        self.assertRedirects(self.client.get("/revue/"), "/profil/", fetch_redirect_response=False)
+        self.assertNotContains(self.client.get("/profil/"), 'href="/revue/"')
+
+    def test_membre_avec_badge_refuse(self):
+        self.client.force_login(_usager("membre2", UserProfile.MEMBER, editeur=True))
+        self.assertRedirects(self.client.get("/revue/"), "/profil/", fetch_redirect_response=False)
+
+    def test_onglet_revue_pour_editeur(self):
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get("/revue/"), 'href="/revue/"')
 
     def test_anonyme_vers_connexion(self):
         self.assertRedirects(self.client.get("/revue/"), "/connexion/", fetch_redirect_response=False)

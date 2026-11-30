@@ -4,8 +4,8 @@ from .models import UserProfile, Evenement, Vouch, ReponseQDJ, QuestionVedette
 
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display = ('user', 'nom_artiste', 'village', 'role', 'est_en_vedette', 'derniere_activite')
-    list_editable = ('est_en_vedette',)
+    list_display = ('user', 'nom_artiste', 'village', 'role', 'badge_editeur', 'est_en_vedette', 'derniere_activite')
+    list_editable = ('est_en_vedette', 'badge_editeur')
     list_filter = ('role', 'est_en_vedette', 'voute_initialisee')
     search_fields = ('user__username', 'nom_artiste', 'village')
     readonly_fields = ('derniere_activite',)

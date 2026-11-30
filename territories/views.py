@@ -10,6 +10,8 @@ from itertools import groupby
 from pathlib import Path
 
 from django.conf import settings
+from functools import wraps
+
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -42,11 +44,21 @@ def _refus():
 
 # ── Page de tri ───────────────────────────────────────────────────────────────
 
+def editeur_requis(vue):
+    """Admin ou superadmin qui porte le badge éditeur (rôle vérifié par role_required)."""
+    @wraps(vue)
+    def _vue(request, *args, **kwargs):
+        if not request.user.profile.badge_editeur:
+            return redirect("/profil/")
+        return vue(request, *args, **kwargs)
+    return role_required(UserProfile.ADMIN)(_vue)
+
+
 def _par_mrc(qs):
     return [(mrc or "Sans MRC", list(items)) for mrc, items in groupby(qs, key=lambda n: n.mrc)]
 
 
-@role_required(UserProfile.ADMIN)
+@editeur_requis
 def revue(request):
     semaine = request.GET.get("semaine") or semaine_iso()
     rubrique = request.GET.get("rubrique") if request.GET.get("rubrique") in dict(N.RUBRIQUES) else N.MUNICIPALE
@@ -68,7 +80,7 @@ def revue(request):
 
 
 @require_POST
-@role_required(UserProfile.ADMIN)
+@editeur_requis
 def revue_decider(request, pk):
     nouvelle = get_object_or_404(N, pk=pk)
     action = request.POST.get("action")
@@ -97,6 +109,7 @@ def revue_decider(request, pk):
 
 
 @require_POST
+@editeur_requis
 @role_required(UserProfile.SUPERADMIN)
 def revue_valider(request):
     semaine = request.POST.get("semaine") or semaine_iso()

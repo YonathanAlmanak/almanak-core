@@ -17,6 +17,9 @@ class UserProfile(models.Model):
     nc_username = models.CharField(max_length=150, blank=True)
     nc_server = models.CharField(max_length=255, blank=True, default='atelier.neovillage.org')
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default=MEMBER)
+    # Badge « éditeur » (30/11/26) : un admin ou un superadmin qui le porte a l'onglet Revue
+    # (tri de la revue de presse). Le rôle donne le pouvoir, le badge donne la tâche.
+    badge_editeur = models.BooleanField(default=False)
 
     # Champs de profil public (alimentent la vitrine /p/<username>/)
     photo = models.ImageField(upload_to='photos/', blank=True)
@@ -113,6 +116,9 @@ class UserProfile(models.Model):
 
     def is_superadmin(self):
         return self.role == self.SUPERADMIN
+
+    def is_editeur(self):
+        return self.badge_editeur and self.is_admin()
 
     def __str__(self):
         return f"Profil de {self.user.username} ({self.role})"

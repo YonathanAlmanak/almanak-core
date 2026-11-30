@@ -165,6 +165,7 @@
     }
     .badge-pionnier::before { content: "◆"; font-size: .55rem; }
     .badge-admin { background: #e8f0e9; border-color: #b6d4ba; color: #2a4a30; }
+    .badge-editeur { background: #f6ecd6; border-color: #e0c98f; color: #6b4e12; }
     .badge-superadmin { background: #232620; border-color: #232620; color: #f9f7ee; }
     .btn-link {
       background: none;
@@ -233,6 +234,9 @@
     <a href="/pionniers/" class="nav-tab {% if request.resolver_match.url_name == 'pionniers' %}active{% endif %}">Pionniers</a>
     <a href="/questions/" class="nav-tab {% if request.resolver_match.url_name == 'questions' or request.resolver_match.url_name == 'repondre_qdj' %}active{% endif %}">Questions</a>
     <a href="/messages/"  class="nav-tab {% if request.resolver_match.url_name == 'messages' or request.resolver_match.url_name == 'conversation'  %}active{% endif %}">Messages</a>
+    {% if user_profile.is_editeur %}
+    <a href="/revue/"     class="nav-tab {% if request.resolver_match.url_name == 'revue'     %}active{% endif %}">Revue</a>
+    {% endif %}
     <a href="/reglages/"  class="nav-tab {% if request.resolver_match.url_name == 'reglages'  %}active{% endif %}">Réglages</a>
   </nav>
   {% endif %}
@@ -254,6 +258,7 @@
     {% else %}
     <span class="badge-pionnier">Pionnier Néovillage</span>
     {% endif %}
+    {% if user_profile.is_editeur %}<span class="badge-pionnier badge-editeur">Éditeur</span>{% endif %}
     <form method="post" action="/deconnexion/" style="display:inline">
       {% csrf_token %}
       <button type="submit" class="btn-link">Déconnexion</button>
