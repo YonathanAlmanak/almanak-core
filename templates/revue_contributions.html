@@ -39,15 +39,10 @@
     {% if o.image %}<img class="rc-img" src="{{ o.image.url }}" alt="">{% else %}<div class="rc-img"></div>{% endif %}
     <div>
       <div class="rc-meta">{{ o.get_type_display }}{% if o.date %} · {{ o.date|date:"j F Y" }}{% endif %}{% if o.lieu %} · {{ o.lieu }}{% endif %}{% if o.prix %} · {{ o.prix }}{% endif %}</div>
-      <div class="rc-titre">{{ o.titre }}</div>
-      {% if o.description %}<p class="rc-desc">{{ o.description }}</p>{% endif %}
-      {% for f in o.fichiers.all %}<div><a class="util-link" href="/depot/fichier/{{ f.pk }}/" target="_blank" rel="noopener">{{ f.nom }}</a></div>{% endfor %}
+      <div class="rc-titre"><a href="/depot/{{ o.pk }}/" style="color:inherit">{{ o.titre }}</a></div>
+      {% if o.description %}<p class="rc-desc">{{ o.description|truncatechars:180 }}</p>{% endif %}
       <div class="rc-auteur"><a href="/p/{{ o.user.username }}/">{{ o.user.profile.nom_artiste|default:o.user.first_name|default:o.user.username }}</a>{% if o.user.profile.parrain %} · parrain : {{ o.user.profile.parrain.first_name|default:o.user.profile.parrain.username }}{% endif %} · déposée {{ o.created|timesince }}</div>
-      <form method="post" action="/offre/{{ o.pk }}/approuver/" class="rc-form">
-        {% csrf_token %}
-        <input type="hidden" name="retour" value="/revue/contributions/">
-        <button type="submit" class="rc-btn garder">Approuver pour son Portrait</button>
-      </form>
+      <p style="margin:.7rem 0 0"><a class="rc-btn garder" style="text-decoration:none" href="/depot/{{ o.pk }}/">Lire la page et décider →</a></p>
     </div>
   </div>
   {% endfor %}
@@ -59,9 +54,8 @@
     {% if o.image %}<img class="rc-img" src="{{ o.image.url }}" alt="">{% else %}<div class="rc-img"></div>{% endif %}
     <div>
       <div class="rc-meta">{{ o.get_type_display }}{% if o.date %} · {{ o.date|date:"j F Y" }}{% endif %}{% if o.lieu %} · {{ o.lieu }}{% endif %}{% if o.prix %} · {{ o.prix }}{% endif %}</div>
-      <div class="rc-titre">{{ o.titre }}</div>
-      {% if o.description %}<p class="rc-desc">{{ o.description }}</p>{% endif %}
-      {% for f in o.fichiers.all %}<div><a class="util-link" href="/depot/fichier/{{ f.pk }}/" target="_blank" rel="noopener">{{ f.nom }}</a></div>{% endfor %}
+      <div class="rc-titre"><a href="/depot/{{ o.pk }}/" style="color:inherit">{{ o.titre }}</a></div>
+      {% if o.description %}<p class="rc-desc">{{ o.description|truncatechars:180 }}</p>{% endif %}
       <div class="rc-auteur"><a href="/p/{{ o.user.username }}/">{{ o.user.profile.nom_artiste|default:o.user.first_name|default:o.user.username }}</a>{% if o.user.profile.village %} · {{ o.user.profile.village }}{% endif %} · {% if o.user.profile.role == 'collaborateur' %}collaborateur{% else %}pionnier{% endif %}</div>
       <form method="post" action="/revue/contributions/{{ o.pk }}/decider/" class="rc-form">
         {% csrf_token %}

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr-CA"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ o.titre_public }} | {{ auteur_nom }}</title>
+<meta name="description" content="{{ corps|truncatechars:155 }}">
+<meta name="robots" content="{% if public %}index,follow{% else %}noindex,nofollow{% endif %}">
+{% if public %}<meta property="og:type" content="article">
+<meta property="og:title" content="{{ o.titre_public }}">
+<meta property="og:description" content="{{ corps|truncatechars:155 }}">
+{% if photos %}<meta property="og:image" content="{{ racine }}/depot/fichier/{{ photos.0.pk }}/">{% endif %}{% endif %}
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--fond:#f4ede1;--encre:#1f1b16;--brun:#6b4f3a;--ocre:#8a7058;--rouille:#b0643f;--filet:#cdbfa6;--creme:#faf6ee}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--encre);font:400 18px/1.7 'Hanken Grotesk',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--rouille)}
+article{max-width:720px;margin:0 auto;padding:26px 20px 70px}
+.haut{font-size:14px;margin-bottom:44px}.haut a{text-decoration:none;font-weight:500}
+.rubrique{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--rouille)}
+h1{font:500 clamp(36px,7vw,58px)/1.05 'Cormorant Garamond',Georgia,serif;margin:8px 0 16px;overflow-wrap:anywhere}
+.signature{color:var(--ocre);font-size:15px;padding-bottom:22px;border-bottom:1px solid var(--encre);margin-bottom:28px}
+.une{width:100%;max-height:560px;object-fit:cover;border-radius:6px;margin:0 0 28px;display:block}
+.corps{overflow-wrap:anywhere}.corps p{margin:0 0 1.15em}
+.photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:30px 0}
+.photos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;display:block}
+.docs{margin:26px 0;padding:14px 18px;background:var(--creme);border:1px solid var(--filet);border-radius:8px;font-size:16px}
+.docs a{display:block}
+.auteur{display:flex;gap:16px;align-items:center;margin-top:46px;padding-top:24px;border-top:1px solid var(--filet);font-size:16px;line-height:1.5}
+.auteur img{width:68px;height:68px;border-radius:50%;object-fit:cover}
+/* Barre de décision : hors de l'article, jamais vue du public */
+.barre{position:sticky;top:0;z-index:5;background:#1e2a20;color:#f9f7ee;font-size:15px;line-height:1.4;padding:12px 20px}
+.barre>div{max-width:980px;margin:0 auto;display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap}
+.barre .etat{flex:1 1 260px}.barre .etat b{color:#e8a948}
+.barre a{color:#f9f7ee}
+.barre form{display:flex;gap:10px;flex-wrap:wrap}
+.barre button{border:1px solid #f9f7ee66;background:none;color:#f9f7ee;border-radius:999px;padding:9px 16px;font:600 14px 'Hanken Grotesk',sans-serif;cursor:pointer}
+.barre button.oui{background:#e8a948;border-color:#e8a948;color:#1f1b16}
+.msg{max-width:980px;margin:12px auto 0;padding:10px 16px;background:#e4ead9;border-radius:8px;font-size:15px}
+</style></head><body>
+{% if relecteur or est_moi %}
+<div class="barre"><div>
+  <a href="{% if relecteur %}/revue/contributions/{% else %}/profil/#depot{% endif %}" style="text-decoration:none">←</a>
+  <span class="etat">
+    {% if not o.publie %}<b>Retiré</b> par son auteur.
+    {% elif not public %}<b>En attente.</b> {% if relecteur %}Seuls toi, {{ auteur_nom }} et l'équipe éditoriale voyez cette page.{% else %}Voici ta page. Elle sera publique une fois relue.{% endif %}
+    {% else %}<b>Sur son Portrait.</b> {% if o.statut_curation == 'gardee' or o.statut_curation == 'vedette' %}Retenu pour neovillage.org.{% elif editeur %}Pas retenu pour neovillage.org.{% endif %}{% endif %}
+  </span>
+  {% if relecteur and o.publie %}
+  <form method="post" action="/depot/{{ o.pk }}/decider/">{% csrf_token %}
+    <input type="hidden" name="empreinte" value="{{ o.empreinte }}">
+    {% if not public %}<button class="oui" name="action" value="portrait">Publier sur son Portrait</button>
+    {% elif o.relue %}<button name="action" value="retirer">Retirer du Portrait</button>{% endif %}
+    {% if editeur %}
+      {% if o.statut_curation == 'gardee' or o.statut_curation == 'vedette' %}<button name="action" value="pas_site">Ne plus retenir pour le site</button>
+      {% else %}<button name="action" value="site">{% if public %}Retenir pour neovillage.org{% else %}Portrait + retenir pour neovillage.org{% endif %}</button>{% endif %}
+    {% endif %}
+  </form>
+  {% endif %}
+</div></div>
+{% for m in messages %}<p class="msg">{{ m }}</p>{% endfor %}
+{% endif %}
+<article>
+  <div class="haut"><a href="/p/{{ o.user.username }}/">← {{ auteur_nom }}</a></div>
+  {% if o.type != 'autre' %}<div class="rubrique">{{ o.get_type_display }}</div>{% endif %}
+  <h1>{{ o.titre_public }}</h1>
+  <div class="signature">Par {{ auteur_nom }}{% if profil.village %}, {{ profil.village }}{% endif %} · {{ o.created|date:"j F Y" }}{% if o.date %} · Date : {{ o.date|date:"j F Y" }}{% endif %}{% if o.lieu %} · {{ o.lieu }}{% endif %}</div>
+  {% if o.image %}<img class="une" src="{{ o.image.url }}" alt="">{% elif photos %}<img class="une" src="/depot/fichier/{{ photos.0.pk }}/" alt="Photo de {{ auteur_nom }}">{% endif %}
+  <div class="corps">{{ corps|urlize|linebreaks }}</div>
+  {% if autres_photos %}<div class="photos">{% for f in autres_photos %}<a href="/depot/fichier/{{ f.pk }}/"><img src="/depot/fichier/{{ f.pk }}/" alt="Photo de {{ auteur_nom }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
+  {% if documents %}<div class="docs">{% for f in documents %}<a href="/depot/fichier/{{ f.pk }}/">{{ f.nom }}</a>{% endfor %}</div>{% endif %}
+  <div class="auteur">{% if profil.photo %}<img src="{{ profil.photo.url }}" alt="">{% endif %}<div><strong>{{ auteur_nom }}</strong>{% if profil.bio_courte %}<br>{{ profil.bio_courte }}{% endif %}<br><a href="/p/{{ o.user.username }}/">Voir son Portrait</a></div></div>
+</article>
+</body></html>

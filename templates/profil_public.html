@@ -702,12 +702,12 @@
         <h2 class="portrait-offres-titre">Ce que {{ profil.nom_artiste|default:pionnier.first_name|default:pionnier.username }} offre</h2>
         {% for o in offres %}
         <article class="portrait-offre">
-          {% if o.image %}<img src="{{ o.image.url }}" alt="" class="portrait-offre-img">{% endif %}
+          {% if o.image %}<img src="{{ o.image.url }}" alt="" class="portrait-offre-img">{% elif o.premiere_photo %}<img src="/depot/fichier/{{ o.premiere_photo.pk }}/" alt="" loading="lazy" class="portrait-offre-img">{% endif %}
           <div>
             <div class="portrait-offre-type">{{ o.get_type_display }}{% if o.date %} · {{ o.date|date:"j F Y" }}{% endif %}{% if o.lieu %} · {{ o.lieu }}{% endif %}</div>
-            <div class="portrait-offre-nom">{{ o.titre }}</div>
-            {% if o.description %}<p class="portrait-offre-desc">{{ o.description|linebreaksbr }}</p>{% endif %}
-            {% for f in o.fichiers.all %}{% if f.est_image %}<a href="/depot/fichier/{{ f.pk }}/" target="_blank" rel="noopener"><img src="/depot/fichier/{{ f.pk }}/" alt="" loading="lazy" style="width:160px;max-width:48%;aspect-ratio:1;object-fit:cover;border-radius:8px;margin:.2rem"></a>{% else %}<div><a href="/depot/fichier/{{ f.pk }}/">{{ f.nom }}</a></div>{% endif %}{% endfor %}
+            <div class="portrait-offre-nom"><a href="/depot/{{ o.pk }}/" style="color:inherit">{{ o.titre_public }}</a></div>
+            {% if o.description %}<p class="portrait-offre-desc">{{ o.corps|truncatechars:220 }}</p>{% endif %}
+            <a href="/depot/{{ o.pk }}/">Lire →</a>
             {% if o.prix %}<div class="portrait-offre-prix">{{ o.prix }}</div>{% endif %}
           </div>
         </article>

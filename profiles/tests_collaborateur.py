@@ -439,14 +439,15 @@ class RelectureTest(TestCase):
         self.assertFalse(offre.visible_sur_portrait())
         self.client.logout()
         self.assertNotContains(self.client.get("/p/eliott/"), "Atelier de chant")
-        self.assertTrue(Notification.objects.filter(user=self.steve, lien="/profil/").exists())
+        self.assertTrue(Notification.objects.filter(user=self.steve, lien=f"/depot/{offre.pk}/").exists())
 
     def test_le_parrain_approuve(self):
         self.client.login(username="eliott", password="motdepasse-123")
         _offre_publiee(self.client)
         offre = OffreCulturelle.objects.get(user=self.eliott)
         self.client.login(username="steve", password="motdepasse-123")
-        self.assertContains(self.client.get("/profil/"), "à relire")
+        self.assertNotContains(self.client.get("/profil/"), "Atelier de chant")  # plus dans le widget
+        self.assertContains(self.client.get(f"/depot/{offre.pk}/"), "Publier sur son Portrait")
         r = self.client.post(f"/offre/{offre.pk}/approuver/")
         self.assertEqual(r.status_code, 302)
         offre.refresh_from_db()
@@ -841,3 +842,97 @@ class VouteDepotTest(TestCase):
         self.assertFalse(OffreCulturelle.objects.exists())
         self.client.post("/depot/", {"texte": "Quatre", "fichiers": photos(4)})
         self.assertEqual(OffreCulturelle.objects.get().fichiers.count(), 4)
+
+
+# ── Le dépôt comme page (30/11/26) ───────────────────────────────────────────
+
+@override_settings(MEDIA_ROOT=MEDIA_TMP, DEPOTS_ROOT=DEPOTS_TMP)
+class PageDepotTest(TestCase):
+    def setUp(self):
+        self.steve = _membre("steve")
+        self.yonathan = _membre("yonathan", UserProfile.SUPERADMIN)
+        self.yonathan.profile.badge_editeur = True
+        self.yonathan.profile.save()
+        _membre("marie")
+        self.eliott = _collaborateur("eliott", self.steve)
+        self.o = OffreCulturelle.objects.create(user=self.eliott, titre="Chant du soir", publie=True,
+                                                description="Chant du soir\nUn vrai texte <script>x</script>")
+        self.page = f"/depot/{self.o.pk}/"
+
+    def _comme(self, qui):
+        self.client.logout()
+        if qui:
+            self.client.login(username=qui, password="motdepasse-123")
+
+    def _decider(self, action, **k):
+        donnees = {"action": action, "empreinte": OffreCulturelle.objects.get().empreinte(), **k}
+        r = self.client.post(f"{self.page}decider/", donnees)
+        self.o.refresh_from_db()
+        return r
+
+    def test_privee_puis_publique(self):
+        for qui, code in ((None, 404), ("marie", 404), ("eliott", 200), ("steve", 200), ("yonathan", 200)):
+            self._comme(qui)
+            r = self.client.get(self.page)
+            self.assertEqual(r.status_code, code, qui)
+        self.assertContains(r, "noindex")
+        self._decider("portrait")
+        self._comme(None)
+        r = self.client.get(self.page)
+        self.assertContains(r, "index,follow")
+        self.assertNotContains(r, 'class="barre"')
+        self.assertNotContains(r, "<script>x")
+
+    def test_le_portrait_et_le_site_sont_deux_decisions(self):
+        self._comme("yonathan")
+        self._decider("portrait")
+        self.assertTrue(self.o.relue)
+        self.assertEqual(self.o.statut_curation, OffreCulturelle.A_TRIER)
+        self.assertEqual(self.client.get("/api/contributions/").json()["contributions"], [])
+        self._decider("site")
+        self.assertEqual(self.client.get("/api/contributions/").json()["contributions"][0]["id"], self.o.pk)
+
+    def test_un_parrain_ne_decide_pas_pour_le_site(self):
+        self._comme("steve")
+        self.assertNotContains(self.client.get(self.page), "neovillage.org</button>")
+        self.assertEqual(self._decider("site").status_code, 403)
+        self.assertFalse(self.o.relue)
+
+    def test_l_auteur_et_un_tiers_ne_decident_pas(self):
+        for qui in ("eliott", "marie"):
+            self._comme(qui)
+            self.assertEqual(self._decider("portrait").status_code, 404)
+        self.assertFalse(self.o.relue)
+
+    def test_on_n_approuve_que_ce_qu_on_a_lu(self):
+        self._comme("yonathan")
+        self._decider("portrait", empreinte="ancienne")
+        self.assertFalse(self.o.relue)
+
+    def test_un_depot_retire_ne_s_approuve_pas(self):
+        OffreCulturelle.objects.update(publie=False)
+        self._comme("yonathan")
+        self.assertEqual(self._decider("portrait").status_code, 404)
+        self.client.post(f"/offre/{self.o.pk}/approuver/")
+        self.o.refresh_from_db()
+        self.assertFalse(self.o.relue)
+
+    def test_modifier_remet_le_site_a_decider(self):
+        self._comme("yonathan")
+        self._decider("site")
+        self._comme("eliott")
+        self.client.post("/offre/", {"id": self.o.pk, "titre": "Autre", "type": "autre", "publie": "on"})
+        self.o.refresh_from_db()
+        self.assertEqual(self.o.statut_curation, OffreCulturelle.A_TRIER)
+        self.assertFalse(self.o.visible_sur_portrait())
+
+    def test_retirer_du_portrait(self):
+        self._comme("yonathan")
+        self._decider("site")
+        self._decider("retirer")
+        self.assertFalse(self.o.visible_sur_portrait())
+        self._comme(None)
+        self.assertEqual(self.client.get(self.page).status_code, 404)
+
+    def test_le_titre_n_est_pas_repete(self):
+        self.assertTrue(self.o.corps().startswith("Un vrai texte"))

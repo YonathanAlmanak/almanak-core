@@ -203,6 +203,9 @@ def offre(request):
         autonome = profile.est_autonome()
         if not autonome:
             o.relue = False  # toute modification est relue tant qu'il n'a pas de vouch (Q727)
+        # Rien ne paraît sur neovillage.org sans le oui de l'éditeur : un contenu modifié se redécide.
+        o.statut_curation = OffreCulturelle.A_TRIER
+        o.titre_suggere = ""
         image = request.FILES.get("image")
         if image and image.content_type in ("image/jpeg", "image/png", "image/webp") \
                 and image.size <= 5 * 1024 * 1024:
@@ -210,12 +213,7 @@ def offre(request):
         o.save()
         copier_en_arriere_plan(o.pk)
         if o.publie and not autonome:
-            if profile.parrain_id:
-                Notification.objects.create(
-                    user_id=profile.parrain_id, type=Notification.NOUVEAU_PIONNIER,
-                    texte=f"{_nom(request.user)} a déposé une offre à relire : « {o.titre} »"[:255],
-                    lien="/profil/",
-                )
+            _avertir_parrain(profile, o)
             flash.success(request, "Offre enregistrée. Ton parrain la relit avant qu'elle paraisse sur ton Portrait.")
         else:
             flash.success(request, "Offre enregistrée." + (" Elle paraît sur ton Portrait." if o.publie else ""))
@@ -235,12 +233,12 @@ MAX_FICHIERS = 8
 MAX_DEPOT = 9 * 1024 * 1024  # le serveur web refuse au-delà de 10 Mo par envoi
 
 
-def _avertir_parrain(profile, titre):
+def _avertir_parrain(profile, offre):
     if profile.parrain_id:
         Notification.objects.create(
             user_id=profile.parrain_id, type=Notification.NOUVEAU_PIONNIER,
-            texte=f"{_nom(profile.user)} a déposé une offre à relire : « {titre} »"[:255],
-            lien="/profil/",
+            texte=f"{_nom(profile.user)} a déposé « {offre.titre} ». À relire."[:255],
+            lien=f"/depot/{offre.pk}/",
         )
 
 
@@ -290,7 +288,7 @@ def deposer(request):
     if profile.est_autonome():
         flash.success(request, f"C'est déposé : « {titre} » paraît sur ton Portrait.")
     else:
-        _avertir_parrain(profile, titre)
+        _avertir_parrain(profile, o)
         relecteur = _nom(profile.parrain) if profile.parrain else "l'équipe"
         flash.success(request, f"C'est bien reçu : « {titre} ». {relecteur} le relit avant qu'il paraisse.")
     return redirect("/profil/#depot")
@@ -335,8 +333,7 @@ def mes_collaborateurs(user):
             "pret_bidoo": p.pourcentage_profil() == 100 and p.user.offres.exists(),
         })
     en_attente = Invitation.objects.filter(parrain=user, utilisee_par__isnull=True)
-    a_relire = offres_a_relire(OffreCulturelle.objects.filter(user__profile__parrain=user))
-    return {"filleuls": filleuls, "en_attente": en_attente, "a_relire": a_relire}
+    return {"filleuls": filleuls, "en_attente": en_attente}
 
 
 # ── Relecture jusqu'au vouch (Q727) ──────────────────────────────────────────
@@ -353,18 +350,81 @@ def _peut_relire(user, offre):
 @login_required
 def approuver_offre(request, pk):
     o = get_object_or_404(OffreCulturelle, pk=pk)
-    if not _peut_relire(request.user, o):
+    if not o.publie or not _peut_relire(request.user, o):
         return redirect("/profil/")
+    _publier_sur_portrait(o)
+    retour = request.POST.get("retour", f"/depot/{o.pk}/")
+    return redirect(retour if retour.startswith("/") and not retour.startswith("//") else "/profil/")
+
+
+def _publier_sur_portrait(o):
+    if o.relue:
+        return
     o.relue = True
     o.save(update_fields=["relue"])
     copier_en_arriere_plan(o.pk)
     Notification.objects.create(
         user=o.user, type=Notification.NOUVEAU_PIONNIER,
-        texte=f"Ton offre « {o.titre} » a été relue : elle paraît sur ton Portrait."[:255],
-        lien=f"/p/{o.user.username}/",
+        texte=f"« {o.titre} » a été relu : il paraît sur ton Portrait."[:255],
+        lien=f"/depot/{o.pk}/",
     )
-    retour = request.POST.get("retour", "/profil/")
-    return redirect(retour if retour.startswith("/") and not retour.startswith("//") else "/profil/")
+
+
+def depot_page(request, pk):
+    """Le dépôt comme page autonome, prête à publier. Publique seulement une fois approuvée."""
+    o = get_object_or_404(OffreCulturelle.objects.select_related("user"), pk=pk)
+    u = request.user
+    public = o.visible_sur_portrait()
+    est_moi = u.is_authenticated and u.pk == o.user_id
+    relecteur = u.is_authenticated and not est_moi and _peut_relire(u, o)
+    if not (public or est_moi or (relecteur and o.publie)):
+        raise Http404
+    profil = UserProfile.objects.get_or_create(user=o.user)[0]
+    moi = UserProfile.objects.filter(user=u).first() if u.is_authenticated else None
+    fichiers = list(o.fichiers.all())
+    photos = [f for f in fichiers if f.est_image()]
+    r = render(request, "depot_page.html", {
+        "o": o, "profil": profil, "auteur_nom": _nom(o.user), "corps": o.corps(), "public": public,
+        "est_moi": est_moi, "relecteur": relecteur, "editeur": bool(moi and moi.is_editeur()),
+        "photos": photos, "autres_photos": photos if o.image else photos[1:],
+        "documents": [f for f in fichiers if not f.est_image()],
+        "racine": request.build_absolute_uri("/").rstrip("/"),
+    })
+    r["Cache-Control"] = "private, no-store"
+    return r
+
+
+@require_POST
+@login_required
+def depot_decider(request, pk):
+    """Deux décisions séparées : le Portrait (parrain ou éditeur) et neovillage.org (éditeur)."""
+    o = get_object_or_404(OffreCulturelle, pk=pk)
+    if request.user.pk == o.user_id or not o.publie or not _peut_relire(request.user, o):
+        raise Http404
+    page = f"/depot/{o.pk}/"
+    action = request.POST.get("action")
+    profile = UserProfile.objects.get(user=request.user)
+    if action in ("site", "pas_site") and not profile.is_editeur():
+        return HttpResponseForbidden("Réservé aux éditeurs.")
+    if action in ("portrait", "site") and request.POST.get("empreinte") != o.empreinte():
+        flash.warning(request, "Le texte a changé pendant ta lecture. Relis-le avant d'approuver.")
+        return redirect(page)
+    if action in ("portrait", "site"):
+        _publier_sur_portrait(o)
+    if action in ("site", "pas_site"):
+        o.statut_curation = OffreCulturelle.GARDEE if action == "site" else OffreCulturelle.A_TRIER
+        o.curee_par, o.curee_le = request.user, timezone.now()
+        o.save(update_fields=["statut_curation", "curee_par", "curee_le"])
+    elif action == "retirer":
+        o.relue = False
+        o.statut_curation = OffreCulturelle.A_TRIER
+        o.save(update_fields=["relue", "statut_curation"])
+        copier_en_arriere_plan(o.pk)
+    flash.success(request, {"portrait": "C'est sur son Portrait.",
+                            "site": "C'est sur son Portrait et retenu pour neovillage.org.",
+                            "pas_site": "N'est plus retenu pour neovillage.org.",
+                            "retirer": "Retiré du Portrait."}.get(action, "Rien n'a changé."))
+    return redirect(page)
 
 
 def offres_a_relire(qs=None):
@@ -425,6 +485,7 @@ def api_contributions(request):
         p = o.user.profile
         sortie.append({
             "id": o.pk,
+            "page": f"https://almanak.neovillage.org/depot/{o.pk}/",
             "titre": o.titre_public(),
             "type": o.type,
             "type_libelle": o.get_type_display(),

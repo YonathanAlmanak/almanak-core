@@ -695,18 +695,6 @@
           <div class="nc-msg-meta">Invitation en attente · {{ inv.created|date:"j M" }}</div>
         </div>
       {% endfor %}
-      {% for o in mes_collaborateurs.a_relire %}
-        <div class="nc-item" style="border-left:3px solid var(--or, #e1a43b);padding-left:.6rem">
-          <div class="nc-msg-meta">Offre à relire · {{ o.user.profile.nom_artiste|default:o.user.first_name|default:o.user.username }}</div>
-          <div class="nc-item-titre">{{ o.titre }}</div>
-          {% if o.description %}<details><summary class="nc-item-desc">{{ o.description|truncatechars:120 }}</summary><div style="white-space:pre-line;font-size:.85rem">{{ o.description }}</div></details>{% endif %}
-          {% for f in o.fichiers.all %}<div class="nc-msg-meta"><a class="util-link" href="/depot/fichier/{{ f.pk }}/" target="_blank" rel="noopener">{{ f.nom }}</a></div>{% endfor %}
-          <form method="post" action="/offre/{{ o.pk }}/approuver/" style="margin-top:.4rem">
-            {% csrf_token %}
-            <button type="submit" class="util-link" style="background:none;border:none;padding:0;cursor:pointer">Approuver pour son Portrait ✓</button>
-          </form>
-        </div>
-      {% endfor %}
       {% if not mes_collaborateurs.filleuls and not mes_collaborateurs.en_attente %}
         <p class="nc-vide">Invite un artiste ou un créateur à venir déposer son offre au village.</p>
       {% endif %}

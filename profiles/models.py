@@ -429,6 +429,22 @@ class OffreCulturelle(models.Model):
                 n.append(x)
         return n
 
+    def corps(self):
+        """Le texte, sans sa première ligne si elle sert déjà de titre."""
+        texte = self.description.strip()
+        premiere, _, reste = texte.partition("\n")
+        return reste.strip() if reste.strip() and premiere.strip() == self.titre else texte
+
+    def empreinte(self):
+        """Change dès que le contenu change : on n'approuve que ce qu'on a lu."""
+        import hashlib
+        morceaux = [self.titre, self.titre_suggere, self.description, self.type, str(self.date),
+                    self.lieu, self.image.name or ""] + [f"{f.pk}:{f.nom}" for f in self.fichiers.all()]
+        return hashlib.sha256("\x00".join(morceaux).encode()).hexdigest()[:24]
+
+    def premiere_photo(self):
+        return next((f for f in self.fichiers.all() if f.est_image()), None)
+
     def titre_public(self):
         return self.titre_suggere or self.titre
 

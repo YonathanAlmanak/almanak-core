@@ -52,7 +52,7 @@
     {% for o in mes_depots %}
     <div class="bc-item">
       <div>
-        <strong>{{ o.titre }}</strong><br>
+        <strong><a href="/depot/{{ o.pk }}/" style="color:inherit">{{ o.titre }}</a></strong><br>
         <small>{{ o.created|date:"j F" }} · {{ o.natures|join:", " }} ·
         {% if not o.publie %}visible par toi seulement{% elif o.visible_sur_portrait %}sur ton Portrait ✓{% else %}bien reçu, en relecture{% endif %}{% if o.voute_le %} · dans ta voûte ✓{% endif %}</small>
       </div>
