@@ -31,8 +31,15 @@
 .mo-affiche { position: relative; display: flex; flex-direction: column; overflow: hidden; aspect-ratio: 4 / 5.4; padding: 1.4rem 1.3rem 1.2rem; border-radius: 6px; background: var(--fond); color: var(--encre); }
 .mo-motif { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .mo-affiche > .mo-motif { height: calc(100% - 4.6rem); }
-.mo-tuile > .mo-motif { height: calc(100% - 2.9rem); }
+.mo-tuile--longue > .mo-motif { inset: auto .7rem .7rem auto; width: 34%; height: 30%; }
 .mo-cadre > .mo-motif { height: calc(100% - 6rem); }
+.mo-affiche-visage { position: relative; flex: 1 1 0; min-height: 0; margin: 1rem -1.3rem; overflow: hidden; background: #1b1712; color: #fff; }
+.mo-affiche-visage > img, .mo-affiche-visage > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.mo-affiche-visage::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, rgba(12,10,7,.8)); }
+.mo-affiche-nom { position: absolute; z-index: 1; left: 1.3rem; max-width: 45%; bottom: 1rem; font-size: .88rem; font-weight: 600; }
+.mo-affiche-visage:focus-visible { outline-offset: -4px; }
+.mo-foule { position: absolute; z-index: 1; right: 1rem; bottom: .7rem; display: flex; }
+.mo-foule img, .mo-foule span { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-left: -10px; border: 2px solid var(--fond); border-radius: 50%; object-fit: cover; background: var(--encre); color: var(--fond); font: 600 .85rem/1 var(--serif); }
 .mo-affiche-q { position: relative; margin: 0; font: 600 clamp(1.3rem, 2.45vw, 1.65rem)/1.13 var(--serif); letter-spacing: -.01em; text-wrap: balance; }
 .mo-affiche-bas { position: relative; margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
 .mo-repondre, .mo-voix-lien { display: inline-flex; align-items: center; min-height: 44px; border-radius: 999px; padding: 0 1.25rem; font-weight: 600; font-size: .92rem; text-decoration: none; background: var(--encre); color: var(--fond); }
@@ -43,16 +50,32 @@
 .mo-voix { margin-top: 3.2rem; }
 .mo-voix--filtre { margin-top: 0; }
 .mo-h2 { margin: 0 0 1rem; font: 600 1.5rem/1.15 var(--serif); }
-.mo-mur { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.mo-tuile { position: relative; display: flex; flex-direction: column; overflow: hidden; aspect-ratio: 4 / 5; padding: 1rem; border: 0; border-radius: 3px; text-align: left; font: inherit; background: var(--fond); color: var(--encre); cursor: pointer; }
+.mo-mur { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4rem .9rem; }
+/* Le studio du Vox Pop : une question par onglet, les visages sur fond sombre */
+.mo-studio { padding: 2rem 1.8rem 2.2rem; border-radius: 16px; background: #1f1b16; color: #f2e6d2; }
+.mo-onglets { display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: none; margin: 0 -1.8rem 1.4rem; padding: 3px 1.8rem; }
+.mo-onglets::-webkit-scrollbar { display: none; }
+.mo-onglet { flex: none; display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; padding: 0 1.1rem; border: 1px solid #6b5a45; border-radius: 999px; color: #f2e6d2; font-size: .9rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.mo-onglet span { font-weight: 400; }
+.mo-onglet[aria-current] { background: #e8a948; border-color: #e8a948; color: #1a120c; }
+.mo-carte { display: flex; flex-direction: column; gap: .55rem; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.mo-carte[hidden], .mo-page[hidden] { display: none; }
+.mo-tuile { position: relative; display: flex; flex-direction: column; overflow: hidden; aspect-ratio: 4 / 5; padding: 1rem; border-radius: 4px; background: var(--fond); color: var(--encre); }
 .mo-tuile-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.mo-tuile--video { background: #1b1712; color: #fff; }
-.mo-tuile--video::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, rgba(12,10,7,.82)); }
-.mo-tuile-phrase { position: relative; margin: 0; font: italic 400 1.16rem/1.28 var(--serif); font-variation-settings: "opsz" 17; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; overflow-wrap: anywhere; }
-.mo-tuile--courte .mo-tuile-phrase { font-size: 1.45rem; line-height: 1.18; }
-.mo-tuile-nom { position: relative; z-index: 1; margin-top: auto; padding-top: .6rem; font-size: .82rem; font-weight: 600; }
-.mo-tuile-prive { font-weight: 400; }
-.mo-tuile-jouer { position: absolute; z-index: 1; top: .8rem; right: .8rem; width: 26px; height: 26px; }
+.mo-tuile--video, .mo-tuile--photo { background: #1b1712; color: #fff; }
+.mo-tuile--video::after, .mo-tuile--photo::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgba(12,10,7,.88)); }
+.mo-tuile-phrase { position: relative; z-index: 1; margin: 0; font: italic 400 1.02rem/1.26 var(--serif); font-variation-settings: "opsz" 17; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; overflow-wrap: anywhere; }
+.mo-tuile--courte .mo-tuile-phrase { font-size: 1.3rem; line-height: 1.16; }
+.mo-tuile--longue .mo-tuile-phrase { -webkit-line-clamp: 5; }
+.mo-tuile--video .mo-tuile-phrase, .mo-tuile--photo .mo-tuile-phrase { margin-top: auto; -webkit-line-clamp: 3; }
+.mo-tuile--photo .mo-onde { z-index: 1; height: 30px; margin-top: .5rem; }
+.mo-tuile--photo .mo-onde:nth-child(2) { margin-top: auto; }
+.mo-tuile-jouer { position: absolute; z-index: 1; top: .7rem; right: .7rem; width: 34px; height: 34px; padding: 7px; border-radius: 50%; background: rgba(20,17,13,.62); }
+.mo-signature { display: flex; align-items: center; gap: .55rem; font-size: .86rem; line-height: 1.3; }
+.mo-signature img { width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; object-fit: cover; }
+.mo-signature > span { min-width: 0; }
+.mo-signature strong, .mo-signature small { display: block; overflow: hidden; text-overflow: ellipsis; }
+.mo-signature small { opacity: .8; font-size: .8rem; }
 .mo-onde { position: relative; display: flex; align-items: center; gap: 3px; height: 44px; flex-shrink: 0; margin-top: .9rem; }
 .mo-onde i { flex: 1; max-width: 5px; height: 35%; border-radius: 3px; background: currentColor; }
 .mo-onde i:nth-child(5n+2) { height: 70%; }
@@ -109,16 +132,15 @@
   .mo-affiches { display: flex; gap: .8rem; margin: 0 -1rem; padding: 0 1rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-left: 1rem; scrollbar-width: none; }
   .mo-affiches::-webkit-scrollbar { display: none; }
   .mo-affiche, .mo-fin { flex: 0 0 min(84vw, 360px); scroll-snap-align: start; aspect-ratio: 4 / 5.4; }
-  .mo-affiche > .mo-motif { height: calc(100% - 4.6rem); }
-.mo-tuile > .mo-motif { height: calc(100% - 2.9rem); }
-.mo-cadre > .mo-motif { height: calc(100% - 6rem); }
-.mo-affiche-q { font-size: clamp(1.55rem, 7.2vw, 1.95rem); }
+  .mo-affiche-q { font-size: clamp(1.55rem, 7.2vw, 1.95rem); }
   .mo-fin { display: flex; flex-direction: column; justify-content: center; margin: 0; padding: 1.4rem; border: 2px dashed var(--line); border-radius: 6px; font: 600 1.5rem/1.2 var(--serif); }
-  .mo-mur { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 -1rem; gap: 4px; }
-  .mo-tuile { border-radius: 0; }
+  .mo-studio { margin-left: -1rem; margin-right: -1rem; padding: 1.6rem 1rem 1.8rem; border-radius: 0; }
+  .mo-onglets { margin: 0 -1rem 1.2rem; padding: 3px 1rem; }
+  .mo-mur { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem .7rem; }
+  .mo-tuile { padding: .8rem; }
   .mo-tuile--moyenne > .mo-motif { display: none; }  /* le texte passerait sur le dessin */
-  .mo-tuile-phrase { font-size: 1.02rem; }
-  .mo-tuile--courte .mo-tuile-phrase { font-size: 1.22rem; }
+  .mo-tuile-phrase { font-size: .95rem; }
+  .mo-tuile--courte .mo-tuile-phrase { font-size: 1.16rem; }
   .mo-liste { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (hover: none) { .mo-vis-fleche { display: none; } }
@@ -154,8 +176,17 @@
 <div class="mo-affiches">
   {% for q in circulation %}
   <article class="mo-affiche" data-affiche style="{{ q.affiche }}">
-    {% include "micro_ouvert/_motif.html" with id=q.id %}
+    {% if not q.visage %}{% include "micro_ouvert/_motif.html" with id=q.id %}{% endif %}
     <h2 class="mo-affiche-q">{{ q.texte }}</h2>
+    {% if q.visage %}
+    <a class="mo-affiche-visage" data-visage href="/questions/?q={{ q.id }}" data-ouvrir="{{ q.visage.id }}" aria-label="Voir la réponse de {{ q.visage.nom }}">
+      {% if q.visage.thumbnail %}<img src="{{ q.visage.thumbnail.url }}" alt="">
+      {% else %}<video src="{{ q.visage.video.url }}#t=0.1" preload="metadata" muted playsinline tabindex="-1"></video>{% endif %}
+      <svg class="mo-tuile-jouer" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>
+      <span class="mo-affiche-nom">{{ q.visage.nom }}</span>
+      {% if q.autres_visages %}<span class="mo-foule" aria-hidden="true">{% for v in q.autres_visages %}{% if v.thumbnail %}<img src="{{ v.thumbnail.url }}" alt="">{% else %}<span>{{ v.nom|slice:":1"|upper }}</span>{% endif %}{% endfor %}</span>{% endif %}
+    </a>
+    {% endif %}
     <div class="mo-affiche-bas">
       <a class="mo-repondre" href="/questions/repondre/?q={{ q.id }}">{% if q.repondu %}Modifier{% else %}Répondre{% endif %}</a>
       {% if q.nb_reponses %}<a class="mo-voix-lien" href="/questions/?q={{ q.id }}">{{ q.nb_reponses }} voix</a>{% endif %}
@@ -166,7 +197,7 @@
 </div>
 {% endif %}
 
-<section class="mo-voix{% if filtre %} mo-voix--filtre{% endif %}">
+<section class="mo-voix{% if filtre %} mo-voix--filtre{% elif reponses %} mo-studio{% endif %}">
   {% if filtre %}
   <div class="mo-filtre">
     <h1 class="mo-titre">{% if question_active %}{{ question_active.texte }}{% elif nom_actif %}Les réponses de {{ nom_actif }}{% else %}Cette question n'existe plus{% endif %}</h1>
@@ -177,21 +208,41 @@
   {% endif %}
 
   {% if reponses %}
+  {% if onglets %}
+  <nav class="mo-onglets" aria-label="Choisir une question">
+    <a class="mo-onglet" href="/questions/" data-onglet="" aria-current="true">Tout le village</a>
+    {% for o in onglets %}<a class="mo-onglet" href="/questions/?q={{ o.id }}" data-onglet="{{ o.id }}">{{ o.texte }} <span>{{ o.nb }}</span></a>{% endfor %}
+  </nav>
+  {% endif %}
   <div class="mo-mur">
-    {% for rep in reponses %}
-    <button type="button" class="mo-tuile{% if rep.video %} mo-tuile--video{% elif not rep.audio and rep.phrase|length <= 70 %} mo-tuile--courte{% if rep.phrase|length > 30 %} mo-tuile--moyenne{% endif %}{% endif %}" style="{{ rep.affiche }}" data-ouvrir="{{ rep.id }}" aria-label="Ouvrir la réponse de {{ rep.nom }}">
+    {% for rep in reponses %}{% with profil=rep.user.profile %}
+    <button type="button" class="mo-carte" data-ouvrir="{{ rep.id }}" data-question="{{ rep.question_id }}" aria-label="Ouvrir la réponse de {{ rep.nom }}">
       {% if rep.video %}
+      <span class="mo-tuile mo-tuile--video" style="{{ rep.affiche }}">
         {% if rep.thumbnail %}<img class="mo-tuile-media" src="{{ rep.thumbnail.url }}" alt="" loading="lazy">
         {% else %}<video class="mo-tuile-media" src="{{ rep.video.url }}#t=0.1" preload="metadata" muted playsinline tabindex="-1"></video>{% endif %}
         <svg class="mo-tuile-jouer" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>
+        {% if rep.phrase %}<span class="mo-tuile-phrase">{{ rep.phrase|truncatechars:90 }}</span>{% endif %}
+      </span>
+      {% elif rep.audio and profil.photo %}
+      <span class="mo-tuile mo-tuile--photo" style="{{ rep.affiche }}">
+        <img class="mo-tuile-media" src="{{ profil.photo.url }}" alt="" loading="lazy">
+        {% if rep.phrase %}<span class="mo-tuile-phrase">{{ rep.phrase|truncatechars:90 }}</span>{% endif %}
+        <span class="mo-onde" aria-hidden="true">{% for _ in "......................" %}<i></i>{% endfor %}</span>
+      </span>
       {% else %}
-        {% if not rep.audio and rep.phrase|length <= 70 %}{% include "micro_ouvert/_motif.html" with id=rep.question_id %}{% endif %}
+      <span class="mo-tuile{% if not rep.audio and rep.phrase|length <= 70 %} mo-tuile--courte{% if rep.phrase|length > 30 %} mo-tuile--moyenne{% endif %}{% else %} mo-tuile--longue{% endif %}" style="{{ rep.affiche }}">
         <span class="mo-tuile-phrase">{% if rep.phrase %}{{ rep.phrase|truncatechars:170 }}{% else %}{{ rep.question }}{% endif %}</span>
         {% if rep.audio %}<span class="mo-onde" aria-hidden="true">{% for _ in "......................" %}<i></i>{% endfor %}</span>{% endif %}
+        {% include "micro_ouvert/_motif.html" with id=rep.question_id %}
+      </span>
       {% endif %}
-      <span class="mo-tuile-nom">{{ rep.nom }}{% if not rep.consent_profil %}<span class="mo-tuile-prive"><br>🔒 Visible par toi seulement</span>{% endif %}</span>
+      <span class="mo-signature">
+        {% if profil.photo and not rep.video and not rep.audio %}<img src="{{ profil.photo.url }}" alt="" loading="lazy">{% endif %}
+        <span><strong>{{ rep.nom }}</strong>{% if profil.village %}<small>{{ profil.village }}</small>{% endif %}{% if not rep.consent_profil %}<small>🔒 Visible par toi seulement</small>{% endif %}</span>
+      </span>
     </button>
-    {% endfor %}
+    {% endwith %}{% endfor %}
   </div>
   {% elif question_active %}
   <p class="mo-vide">Personne n'a encore répondu à cette question.</p>
@@ -222,7 +273,7 @@
   </div>
   <div class="mo-vis-file" tabindex="0">
     {% for rep in reponses %}{% with profil=rep.user.profile %}
-    <article class="mo-page" data-page="{{ rep.id }}" data-user="{{ rep.user.username }}">
+    <article class="mo-page" data-page="{{ rep.id }}" data-question="{{ rep.question_id }}" data-user="{{ rep.user.username }}">
       <div class="mo-cadre{% if rep.video %} mo-cadre--video{% endif %}" style="{{ rep.affiche }}">
         {% if rep.video %}
         <video src="{{ rep.video.url }}" {% if rep.thumbnail %}poster="{{ rep.thumbnail.url }}"{% endif %} preload="none" playsinline></video>
@@ -265,6 +316,7 @@
 
   function haut(page) { return page.getBoundingClientRect().top - file.getBoundingClientRect().top + file.scrollTop; }
   function ouvrir(page) {
+    if (page.hidden) choisir('');
     vis.showModal();
     document.documentElement.style.overflow = 'hidden';
     file.focus({ preventScroll: true });
@@ -279,11 +331,29 @@
   });
 
   document.querySelectorAll('[data-ouvrir]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      ouvrir(vis.querySelector('[data-page="' + b.dataset.ouvrir + '"]'));
+    b.addEventListener('click', function (e) {
+      var page = vis.querySelector('[data-page="' + b.dataset.ouvrir + '"]');
+      if (!page || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      ouvrir(page);
     });
   });
-  // Une tête ouvre sa voix la plus récente ; si elle n'est pas dans la page, le lien suit son cours.
+  // Les onglets trient sur place ; sans script, ce sont de simples liens.
+  var onglets = document.querySelectorAll('[data-onglet]');
+  function choisir(qid) {
+    onglets.forEach(function (o) {
+      if (o.dataset.onglet === qid) o.setAttribute('aria-current', 'true'); else o.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('[data-question]').forEach(function (n) { n.hidden = !!qid && n.dataset.question !== qid; });
+  }
+  onglets.forEach(function (o) {
+    o.addEventListener('click', function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      choisir(o.dataset.onglet);
+    });
+  });
+  // Une tête ouvre sa première voix de la page (une vidéo, s'il y en a une) ; si elle n'est pas dans la page, le lien suit son cours.
   document.querySelectorAll('[data-tete]').forEach(function (a) {
     a.addEventListener('click', function (e) {
       var page = pages.find(function (p) { return p.dataset.user === a.dataset.tete; });
@@ -291,15 +361,16 @@
     });
   });
 
+  function visibles() { return pages.filter(function (p) { return !p.hidden; }); }
   function courante() {
     var i = 0;
-    pages.forEach(function (p, k) { if (haut(p) <= file.scrollTop + 20) i = k; });
+    visibles().forEach(function (p, k) { if (haut(p) <= file.scrollTop + 20) i = k; });
     return i;
   }
   vis.querySelectorAll('[data-pas]').forEach(function (b) {
     b.addEventListener('click', function () {
-      var i = Math.max(0, Math.min(pages.length - 1, courante() + Number(b.dataset.pas)));
-      file.scrollTop = haut(pages[i]);
+      var la = visibles(), i = Math.max(0, Math.min(la.length - 1, courante() + Number(b.dataset.pas)));
+      file.scrollTop = haut(la[i]);
     });
   });
 

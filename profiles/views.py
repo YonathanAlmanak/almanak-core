@@ -1,5 +1,7 @@
 import json
 import uuid
+from collections import Counter
+
 import requests as _http
 
 from django.contrib import messages as flash
@@ -8,7 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import Q, Count
+from django.db.models import Case, Count, Q, When
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render, redirect
 from django.views.decorators.http import require_http_methods
@@ -1102,7 +1104,9 @@ def questions(request):
         reactions = dict(ResonanceMicroOuvert.objects.filter(user=moi)
                          .values_list('reponse_id', 'type'))
 
-    reponses = list(qs.order_by('-created')[:60])
+    # Les visages d'abord (Yonathan, 01/12/26), puis le plus récent.
+    reponses = list(qs.annotate(sans_visage=Case(When(video='', then=1), default=0))
+                    .order_by('sans_visage', '-created')[:60])
     for rep in reponses:
         rep.nom = _nom_public(rep.user)
         rep.question = _sans_orphelin(rep.question_texte)
@@ -1127,8 +1131,11 @@ def questions(request):
                 'photo': profil.photo.url if profil and profil.photo else '', 'nouveau': False,
             }
             tetes.append(tete)
+        if not tete['photo'] and rep.video and rep.thumbnail:
+            tete['photo'] = rep.thumbnail.url
         if moi and rep.id not in reactions:
             tete['nouveau'] = True
+    tetes.sort(key=lambda t: not t['photo'])
 
     counts = dict(
         ReponseQDJ.objects.filter(publie=True, consent_profil=True)
@@ -1139,6 +1146,22 @@ def questions(request):
     mes_reponses = set(ReponseQDJ.objects.filter(user=moi)
                        .values_list('question_id', flat=True)) if moi else set()
 
+    # Une question montre ses visages dès qu'une vidéo est acceptée ici ; sinon, son dessin.
+    # Le cadenas tient aussi en haut de page : jamais une réponse gardée pour soi.
+    circulation = en_circulation(timezone.localdate())
+    visages = {}
+    for rep in (ReponseQDJ.objects.filter(publie=True, consent_profil=True,
+                                          question_id__in=[q['id'] for q in circulation])
+                .exclude(video='').select_related('user__profile').order_by('-created')[:60]):
+        rep.nom = _nom_public(rep.user)
+        visages.setdefault(rep.question_id, []).append(rep)
+
+    # Comme au Vox Pop : un onglet par question qui a plusieurs voix.
+    onglets = []
+    if not (q_active or u_active):
+        voix = Counter(r.question_id for r in reponses)
+        onglets = [{**q, 'nb': voix[q['id']]} for q in QUESTIONS_QDJ if voix[q['id']] > 1]
+
     def enrichir(q):
         return {**q, 'texte': _sans_orphelin(q['texte']), 'affiche': affiche(q['id']), 'nb_reponses': counts.get(q['id'], 0),
                 'repondu': q['id'] in mes_reponses}
@@ -1148,7 +1171,9 @@ def questions(request):
     return render(request, 'questions.html', {
         'reponses': reponses,
         'tetes': tetes,
-        'circulation': [enrichir(q) for q in en_circulation(timezone.localdate())],
+        'circulation': [{**enrichir(q), 'visage': (visages.get(q['id']) or [None])[0],
+                         'autres_visages': visages.get(q['id'], [])[1:4]} for q in circulation],
+        'onglets': onglets,
         'toutes_questions': [enrichir(q) for q in QUESTIONS_QDJ],
         'question_active': enrichir(question_active) if question_active else None,
         'nom_actif': _nom_public(personne) if personne else u_active,

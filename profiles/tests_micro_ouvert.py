@@ -118,6 +118,82 @@ class PageTest(Base):
                          ("Ma phrase", "Tout le texte"))
 
 
+class VisagesTest(Base):
+    """Le plus de visages possible (Yonathan, 01/12/26, Q768)."""
+    def setUp(self):
+        super().setUp()
+        self.jour = [q["id"] for q in en_circulation(timezone.localdate())]
+        self.ids = [q["id"] for q in QUESTIONS_QDJ]
+
+    def filmer(self, user, qid, **kw):
+        return self.rep(user, self.ids.index(qid), video="qdj/videos/v.mp4",
+                        thumbnail="qdj/thumbnails/v.jpg", **kw)
+
+    def affiche(self, qid):
+        return next(q for q in self.client.get("/questions/").context["circulation"] if q["id"] == qid)
+
+    def test_sans_video_le_dessin_reste(self):
+        self.rep(self.joey, self.ids.index(self.jour[0]))
+        self.assertIsNone(self.affiche(self.jour[0])["visage"])
+
+    def test_la_video_prend_la_place_du_dessin(self):
+        rep = self.filmer(self.joey, self.jour[0])
+        self.assertEqual(self.affiche(self.jour[0])["visage"], rep)
+        self.assertIsNone(self.affiche(self.jour[1])["visage"])
+        self.assertContains(self.client.get("/questions/"), "data-visage", count=1)
+
+    def test_video_gardee_pour_soi_jamais_en_haut(self):
+        self.filmer(self.moi, self.jour[0], consent_profil=False)
+        self.client.force_login(self.moi)
+        self.assertIsNone(self.affiche(self.jour[0])["visage"])
+
+    def test_video_de_laccueil_seulement_jamais_en_haut(self):
+        self.filmer(self.joey, self.jour[0], consent_profil=False, consent_accueil=True)
+        self.assertIsNone(self.affiche(self.jour[0])["visage"])
+
+    def test_video_non_publiee_jamais_en_haut(self):
+        self.filmer(self.joey, self.jour[0], publie=False)
+        self.assertIsNone(self.affiche(self.jour[0])["visage"])
+
+    def test_la_plus_recente_en_grand_les_autres_en_petit(self):
+        hier = timezone.now() - timedelta(days=1)
+        ancienne = self.filmer(self.joey, self.jour[0], created=hier)
+        recente = self.filmer(self.moi, self.jour[0])
+        a = self.affiche(self.jour[0])
+        self.assertEqual((a["visage"], a["autres_visages"]), (recente, [ancienne]))
+
+    def test_les_visages_avant_les_textes(self):
+        hier = timezone.now() - timedelta(days=1)
+        v = self.filmer(self.joey, self.ids[0], created=hier)
+        t = self.rep(self.moi, 0)
+        self.assertEqual(list(self.client.get("/questions/").context["reponses"]), [v, t])
+
+    def test_tetes_un_visage_meme_sans_photo_de_profil(self):
+        self.rep(self.moi, 1)
+        self.filmer(self.joey, self.ids[0], created=timezone.now() - timedelta(days=1))
+        tetes = self.client.get("/questions/").context["tetes"]
+        self.assertEqual([(t["nom"], bool(t["photo"])) for t in tetes],
+                         [("Joey Essai", True), ("Moi-Même", False)])
+
+    def test_tetes_jamais_la_vignette_gardee_pour_soi(self):
+        self.filmer(self.joey, self.ids[0], consent_profil=False)
+        self.rep(self.joey, 1)
+        self.assertEqual(self.client.get("/questions/").context["tetes"][0]["photo"], "")
+
+    def test_onglets_des_questions_a_plusieurs_voix(self):
+        self.rep(self.joey, 0)
+        self.rep(self.joey, 1)
+        self.rep(self.moi, 0)
+        r = self.client.get("/questions/")
+        self.assertEqual([(o["id"], o["nb"]) for o in r.context["onglets"]], [(self.ids[0], 2)])
+        self.assertEqual(self.client.get(f"/questions/?q={self.ids[0]}").context["onglets"], [])
+
+    def test_photo_du_profil_sur_un_vocal(self):
+        UserProfile.objects.filter(user=self.joey).update(photo="photos/joey.jpg")
+        self.rep(self.joey, 0, corps="", audio="qdj/audios/a.m4a")
+        self.assertContains(self.client.get("/questions/"), "mo-tuile--photo\"")
+
+
 class ResonanceTest(Base):
     def setUp(self):
         super().setUp()
