@@ -152,3 +152,6 @@ DEPOTS_ROOT = Path(os.environ.get('DEPOTS_ROOT', str(
 
 # Copies vers les voûtes (profiles/voute_depots.py) : coupées pendant les tests.
 VOUTES_ACTIVES = 'test' not in _sys.argv
+
+# Copie des réponses vers la voûte : hors de la requête, sauf pendant les tests.
+VOUTE_EN_ARRIERE_PLAN = 'test' not in _sys.argv
