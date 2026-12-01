@@ -1,0 +1,41 @@
+{# Le dessin de l'affiche, bas de page 400 × 500. Couleurs : --a, --b, --encre, --fond. #}
+<svg class="mo-motif" viewBox="0 0 400 500" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+{% if id == 'ici' %}
+  <path d="M30 405 200 265 370 405z" fill="var(--a)"/><path d="M75 405h250v95H75z" fill="var(--b)"/>
+  <path d="M170 500v-62a30 30 0 0 1 60 0v62z" fill="var(--fond)"/><circle cx="200" cy="352" r="20" fill="var(--b)"/>
+{% elif id == 'matin' %}
+  <g stroke="var(--a)" stroke-width="15" stroke-linecap="round">
+    <path d="M200 338v-62M119 360 88 306M281 360l31-54M60 419 6 388M340 419l54-31"/></g>
+  <circle cx="200" cy="500" r="130" fill="var(--a)"/><circle cx="200" cy="500" r="78" fill="var(--b)"/>
+{% elif id == 'projet' %}
+  <path d="M200 262 385 560H15z" fill="none" stroke="var(--a)" stroke-width="18"/>
+  <path d="M200 352 300 520H100z" fill="var(--b)"/><circle cx="200" cy="262" r="20" fill="var(--b)"/>
+{% elif id == 'cherche' %}
+  <g fill="none" stroke-width="28"><circle cx="140" cy="390" r="84" stroke="var(--a)"/>
+  <circle cx="260" cy="390" r="84" stroke="var(--b)"/>
+  <path d="M140 306a84 84 0 0 1 84 84" stroke="var(--a)"/></g>
+{% elif id == 'fierte' %}
+  <path d="M-30 510 140 320 310 510z" fill="var(--a)"/><path d="M110 510 275 285 440 510z" fill="var(--b)"/>
+  <path d="M275 285v-55" stroke="var(--encre)" stroke-width="7"/><path d="M278 230h62l-18 18 18 18h-62z" fill="var(--a)"/>
+{% elif id == 'vision' %}
+  <circle cx="290" cy="345" r="66" fill="var(--b)"/>
+  <path d="M0 425q100-75 200-15t200-20v110H0z" fill="var(--a)"/>
+  <path d="M0 480q120-65 240-20t160-15v60H0z" fill="var(--encre)"/>
+{% elif id == 'obstacle' %}
+  <path d="M105 500c-15-90 35-165 105-160s105 70 95 160z" fill="var(--a)"/>
+  <path d="M20 490C70 180 320 180 380 490" fill="none" stroke="var(--b)" stroke-width="13" stroke-linecap="round" stroke-dasharray="2 30"/>
+  <circle cx="380" cy="486" r="17" fill="var(--b)"/>
+{% elif id == 'offre' %}
+  <circle cx="400" cy="500" r="240" fill="var(--b)"/><circle cx="400" cy="500" r="185" fill="var(--a)"/>
+  <circle cx="400" cy="500" r="130" fill="var(--b)"/><circle cx="400" cy="500" r="75" fill="var(--a)"/>
+{% elif id == 'renaissance' %}
+  <path d="M200 480V335" stroke="var(--b)" stroke-width="13"/>
+  <path d="M200 415c-85 0-120-60-120-112 75 0 120 45 120 112z" fill="var(--b)"/>
+  <path d="M200 375c75 0 105-50 105-100-65 0-105 42-105 100z" fill="var(--encre)"/>
+  <path d="M0 500q200-75 400 0z" fill="var(--a)"/>
+{% else %}
+  <path d="M140 420 95 520l52-14 33 34 30-100zM260 420l45 100-52-14-33 34-30-100z" fill="var(--b)"/>
+  <circle cx="200" cy="370" r="98" fill="var(--a)"/><circle cx="200" cy="370" r="68" fill="none" stroke="var(--fond)" stroke-width="8"/>
+  <path d="m200 328 12 28 30 3-23 20 7 30-26-16-26 16 7-30-23-20 30-3z" fill="var(--fond)"/>
+{% endif %}
+</svg>

@@ -914,7 +914,7 @@
       </div>
       {% elif reponses_qdj %}
       <div class="portrait-section">
-        <span class="portrait-section-label">Questions du jour</span>
+        <span class="portrait-section-label">Micro ouvert</span>
         <div class="qdj-liste">
           {% for rep in reponses_qdj %}
           <div class="qdj-carte">
@@ -959,7 +959,7 @@
             </button>
             {% endif %}
           {% endif %}
-          <a href="/questions/?user={{ pionnier.username }}" class="btn-portrait-secondaire">✦ Questions du jour</a>
+          <a href="/questions/?user={{ pionnier.username }}" class="btn-portrait-secondaire">✦ Micro ouvert</a>
           <button class="btn-portrait-secondaire" onclick="partager()">↑ Partager</button>
         </div>
         {% if est_moi %}<p class="upload-msg" id="msg-upload"></p>{% endif %}

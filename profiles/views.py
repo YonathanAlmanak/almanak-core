@@ -1058,27 +1058,68 @@ def _prochaine_question(user):
     return None
 
 
+def _nom_public(user):
+    profil = getattr(user, 'profile', None)
+    return (profil and profil.nom_artiste) or user.first_name or user.username
+
+
+def _sans_orphelin(texte):
+    """Le point d'interrogation ne tombe jamais seul sur une ligne."""
+    return texte.replace(' ?', '\u00a0?')
+
+
 def questions(request):
-    """Feed des réponses publiées — Micro Ouvert."""
+    """Le Micro ouvert : trois questions en circulation, puis les voix du village."""
+    from django.utils import timezone
+    from .affiches import affiche, en_circulation
+
     q_active = request.GET.get('q')
     u_active = request.GET.get('user')
+    moi = request.user if request.user.is_authenticated else None
 
     # Le public ne voit que ce qui est accepté ; l'auteur revoit aussi ce qu'il garde pour lui.
     visibles = Q(consent_profil=True)
-    if request.user.is_authenticated:
-        visibles |= Q(user=request.user)
-    qs = ReponseQDJ.objects.filter(visibles, publie=True).select_related('user__profile')
+    if moi:
+        visibles |= Q(user=moi)
+    toutes = ReponseQDJ.objects.filter(visibles, publie=True).select_related('user__profile')
+    qs = toutes
     if q_active:
         qs = qs.filter(question_id=q_active)
     if u_active:
         qs = qs.filter(user__username=u_active)
-    reponses = qs.order_by('-created')[:60]
 
-    prochaine = None
-    if request.user.is_authenticated:
-        prochaine = _prochaine_question(request.user)
-    if prochaine is None:
-        prochaine = QUESTIONS_QDJ[0]
+    reactions = {}
+    if moi:
+        reactions = dict(ResonanceMicroOuvert.objects.filter(user=moi)
+                         .values_list('reponse_id', 'type'))
+
+    reponses = list(qs.order_by('-created')[:60])
+    for rep in reponses:
+        rep.nom = _nom_public(rep.user)
+        rep.question = _sans_orphelin(rep.question_texte)
+        rep.affiche = affiche(rep.question_id)
+        rep.a_moi = moi is not None and rep.user_id == moi.id
+        rep.resonne = reactions.get(rep.id) == 'resonance'
+        # Sans phrase-clé, la citation est le début du texte : ne pas l'écrire deux fois.
+        repete = bool(rep.citation) and rep.corps.startswith(rep.citation)
+        rep.phrase = rep.corps if repete or not rep.citation else rep.citation
+        rep.suite = '' if repete or not rep.citation else rep.corps
+
+    # Les têtes : une par personne, la plus récente d'abord, sans moi ni les réponses gardées pour soi.
+    tetes, deja = [], {}
+    for rep in toutes.filter(consent_profil=True).order_by('-created')[:200]:
+        if moi and rep.user_id == moi.id:
+            continue
+        tete = deja.get(rep.user_id)
+        if tete is None:
+            profil = getattr(rep.user, 'profile', None)
+            tete = deja[rep.user_id] = {
+                'username': rep.user.username, 'nom': _nom_public(rep.user),
+                'photo': profil.photo.url if profil and profil.photo else '', 'nouveau': False,
+            }
+            tetes.append(tete)
+        if moi and rep.id not in reactions:
+            tete['nouveau'] = True
 
     counts = dict(
         ReponseQDJ.objects.filter(publie=True, consent_profil=True)
@@ -1086,22 +1127,23 @@ def questions(request):
             .annotate(n=Count('id'))
             .values_list('question_id', 'n')
     )
-    toutes_avec_nb = [
-        {**q, 'nb_reponses': counts.get(q['id'], 0)}
-        for q in QUESTIONS_QDJ
-    ]
-    prochaine_num = next(
-        (i + 1 for i, q in enumerate(QUESTIONS_QDJ) if q['id'] == prochaine['id']),
-        1,
-    )
+    mes_reponses = set(ReponseQDJ.objects.filter(user=moi)
+                       .values_list('question_id', flat=True)) if moi else set()
 
+    def enrichir(q):
+        return {**q, 'texte': _sans_orphelin(q['texte']), 'affiche': affiche(q['id']), 'nb_reponses': counts.get(q['id'], 0),
+                'repondu': q['id'] in mes_reponses}
+
+    question_active = _question_par_id(q_active) if q_active else None
+    personne = User.objects.filter(username=u_active).first() if u_active else None
     return render(request, 'questions.html', {
         'reponses': reponses,
-        'prochaine_question': prochaine,
-        'prochaine_question_num': prochaine_num,
-        'toutes_questions': toutes_avec_nb,
-        'q_active': q_active,
-        'u_active': u_active,
+        'tetes': tetes,
+        'circulation': [enrichir(q) for q in en_circulation(timezone.localdate())],
+        'toutes_questions': [enrichir(q) for q in QUESTIONS_QDJ],
+        'question_active': enrichir(question_active) if question_active else None,
+        'nom_actif': _nom_public(personne) if personne else u_active,
+        'filtre': bool(q_active or u_active),
     })
 
 
@@ -1226,7 +1268,7 @@ def api_micro_cartes(request):
             'village': village,
             'photo_url': photo_url,
             'casquettes': casquettes,
-            'nb_resonances': c.resonances.count(),
+            'nb_resonances': c.resonances.filter(type='resonance').count(),
         })
 
     total_restant = (
@@ -1243,7 +1285,7 @@ def api_micro_cartes(request):
 @login_required
 @require_http_methods(["POST"])
 def api_micro_reagir(request):
-    """POST {reponse_id, action: 'resonance'|'passe'} → enregistre la réaction."""
+    """POST {reponse_id, action: 'resonance'|'passe'|'retirer'} → enregistre la réaction."""
     try:
         data = json.loads(request.body)
         reponse_id = data.get('reponse_id')
@@ -1252,11 +1294,13 @@ def api_micro_reagir(request):
     except (ReponseQDJ.DoesNotExist, Exception):
         return JsonResponse({'ok': False, 'erreur': 'Introuvable'}, status=404)
 
-    ResonanceMicroOuvert.objects.get_or_create(
-        user=request.user,
-        reponse=reponse,
-        defaults={'type': action},
-    )
+    if action == 'retirer':
+        ResonanceMicroOuvert.objects.filter(user=request.user, reponse=reponse).delete()
+    elif action in ('resonance', 'passe'):
+        ResonanceMicroOuvert.objects.update_or_create(
+            user=request.user, reponse=reponse, defaults={'type': action})
+    else:
+        return JsonResponse({'ok': False, 'erreur': 'Action inconnue'}, status=400)
     nb = reponse.resonances.filter(type='resonance').count()
     return JsonResponse({'ok': True, 'nb_resonances': nb})
 

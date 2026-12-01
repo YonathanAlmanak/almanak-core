@@ -547,7 +547,7 @@
     {% endif %}
 
     {% if reponses_qdj %}
-    <p class="rdv-section-titre" style="margin-top:.8rem">Questions du jour</p>
+    <p class="rdv-section-titre" style="margin-top:.8rem">Micro ouvert</p>
     {% for rep in reponses_qdj %}
     <a href="/questions/?q={{ rep.question_id }}" class="qdj-card-mini">
       <span class="qdj-card-mini-q">{{ rep.question_texte }}</span>
@@ -558,7 +558,7 @@
       Toutes ses réponses →
     </a>
     {% else %}
-    <p class="rdv-section-titre" style="margin-top:.8rem">Questions du jour</p>
+    <p class="rdv-section-titre" style="margin-top:.8rem">Micro ouvert</p>
     <p style="font-size:.78rem;color:var(--ink-soft);text-align:center;line-height:1.5">
       {{ autre_profile.nom_artiste|default:autre_user.username }} n'a pas encore répondu.
     </p>

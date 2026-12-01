@@ -1090,6 +1090,11 @@ chargerQdj();
     return nom.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
   }
 
+  // Les textes viennent des membres : toujours échappés avant d'entrer dans la page.
+  function _ech(t) {
+    return String(t == null ? '' : t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  }
+
   function _creerCarteEl(carte) {
     const el = document.createElement('div');
     el.className = 'micro-carte';
@@ -1100,21 +1105,21 @@ chargerQdj();
 
     const avatarInner = carte.photo_url
       ? `<img src="${carte.photo_url}" alt="">`
-      : _initiales(carte.auteur);
+      : _ech(_initiales(carte.auteur));
 
     const casquettesHtml = (carte.casquettes || [])
-      .map(c => `<span class="micro-carte-casquette">${c}</span>`).join('');
+      .map(c => `<span class="micro-carte-casquette">${_ech(c)}</span>`).join('');
 
     el.innerHTML = `
       <div class="micro-carte-bg ${bgClass}" style="${bgStyle}"></div>
       <div class="micro-carte-corps">
-        <div class="micro-carte-question">${carte.question}</div>
-        <div class="micro-carte-reponse">${carte.reponse || carte.citation || ''}</div>
+        <div class="micro-carte-question">${_ech(carte.question)}</div>
+        <div class="micro-carte-reponse">${_ech(carte.reponse || carte.citation)}</div>
         <div class="micro-carte-auteur">
           <div class="micro-carte-avatar">${avatarInner}</div>
           <div>
-            <div class="micro-carte-nom">${carte.auteur}</div>
-            ${carte.village ? `<div class="micro-carte-village">${carte.village}</div>` : ''}
+            <div class="micro-carte-nom">${_ech(carte.auteur)}</div>
+            ${carte.village ? `<div class="micro-carte-village">${_ech(carte.village)}</div>` : ''}
             ${casquettesHtml ? `<div class="micro-carte-casquettes">${casquettesHtml}</div>` : ''}
           </div>
         </div>
@@ -1135,7 +1140,7 @@ chargerQdj();
       return;
     }
     // Afficher 3 cartes max (la courante + 2 en dessous)
-    for (let i = Math.min(idx + 2, cartes.length - 1); i >= idx; i--) {
+    for (let i = idx; i <= Math.min(idx + 2, cartes.length - 1); i++) {
       deckEl.appendChild(_creerCarteEl(cartes[i]));
     }
     actionsEl.style.display = '';
