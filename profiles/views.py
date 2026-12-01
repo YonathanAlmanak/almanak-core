@@ -206,6 +206,32 @@ mis_a_jour: {aujourd_hui}
     adapter.ecrire(chemin, md)
 
 
+def _lien_sur(lien):
+    """Un lien de profil affichable : un objet dont l'adresse est http(s), rien d'autre."""
+    from urllib.parse import urlsplit
+    if not isinstance(lien, dict):
+        return False
+    url = lien.get("url")
+    if not isinstance(url, str) or any(ord(c) <= 32 for c in url):
+        return False
+    try:
+        morceaux = urlsplit(url)
+        return morceaux.scheme in ("http", "https") and bool(morceaux.hostname)
+    except ValueError:
+        return False
+
+
+def _liste_json(request, champ, actuelle):
+    """La liste envoyée par le formulaire ; absente ou illisible, on garde l'actuelle."""
+    try:
+        valeur = json.loads(request.POST[champ])
+    except (KeyError, ValueError):
+        return actuelle
+    if not isinstance(valeur, list):
+        return actuelle
+    return [v for v in valeur if isinstance(v, dict)]
+
+
 def _notifier(destinataires, type_notif, texte, lien=""):
     Notification.objects.bulk_create([
         Notification(user=u, type=type_notif, texte=texte, lien=lien)
@@ -383,7 +409,7 @@ def profil_public(request, username):
     # Réponses QDJ publiées (toutes, pour la section Questions du jour)
     reponses_qdj = (
         ReponseQDJ.objects
-        .filter(user=pionnier, publie=True)
+        .filter(user=pionnier, publie=True, consent_profil=True)
         .order_by('-created')[:5]
     )
     # Micro Ouvert — audio et vidéo avec consent_profil (widget vedette du profil)
@@ -442,10 +468,10 @@ def profil_public(request, username):
         "specialites_tags": specialites_tags,
         "peut_enseigner_tags": peut_enseigner_tags,
         "engagements": profil_obj.engagements or [],
-        "liens": profil_obj.liens or [],
+        "liens": [l for l in (profil_obj.liens or []) if _lien_sur(l)],
         "photos_carrousel": profil_obj.photos_carrousel or [],
         "carrousel_sources": sources,
-        "hud": profil_obj.hud(),
+        "hud": profil_obj.hud(public=True),
         "meme_village": meme_village,
         "vouches": vouches,
         "vouches_avec_message": vouches_avec_message,
@@ -742,7 +768,7 @@ def conversation(request, username):
         vouch_donne = False
 
     reponses_qdj = list(
-        ReponseQDJ.objects.filter(user=autre_user, publie=True).order_by('-created')[:3]
+        ReponseQDJ.objects.filter(user=autre_user, publie=True, consent_profil=True).order_by('-created')[:3]
     )
     ma_prochaine_question = _prochaine_question(request.user)
 
@@ -972,27 +998,27 @@ def reglages(request):
             return redirect("/reglages/?section=ma_voute")
 
         elif section == "agence":
-            import json as _json
             profile.casquettes = request.POST.get("casquettes", "").strip()[:300]
             profile.specialites = request.POST.get("specialites", "").strip()[:300]
             profile.peut_enseigner = request.POST.get("peut_enseigner", "").strip()[:300]
             profile.je_cherche = request.POST.get("je_cherche", "").strip()[:500]
-            try:
-                profile.engagements = _json.loads(request.POST.get("engagements", "[]"))
-            except Exception:
-                profile.engagements = []
-            try:
-                profile.liens = _json.loads(request.POST.get("liens", "[]"))
-            except Exception:
-                profile.liens = []
-            # Sources du carousel : cases cochées dans le formulaire
-            sources_valides = {"liens", "photos", "qdj"}
-            profile.carrousel_sources = [s for s in request.POST.getlist("carrousel_sources") if s in sources_valides]
+            profile.engagements = _liste_json(request, "engagements", profile.engagements)
+            liens = _liste_json(request, "liens", profile.liens)
+            profile.liens = [l for l in liens if _lien_sur(l)]
+            if len(profile.liens) < len(liens):
+                flash.error(request, "Un lien n'a pas été gardé : son adresse doit commencer par https:// ou http://.")
             profile.save()
             _ecrire_alma_contexte(request.user)
             from config.twenty import synchroniser_pionnier
             synchroniser_pionnier(request.user)
             flash.success(request, "Profil d'artiste enregistré.")
+            return redirect("/reglages/?section=agence")
+
+        elif section == "carrousel":
+            sources_valides = {"liens", "photos", "qdj"}
+            profile.carrousel_sources = [s for s in request.POST.getlist("carrousel_sources") if s in sources_valides]
+            profile.save(update_fields=["carrousel_sources"])
+            flash.success(request, "Carrousel enregistré.")
             return redirect("/reglages/?section=agence")
 
         elif section == "widgets":
@@ -1008,6 +1034,8 @@ def reglages(request):
 
     return render(request, "reglages.html", {
         "profile": profile,
+        "engagements_json": json.dumps(profile.engagements or [], ensure_ascii=False),
+        "liens_json": json.dumps(profile.liens or [], ensure_ascii=False),
         "section_active": section_active,
         "widgets_caches": widgets_caches_liste,
     })
@@ -1035,7 +1063,11 @@ def questions(request):
     q_active = request.GET.get('q')
     u_active = request.GET.get('user')
 
-    qs = ReponseQDJ.objects.filter(publie=True).select_related('user__profile')
+    # Le public ne voit que ce qui est accepté ; l'auteur revoit aussi ce qu'il garde pour lui.
+    visibles = Q(consent_profil=True)
+    if request.user.is_authenticated:
+        visibles |= Q(user=request.user)
+    qs = ReponseQDJ.objects.filter(visibles, publie=True).select_related('user__profile')
     if q_active:
         qs = qs.filter(question_id=q_active)
     if u_active:
@@ -1049,7 +1081,7 @@ def questions(request):
         prochaine = QUESTIONS_QDJ[0]
 
     counts = dict(
-        ReponseQDJ.objects.filter(publie=True)
+        ReponseQDJ.objects.filter(publie=True, consent_profil=True)
             .values('question_id')
             .annotate(n=Count('id'))
             .values_list('question_id', 'n')
@@ -1216,7 +1248,7 @@ def api_micro_reagir(request):
         data = json.loads(request.body)
         reponse_id = data.get('reponse_id')
         action = data.get('action', 'passe')
-        reponse = ReponseQDJ.objects.get(id=reponse_id, publie=True)
+        reponse = ReponseQDJ.objects.get(id=reponse_id, publie=True, consent_profil=True)
     except (ReponseQDJ.DoesNotExist, Exception):
         return JsonResponse({'ok': False, 'erreur': 'Introuvable'}, status=404)
 
@@ -1306,12 +1338,14 @@ def api_audio_upload(request):
     rep, _ = ReponseQDJ.objects.get_or_create(
         user=request.user,
         question_id=qid,
-        defaults={'question_texte': q['texte'], 'publie': True, 'consent_profil': True},
+        defaults={'question_texte': q['texte'], 'publie': True},
     )
     if rep.audio:
         rep.audio.delete(save=False)
     rep.audio = fichier
-    rep.publie = True
+    # Un nouveau vocal est privé tant que la personne n'a pas dit oui, même si l'ancienne réponse était publique.
+    rep.consent_profil = request.POST.get('consent_profil') == '1'
+    rep.consent_accueil = request.POST.get('consent_accueil') == '1'
     rep.save()
     _ecrire_qdj_dans_voute(request.user, rep)
     return JsonResponse({'ok': True, 'url': rep.audio.url, 'question_id': qid})

@@ -1273,7 +1273,7 @@
           <a href="/p/{{ rep.user.username }}/" class="pr-auteur-nom">{{ nom }}</a>
           <span class="pr-auteur-meta">
             {% if profil.village %}<span class="pr-village">📍 {{ profil.village }}</span><span class="pr-sep" aria-hidden="true">·</span>{% endif %}
-            <time datetime="{{ rep.created|date:'c' }}">{{ rep.created|date:"j M Y" }}</time>
+            <time datetime="{{ rep.created|date:'c' }}">{{ rep.created|date:"j M Y" }}</time>{% if not rep.consent_profil %}<span class="pr-sep" aria-hidden="true">·</span><span>🔒 Visible par toi seulement</span>{% endif %}
           </span>
         </div>
       </footer>

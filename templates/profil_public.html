@@ -656,12 +656,11 @@
       {% if est_collaborateur %}
       <p class="portrait-badge-collab">Collaborateur{% if parrain %} · invité par <a href="/p/{{ parrain.username }}/">{{ parrain.profile.nom_artiste|default:parrain.first_name|default:parrain.username }}</a>{% endif %}</p>
       {% endif %}
-      {% with g=hud.nb_garants q=hud.nb_qdj c=hud.nb_conversations %}
-      {% if g or q or c %}
+      {% with g=hud.nb_garants q=hud.nb_qdj %}
+      {% if g or q %}
       <div class="portrait-stats">
         {% if g %}<div class="portrait-stat"><span class="portrait-stat-chiffre {% if not g %}zero{% endif %}">{{ g }}</span><span class="portrait-stat-label">Garant{% if g != 1 %}s{% endif %}</span></div>{% endif %}
         {% if q %}<div class="portrait-stat"><span class="portrait-stat-chiffre {% if not q %}zero{% endif %}">{{ q }}</span><span class="portrait-stat-label">QDJ</span></div>{% endif %}
-        {% if c %}<div class="portrait-stat"><span class="portrait-stat-chiffre {% if not c %}zero{% endif %}">{{ c }}</span><span class="portrait-stat-label">Conversations</span></div>{% endif %}
       </div>
       {% endif %}
       {% endwith %}

@@ -37,7 +37,7 @@ CHEMINS_PERMIS = (
 )
 
 # Sections des réglages permises au collaborateur.
-SECTIONS_REGLAGES = ("agence", "motdepasse", "courriel")
+SECTIONS_REGLAGES = ("agence", "carrousel", "motdepasse", "courriel")
 
 
 def chemin_permis(chemin):
@@ -60,7 +60,10 @@ class CollaborateurMiddleware:
                             {"erreur": "Réservé aux pionniers."}, status=403)
                     return redirect("/profil/")
                 if request.path.startswith("/reglages/"):
-                    section = request.GET.get("section", "")
-                    if section not in SECTIONS_REGLAGES:
+                    # L'adresse dit ce qu'on voit, le formulaire ce qu'on change : on vérifie les deux.
+                    demandees = [request.GET.get("section", "")]
+                    if request.method == "POST":
+                        demandees.append(request.POST.get("section", ""))
+                    if any(s not in SECTIONS_REGLAGES for s in demandees):
                         return redirect("/reglages/?section=agence")
         return self.get_response(request)

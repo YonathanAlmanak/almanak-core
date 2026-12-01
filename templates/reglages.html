@@ -265,14 +265,14 @@
         <label class="form-label">Engagements récents</label>
         <div id="engagements-liste" class="json-liste"></div>
         <button type="button" class="btn-ajouter" onclick="ajouterEngagement()">+ Ajouter un engagement</button>
-        <input type="hidden" name="engagements" id="engagements-json" value="{{ profile.engagements|default:'[]' }}">
+        <input type="hidden" name="engagements" id="engagements-json" value="{{ engagements_json }}">
       </div>
 
       <div class="form-row">
         <label class="form-label">Liens</label>
         <div id="liens-liste" class="json-liste"></div>
         <button type="button" class="btn-ajouter" onclick="ajouterLien()">+ Ajouter un lien</button>
-        <input type="hidden" name="liens" id="liens-json" value="{{ profile.liens|default:'[]' }}">
+        <input type="hidden" name="liens" id="liens-json" value="{{ liens_json }}">
       </div>
 
       <div class="form-row">
@@ -309,13 +309,7 @@
 
     <form method="post" action="/reglages/?section=agence" style="margin-bottom:1rem">
       {% csrf_token %}
-      <input type="hidden" name="section" value="agence">
-      <input type="hidden" name="casquettes" value="{{ profile.casquettes }}">
-      <input type="hidden" name="specialites" value="{{ profile.specialites }}">
-      <input type="hidden" name="peut_enseigner" value="{{ profile.peut_enseigner }}">
-      <input type="hidden" name="je_cherche" value="{{ profile.je_cherche }}">
-      <input type="hidden" name="engagements" value="{{ profile.engagements|default:'[]' }}">
-      <input type="hidden" name="liens" value="{{ profile.liens|default:'[]' }}">
+      <input type="hidden" name="section" value="carrousel">
       {% with cs=profile.carrousel_sources %}
       <div style="display:flex;flex-direction:column;gap:.6rem;margin-bottom:.9rem;">
         <label style="display:flex;align-items:center;gap:.6rem;font-size:.88rem;cursor:pointer;">

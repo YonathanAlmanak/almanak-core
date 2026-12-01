@@ -97,24 +97,30 @@ class UserProfile(models.Model):
             remplis += 1
         return int(remplis / 13 * 100)
 
-    def hud(self):
+    def hud(self, public=False):
         """Indicateurs de présence réelle pour le HUD du profil public.
-        L'Orenda est retiré : son algorithme n'est pas finalisé (widget admin seulement)."""
+        L'Orenda est retiré : son algorithme n'est pas finalisé (widget admin seulement).
+        public=True : ni conversations privées, ni réponses gardées pour soi."""
         from profiles.models import Vouch, ReponseQDJ, Conversation
         from django.db.models import Q
-        return {
+        qdj = ReponseQDJ.objects.filter(user=self.user, publie=True)
+        if public:
+            qdj = qdj.filter(consent_profil=True)
+        donnees = {
             'nb_garants': Vouch.objects.filter(cible=self.user).count(),
             'nb_temoignages': Vouch.objects.filter(cible=self.user).exclude(message='').count(),
-            'nb_qdj': ReponseQDJ.objects.filter(user=self.user, publie=True).count(),
+            'nb_qdj': qdj.count(),
             'nb_micro': ReponseQDJ.objects.filter(
                 user=self.user, publie=True, consent_profil=True
             ).exclude(audio='').count() + ReponseQDJ.objects.filter(
                 user=self.user, publie=True, consent_profil=True
             ).exclude(video='').count(),
-            'nb_conversations': Conversation.objects.filter(
-                Q(user1=self.user) | Q(user2=self.user)
-            ).count(),
         }
+        if not public:
+            donnees['nb_conversations'] = Conversation.objects.filter(
+                Q(user1=self.user) | Q(user2=self.user)
+            ).count()
+        return donnees
 
     def casquettes_liste(self):
         return [t.strip() for t in self.casquettes.split(',') if t.strip()]
@@ -232,7 +238,7 @@ class ReponseQDJ(models.Model):
     thumbnail = models.ImageField(upload_to='qdj/thumbnails/', blank=True)
     publie = models.BooleanField(default=True)
     # Consentements Micro Ouvert — deux niveaux distincts
-    consent_profil = models.BooleanField(default=True)   # visible sur le profil public
+    consent_profil = models.BooleanField(default=True)   # visible du public : Portrait, Questions, Micro ouvert
     consent_accueil = models.BooleanField(default=False)  # visible sur l'accueil Néovillage
     created = models.DateTimeField(default=timezone.now)
 
