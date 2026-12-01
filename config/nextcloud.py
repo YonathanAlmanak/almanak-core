@@ -8,6 +8,7 @@ Variables d'env requises dans /etc/almanak/almanak.env :
 import logging
 import os
 from datetime import datetime, timezone
+from pathlib import Path
 
 import requests
 
@@ -18,6 +19,25 @@ NC_USER = os.environ.get("NC_USER", "")
 NC_APP_PASSWORD = os.environ.get("NC_APP_PASSWORD", "")
 
 _AUTH = (NC_USER, NC_APP_PASSWORD)
+
+# Les voûtes vivent dans l'espace d'almanak-bot (Q737), jamais dans le compte d'une personne.
+# Pas de repli sur NC_USER : sans ces accès, l'écriture échoue et reparer_voutes réessaie.
+NC_BOT_CREDS = Path("/opt/almanak/data/.nc_bot_creds")
+
+
+def lire_acces_bot(chemin=None):
+    """(compte, mot de passe) d'almanak-bot, ou (None, None)."""
+    try:
+        compte, sep, secret = (chemin or NC_BOT_CREDS).read_text(encoding="utf-8").strip().partition(":")
+    except (OSError, UnicodeDecodeError) as exc:
+        if not isinstance(exc, FileNotFoundError):
+            logger.warning("Accès d'almanak-bot illisibles : %s", type(exc).__name__)
+        return None, None
+    return (compte, secret) if compte and sep and secret else (None, None)
+
+
+VOUTE_USER, _voute_secret = lire_acces_bot()
+_VOUTE_AUTH = (VOUTE_USER, _voute_secret) if VOUTE_USER else None
 _OCS = {"OCS-APIRequest": "true", "Accept": "application/json"}
 
 
@@ -170,7 +190,7 @@ class VouteAdapter:
     compte de service) ou vers une instance Nextcloud externe du pionnier
     (nc_externe_url + nc_externe_token).
 
-    Lot 1 — voûte locale  : nc_externe_url vide → compte de service NC_USER/NC_APP_PASSWORD
+    Lot 1 — voûte locale  : nc_externe_url vide → espace d'almanak-bot (VOUTE_USER)
     Lot 2 — voûte externe : nc_externe_url défini → token personnel du pionnier
     """
 
@@ -185,15 +205,15 @@ class VouteAdapter:
             self._auth = (self.nc_username, profile.nc_externe_token)
         else:
             self.est_externe = False
-            self.base_url = NC_URL
-            self._auth = _AUTH
+            self.base_url = NC_URL if VOUTE_USER else ""
+            self._auth = _VOUTE_AUTH
 
     def _racine_dav(self):
         import urllib.parse
         q = lambda v: urllib.parse.quote(v, safe="/")
         if self.est_externe:
             return f"/remote.php/dav/files/{urllib.parse.quote(self.nc_username, safe='')}/"
-        return f"/remote.php/dav/files/{urllib.parse.quote(NC_USER, safe='')}/{q(self.dossier_local)}/"
+        return f"/remote.php/dav/files/{urllib.parse.quote(VOUTE_USER or '', safe='')}/{q(self.dossier_local)}/"
 
     def _url(self, chemin_relatif):
         import urllib.parse
@@ -205,7 +225,7 @@ class VouteAdapter:
         if self.est_externe:
             base, complet = self._racine_dav(), chemin_relatif
         else:
-            base = f"/remote.php/dav/files/{urllib.parse.quote(NC_USER, safe='')}/"
+            base = f"/remote.php/dav/files/{urllib.parse.quote(VOUTE_USER or '', safe='')}/"
             complet = f"{self.dossier_local}/{chemin_relatif}"
         parent = ""
         for morceau in complet.split("/")[:-1]:
@@ -230,15 +250,17 @@ class VouteAdapter:
         """Partage Almanak/ avec sa propriétaire ou son propriétaire : il apparaît dans son Nextcloud."""
         if self.est_externe:
             return True
+        if not self.base_url:
+            return False
         url = f"{NC_URL}/ocs/v2.php/apps/files_sharing/api/v1/shares"
         chemin = f"/{self.dossier_local}/Almanak"
         try:
             r = requests.get(url, params={"path": chemin, "format": "json"},
-                             headers=_OCS, auth=_AUTH, timeout=10)
+                             headers=_OCS, auth=_VOUTE_AUTH, timeout=10)
             if r.status_code == 200 and any(p.get("share_with") == self.nc_username
                                             for p in r.json().get("ocs", {}).get("data", [])):
                 return True
-            r = requests.post(url, headers=_OCS, auth=_AUTH, timeout=10, data={
+            r = requests.post(url, headers=_OCS, auth=_VOUTE_AUTH, timeout=10, data={
                 "path": chemin, "shareType": 0, "shareWith": self.nc_username, "permissions": 15})
             if r.status_code != 200:
                 logger.warning("Voûte %s : partage → HTTP %s", self.nc_username, r.status_code)

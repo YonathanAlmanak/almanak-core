@@ -756,7 +756,8 @@ class VouteDepotTest(TestCase):
     def setUp(self):
         self.nc = FauxNextcloud()
         for cible, valeur in (("requests", self.nc), ("NC_URL", "https://nc.test"),
-                              ("NC_USER", "bot"), ("_AUTH", ("bot", "x"))):
+                              ("VOUTE_USER", "bot"), ("_VOUTE_AUTH", ("bot", "x")),
+                              ("NC_USER", "admin"), ("_AUTH", ("admin", "y"))):
             m = mock.patch(f"config.nextcloud.{cible}", valeur)
             m.start()
             self.addCleanup(m.stop)
@@ -835,6 +836,34 @@ class VouteDepotTest(TestCase):
         p = self.steve.profile
         p.nc_username = "eliott"
         self.assertIn("/Voutes/steve/", VouteAdapter(p)._url("Almanak/x.md"))
+
+    def test_la_voute_ne_passe_jamais_par_le_compte_de_yonathan(self):
+        from config.nextcloud import VouteAdapter
+        a = VouteAdapter(self.eliott.profile)
+        self.assertEqual(a._auth, ("bot", "x"))
+        with mock.patch.object(self.nc, "post", wraps=self.nc.post) as post:
+            self.assertTrue(a.creer_structure(prenom="Eliott"))
+        self.assertEqual(post.call_args.kwargs["auth"], ("bot", "x"))
+        self.assertTrue(all(c.startswith("/remote.php/dav/files/bot/") for c in self.nc.fichiers))
+
+    def test_sans_acces_du_bot_rien_ne_retombe_dans_admin(self):
+        from config.nextcloud import VouteAdapter
+        with mock.patch("config.nextcloud.VOUTE_USER", None), mock.patch("config.nextcloud._VOUTE_AUTH", None):
+            a = VouteAdapter(self.eliott.profile)
+            self.assertFalse(a.creer_structure(prenom="Eliott"))
+            self.assertFalse(a.partager())
+        self.assertEqual((self.nc.fichiers, self.nc.partages), ({}, []))
+
+    def test_lire_les_acces_du_bot(self):
+        from pathlib import Path
+        from config.nextcloud import lire_acces_bot
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "acces"
+            self.assertEqual(lire_acces_bot(f), (None, None))
+            f.write_text("bot:a:b\n", encoding="utf-8")
+            self.assertEqual(lire_acces_bot(f), ("bot", "a:b"))
+            f.write_text("sans-secret", encoding="utf-8")
+            self.assertEqual(lire_acces_bot(f), (None, None))
 
     def test_quatre_photos_oui_cinq_non(self):
         photos = lambda n: [SimpleUploadedFile(f"{i}.jpg", b"x") for i in range(n)]

@@ -52,7 +52,6 @@ APPROUVES        = DATA / "evenements.json"
 BRUTS            = DATA / "evenements_bruts.json"
 TOKEN_FILE       = DATA / ".admin_token"
 REGISTRE_BIDOO   = DATA / "registre_bidoo.json"
-NC_BOT_CREDS     = DATA / ".nc_bot_creds"
 BABILLARD_FILE   = DATA / "babillard.json"
 QDJ_FILE         = DATA / "question_du_jour.json"
 NEXTCLOUD_BASE   = "https://atelier.neovillage.org"
@@ -83,11 +82,8 @@ def _verifier_token(request):
 
 
 def _nc_bot_auth():
-    if NC_BOT_CREDS.exists():
-        parts = NC_BOT_CREDS.read_text(encoding="utf-8").strip().split(":", 1)
-        if len(parts) == 2:
-            return parts[0], parts[1]
-    return None, None
+    from config.nextcloud import lire_acces_bot
+    return lire_acces_bot()
 
 
 def _nc_creer_utilisateur(username, password, display_name="", email=""):
