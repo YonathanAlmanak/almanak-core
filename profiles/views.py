@@ -7,6 +7,7 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.cache import cache
+from django.db import transaction
 from django.db.models import Q, Count
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render, redirect
@@ -15,6 +16,7 @@ from django.views.decorators.http import require_http_methods
 from config.nextcloud import (nouvelles_groupe, sur_la_table, ecrire_dans_voute,
                               creer_voute_pioneer, creer_dossier_dans_voute, deposer_dans_voute,
                               VouteAdapter)
+from . import medias
 from .models import UserProfile, Notification, Vouch, Conversation, MessageDirect, ReponseQDJ, QUESTIONS_QDJ, Evenement, QuestionVedette, ResonanceMicroOuvert
 
 PIONNIER_ROOM = "b5zpbo3j"
@@ -1058,6 +1060,13 @@ def _prochaine_question(user):
     return None
 
 
+def _copier_reponse_dans_voute(rep_id):
+    rep = ReponseQDJ.objects.select_related('user').filter(pk=rep_id).first()
+    if rep:
+        _ecrire_qdj_dans_voute(rep.user, rep)
+        _ecrire_alma_contexte(rep.user)
+
+
 def questions(request):
     """Feed des réponses publiées — Micro Ouvert."""
     q_active = request.GET.get('q')
@@ -1116,50 +1125,61 @@ def repondre_qdj(request):
         corps = request.POST.get('corps', '').strip()[:1200]
         citation = request.POST.get('citation', '').strip()[:280]
         video = request.FILES.get('video')
-
         audio = request.FILES.get('audio')
+        consent_profil = request.POST.get('consent_profil') == '1'
+        consent_accueil = request.POST.get('consent_accueil') == '1'
+        existante = ReponseQDJ.objects.filter(user=request.user, question_id=qid).first()
+        media_garde = existante and (existante.video or existante.audio)
 
-        if not corps and not video and not audio:
+        erreur = ''
+        if not corps and not video and not audio and not media_garde:
+            erreur = 'Écris ta réponse, envoie une vidéo ou un message vocal.'
+        if not erreur and video:
+            erreur = medias.erreur_video(video)
+        if not erreur and audio:
+            erreur = medias.erreur_audio(audio)
+        if erreur:
+            # Ce qui a été écrit reste dans le formulaire (un fichier, lui, doit être choisi de nouveau).
             return render(request, 'repondre_qdj.html', {
                 'question': question,
                 'toutes_questions': QUESTIONS_QDJ,
-                'erreur': 'Écris ta réponse, envoie une vidéo ou un message vocal.',
+                'existante': existante,
+                'saisie': {'corps': corps, 'citation': citation,
+                           'consent_profil': consent_profil, 'consent_accueil': consent_accueil},
+                'video_max_mo': medias.VIDEO_MAX_MO,
+                'audio_max_mo': medias.AUDIO_MAX_MO,
+                'erreur': erreur,
             })
 
-        consent_profil = request.POST.get('consent_profil') == '1'
-        consent_accueil = request.POST.get('consent_accueil') == '1'
-
-        defaults = {
-            'question_texte': question['texte'],
-            'corps': corps,
-            'citation': citation or corps[:180],
-            'publie': True,
-            'consent_profil': consent_profil,
-            'consent_accueil': consent_accueil,
-        }
-        rep, created = ReponseQDJ.objects.get_or_create(
-            user=request.user,
-            question_id=qid,
-            defaults=defaults,
-        )
-        if not created:
+        # Tout ou rien : jamais une réponse publiée sans le vocal ou la vidéo qui l'accompagne.
+        with transaction.atomic():
+            rep, _ = ReponseQDJ.objects.get_or_create(
+                user=request.user,
+                question_id=qid,
+                defaults={'question_texte': question['texte'], 'publie': True,
+                          'consent_profil': False, 'consent_accueil': False},
+            )
             rep.corps = corps
             rep.citation = citation or corps[:180]
             rep.consent_profil = consent_profil
             rep.consent_accueil = consent_accueil
             if video:
-                rep.video = video
+                rep.video = medias.nom_discret(video)
+                # Une nouvelle vidéo ne garde jamais la vignette de l'ancienne.
+                rep.thumbnail = medias.vignette_propre(request.FILES.get('vignette')) or ''
             if audio:
-                rep.audio = audio
+                rep.audio = medias.nom_discret(audio)
             rep.save()
 
-        _ecrire_qdj_dans_voute(request.user, rep)
-        _ecrire_alma_contexte(request.user)
+        medias.en_arriere_plan(_copier_reponse_dans_voute, rep.pk)
         from django.utils import timezone as _tz
         _profil(request.user).derniere_activite = _tz.now()
         _profil(request.user).save(update_fields=['derniere_activite'])
 
-        flash.success(request, "Réponse publiée ✦")
+        if consent_profil or consent_accueil:
+            flash.success(request, "Réponse publiée ✦")
+        else:
+            flash.success(request, "Réponse enregistrée ✦ Visible par toi seulement.")
         return redirect('/questions/')
 
     # GET — afficher le formulaire
@@ -1168,6 +1188,8 @@ def repondre_qdj(request):
         'question': question,
         'toutes_questions': QUESTIONS_QDJ,
         'existante': existante,
+        'video_max_mo': medias.VIDEO_MAX_MO,
+        'audio_max_mo': medias.AUDIO_MAX_MO,
     })
 
 
@@ -1326,11 +1348,9 @@ def api_audio_upload(request):
     fichier = request.FILES.get('audio')
     if not fichier:
         return JsonResponse({'erreur': 'Aucun fichier audio.'}, status=400)
-    types_autorises = {'audio/mpeg', 'audio/mp4', 'audio/webm', 'audio/ogg', 'audio/wav', 'audio/x-m4a'}
-    if fichier.content_type not in types_autorises and not fichier.name.endswith(('.m4a', '.mp3', '.webm', '.ogg', '.wav')):
-        return JsonResponse({'erreur': 'Format non accepté (MP3, M4A, WebM, OGG, WAV).'}, status=400)
-    if fichier.size > 20 * 1024 * 1024:
-        return JsonResponse({'erreur': 'Fichier trop lourd (20 Mo max).'}, status=400)
+    erreur = medias.erreur_audio(fichier)
+    if erreur:
+        return JsonResponse({'erreur': erreur}, status=400)
     qid = request.POST.get('question_id', '')
     q = _question_par_id(qid)
     if not q:
@@ -1342,7 +1362,7 @@ def api_audio_upload(request):
     )
     if rep.audio:
         rep.audio.delete(save=False)
-    rep.audio = fichier
+    rep.audio = medias.nom_discret(fichier)
     # Un nouveau vocal est privé tant que la personne n'a pas dit oui, même si l'ancienne réponse était publique.
     rep.consent_profil = request.POST.get('consent_profil') == '1'
     rep.consent_accueil = request.POST.get('consent_accueil') == '1'

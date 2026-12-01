@@ -268,7 +268,8 @@
     </div>
     {% endif %}
 
-    <form method="post" enctype="multipart/form-data" class="rep-form">
+    <form method="post" enctype="multipart/form-data" class="rep-form" id="rep-form"
+          data-video-max="{{ video_max_mo }}" data-audio-max="{{ audio_max_mo }}">
       {% csrf_token %}
       <input type="hidden" name="question_id" value="{{ question.id }}">
 
@@ -282,7 +283,7 @@
           class="rep-textarea"
           maxlength="1200"
           placeholder="Prends le temps de répondre avec sincérité…"
-        >{% if existante %}{{ existante.corps }}{% endif %}</textarea>
+        >{% if saisie %}{{ saisie.corps }}{% elif existante %}{{ existante.corps }}{% endif %}</textarea>
       </div>
 
       <div class="rep-champ">
@@ -296,7 +297,7 @@
           class="rep-input"
           maxlength="280"
           placeholder="Ex : « On évolue, ensemble. »"
-          value="{% if existante %}{{ existante.citation }}{% endif %}"
+          value="{% if saisie %}{{ saisie.citation }}{% elif existante %}{{ existante.citation }}{% endif %}"
         >
         <span class="rep-aide">Cette phrase apparaîtra en grand sur ta carte dans le feed.</span>
       </div>
@@ -320,12 +321,13 @@
       </div>
 
       <div class="rep-champ">
-        <label>Vidéo <span>(optionnel — MP4, max 100 Mo)</span></label>
+        <label>Vidéo <span>(optionnel — MP4, max {{ video_max_mo }} Mo)</span></label>
         <div class="rep-upload-zone">
-          <input type="file" name="video" accept="video/mp4,video/webm,video/quicktime">
+          <input type="file" name="video" id="video-fichier" accept="video/mp4,video/webm,video/quicktime">
+          <input type="file" name="vignette" id="vignette-fichier" accept="image/jpeg" hidden>
           <span class="rep-upload-icone">🎥</span>
-          <span class="rep-upload-texte">Glisse ta vidéo ici ou clique pour choisir</span>
-          <span class="rep-upload-hint">MP4, WebM ou MOV — 1 minute recommandée, 100 Mo max</span>
+          <span class="rep-upload-texte" id="video-texte">Glisse ta vidéo ici ou clique pour choisir</span>
+          <span class="rep-upload-hint">MP4, WebM ou MOV — 1 minute recommandée, {{ video_max_mo }} Mo max</span>
         </div>
       </div>
 
@@ -334,7 +336,7 @@
         <p class="rep-consentements-titre">🎙 Micro ouvert — Visibilité</p>
         <div class="rep-consent-ligne">
           <input type="checkbox" id="consent-profil" name="consent_profil" value="1"
-            {% if not existante or existante.consent_profil %}checked{% endif %}>
+            {% if saisie %}{% if saisie.consent_profil %}checked{% endif %}{% elif not existante or existante.consent_profil %}checked{% endif %}>
           <label for="consent-profil">
             Visible sur mon profil public
             <small>Ta réponse paraîtra sur ton Portrait, dans Questions et au Micro ouvert. Décochée, elle reste visible par toi seulement, sauf si tu coches la case suivante.</small>
@@ -342,7 +344,7 @@
         </div>
         <div class="rep-consent-ligne">
           <input type="checkbox" id="consent-accueil" name="consent_accueil" value="1"
-            {% if existante and existante.consent_accueil %}checked{% endif %}>
+            {% if saisie %}{% if saisie.consent_accueil %}checked{% endif %}{% elif existante and existante.consent_accueil %}checked{% endif %}>
           <label for="consent-accueil">
             Visible sur l'accueil Néovillage
             <small>Ta réponse pourrait figurer dans la question de la semaine sur neovillage.org, avec ton nom et ton village.</small>
@@ -350,8 +352,9 @@
         </div>
       </div>
 
+      <div class="flash error" id="rep-erreur" role="alert" hidden></div>
       <div class="rep-actions">
-        <button type="submit" class="rep-btn-publier">Publier ma réponse ✦</button>
+        <button type="submit" class="rep-btn-publier" id="rep-publier">Publier ma réponse ✦</button>
         <a href="/questions/" class="rep-btn-annuler">Annuler</a>
       </div>
     </form>
@@ -374,7 +377,7 @@
 {% block extra_scripts %}
 <script>
 // Enregistrement vocal Micro Ouvert
-let _stream, _rec, _chunks = [], _timerInt, _sec = 0;
+let _stream, _rec, _chunks = [], _timerInt, _sec = 0, _apresVocal = null;
 const MAX_SEC = 300;
 
 async function toggleEnregistrement() {
@@ -395,22 +398,31 @@ async function toggleEnregistrement() {
   }
 
   _chunks = []; _sec = 0;
-  const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-    ? 'audio/webm;codecs=opus' : 'audio/webm';
-  _rec = new MediaRecorder(_stream, { mimeType });
+  // MP4/AAC d'abord : c'est ce que tous les téléphones savent relire.
+  const choix = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
+    .find(t => MediaRecorder.isTypeSupported(t));
+  _rec = choix ? new MediaRecorder(_stream, { mimeType: choix }) : new MediaRecorder(_stream);
+  const mimeType = (_rec.mimeType || choix || 'audio/webm').split(';')[0];
 
   _rec.ondataavailable = e => { if (e.data.size > 0) _chunks.push(e.data); };
   _rec.onstop = () => {
     clearInterval(_timerInt);
     _stream.getTracks().forEach(t => t.stop());
     const blob = new Blob(_chunks, { type: mimeType });
+    btn.classList.remove('actif'); timer.style.display = 'none';
+    if (!blob.size) {
+      _apresVocal = null; btn.textContent = '🎙 Enregistrer';
+      const erreur = document.getElementById('rep-erreur');
+      erreur.textContent = "Rien n'a été enregistré. Vérifie ton micro, puis recommence."; erreur.hidden = false;
+      return;
+    }
     apercu.src = URL.createObjectURL(blob); apercu.style.display = 'block';
-    const ext = mimeType.includes('webm') ? 'webm' : 'mp4';
+    const ext = mimeType.includes('webm') ? 'webm' : mimeType.includes('ogg') ? 'ogg' : 'm4a';
     const file = new File([blob], `vocal.${ext}`, { type: mimeType });
     const dt = new DataTransfer(); dt.items.add(file);
     fichier.files = dt.files; fichier.style.display = 'block';
-    btn.classList.remove('actif'); btn.textContent = '🎙 Ré-enregistrer';
-    timer.style.display = 'none';
+    btn.textContent = '🎙 Ré-enregistrer';
+    if (_apresVocal) { const f = _apresVocal; _apresVocal = null; f(); }
   };
 
   _rec.start(200);
@@ -423,5 +435,88 @@ async function toggleEnregistrement() {
     if (_sec >= MAX_SEC) _rec.stop();
   }, 1000);
 }
+
+// Vidéo : vérifier la taille, puis tirer une vignette dans le navigateur (rien à calculer au serveur)
+(function () {
+  const form = document.getElementById('rep-form');
+  const champVideo = document.getElementById('video-fichier');
+  const champVignette = document.getElementById('vignette-fichier');
+  const champAudio = document.getElementById('audio-fichier');
+  const texte = document.getElementById('video-texte');
+  const erreur = document.getElementById('rep-erreur');
+  const bouton = document.getElementById('rep-publier');
+  const texteInitial = texte.textContent;
+  const libelleBouton = bouton.textContent;
+  const maxVideo = Number(form.dataset.videoMax), maxAudio = Number(form.dataset.audioMax);
+  let tour = 0, vignettePrete = Promise.resolve(), envoi = false;
+
+  function direErreur(m) { erreur.textContent = m; erreur.hidden = !m; }
+  function enMo(f) { return (f.size / 1048576).toFixed(f.size < 10485760 ? 1 : 0).replace('.', ','); }
+
+  function tirerVignette(fichier) {
+    return new Promise(fini => {
+      const v = document.createElement('video');
+      const url = URL.createObjectURL(fichier);
+      let clos = false;
+      const fermer = b => {
+        if (clos) return;
+        clos = true; clearTimeout(garde);
+        v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); fini(b);
+      };
+      const garde = setTimeout(() => fermer(null), 8000);
+      v.muted = true; v.playsInline = true; v.preload = 'auto';
+      v.onerror = () => fermer(null);
+      v.onloadeddata = () => { v.currentTime = Math.min(0.8, (isFinite(v.duration) ? v.duration : 1) / 3); };
+      v.onseeked = () => {
+        try {
+          const k = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
+          const c = document.createElement('canvas');
+          c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+          c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+          c.toBlob(fermer, 'image/jpeg', .8);
+        } catch (e) { fermer(null); }
+      };
+      v.src = url; v.load();
+    });
+  }
+
+  champVideo.addEventListener('change', () => {
+    const f = champVideo.files[0], monTour = ++tour;
+    champVignette.value = ''; direErreur(''); vignettePrete = Promise.resolve();
+    if (!f) { texte.textContent = texteInitial; return; }
+    if (f.size > maxVideo * 1048576) {
+      champVideo.value = ''; texte.textContent = texteInitial;
+      direErreur('Ta vidéo pèse ' + enMo(f) + ' Mo ; le maximum est ' + maxVideo + ' Mo. Essaie une vidéo plus courte.');
+      return;
+    }
+    texte.textContent = f.name + ' (' + enMo(f) + ' Mo)';
+    vignettePrete = tirerVignette(f).then(b => {
+      if (!b || monTour !== tour) return;
+      const dt = new DataTransfer();
+      dt.items.add(new File([b], 'vignette.jpg', { type: 'image/jpeg' }));
+      champVignette.files = dt.files;
+    });
+  });
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    if (envoi) return;
+    direErreur('');
+    const partir = () => {
+      const a = champAudio.files[0];
+      if (a && a.size > maxAudio * 1048576) {
+        direErreur('Ton vocal pèse ' + enMo(a) + ' Mo ; le maximum est ' + maxAudio + ' Mo.');
+        return;
+      }
+      envoi = true; bouton.disabled = true; bouton.textContent = 'Envoi en cours…';
+      vignettePrete.catch(() => {}).then(() => form.submit());
+    };
+    // Publier pendant l'enregistrement : on ferme le vocal d'abord, il part avec la réponse.
+    if (_rec && _rec.state === 'recording') { _apresVocal = partir; _rec.stop(); } else partir();
+  });
+
+  // Retour en arrière du navigateur : le bouton redevient utilisable
+  window.addEventListener('pageshow', () => { envoi = false; bouton.disabled = false; bouton.textContent = libelleBouton; });
+})();
 </script>
 {% endblock %}
