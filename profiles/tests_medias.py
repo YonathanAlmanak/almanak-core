@@ -105,7 +105,7 @@ class ModifierTest(Base):
         self.assertFalse(self.rep().thumbnail)
 
     def test_message_dit_vrai(self):
-        for champs, attendu in (({}, "Visible par toi seulement"), ({"consent_profil": "1"}, "Réponse publiée")):
+        for champs, attendu in (({}, "Visible par toi seulement"), ({"consent_profil": "1"}, "Ta voix est au village")):
             r = self.client.post(URL, {"question_id": QID, "corps": "x", **champs}, follow=True)
             self.assertIn(attendu, " ".join(str(m) for m in r.context["messages"]))
 
@@ -146,7 +146,7 @@ class LimitesTest(Base):
 
     def test_refus_garde_les_cases_decochees(self):
         r = self.client.post(URL, {"question_id": QID})
-        self.assertNotContains(r, "checked")
+        self.assertNotRegex(r.content.decode(), r"<input[^>]*[^-a-z.]checked")
 
     def test_formulaire_affiche_la_limite_du_serveur(self):
         self.assertContains(self.client.get(URL), f'data-video-max="{medias.VIDEO_MAX_MO}"')

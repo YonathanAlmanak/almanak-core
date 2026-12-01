@@ -1188,6 +1188,10 @@ def repondre_qdj(request):
     if not question:
         return redirect('/questions/')
 
+    from .affiches import affiche
+    question = {**question, 'affiche': affiche(qid)}
+    toutes = [{**q, 'texte': _sans_orphelin(q['texte']), 'affiche': affiche(q['id'])} for q in QUESTIONS_QDJ]
+
     if request.method == 'POST':
         corps = request.POST.get('corps', '').strip()[:1200]
         citation = request.POST.get('citation', '').strip()[:280]
@@ -1209,12 +1213,13 @@ def repondre_qdj(request):
             # Ce qui a été écrit reste dans le formulaire (un fichier, lui, doit être choisi de nouveau).
             return render(request, 'repondre_qdj.html', {
                 'question': question,
-                'toutes_questions': QUESTIONS_QDJ,
+                'toutes_questions': toutes,
                 'existante': existante,
                 'saisie': {'corps': corps, 'citation': citation,
                            'consent_profil': consent_profil, 'consent_accueil': consent_accueil},
                 'video_max_mo': medias.VIDEO_MAX_MO,
                 'audio_max_mo': medias.AUDIO_MAX_MO,
+                'mode': 'texte' if corps and not (video or audio) else 'vocal' if audio and not video else 'video',
                 'erreur': erreur,
             })
 
@@ -1244,7 +1249,7 @@ def repondre_qdj(request):
         _profil(request.user).save(update_fields=['derniere_activite'])
 
         if consent_profil or consent_accueil:
-            flash.success(request, "Réponse publiée ✦")
+            flash.success(request, "Ta voix est au village ✦")
         else:
             flash.success(request, "Réponse enregistrée ✦ Visible par toi seulement.")
         return redirect('/questions/')
@@ -1253,8 +1258,10 @@ def repondre_qdj(request):
     existante = ReponseQDJ.objects.filter(user=request.user, question_id=qid).first()
     return render(request, 'repondre_qdj.html', {
         'question': question,
-        'toutes_questions': QUESTIONS_QDJ,
+        'toutes_questions': toutes,
         'existante': existante,
+        # La vidéo d'abord : c'est elle qui montre un visage.
+        'mode': {'audio': 'vocal', 'texte': 'texte'}.get(existante.type_reponse(), 'video') if existante else 'video',
         'video_max_mo': medias.VIDEO_MAX_MO,
         'audio_max_mo': medias.AUDIO_MAX_MO,
     })

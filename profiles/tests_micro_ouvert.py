@@ -194,6 +194,41 @@ class VisagesTest(Base):
         self.assertContains(self.client.get("/questions/"), "mo-tuile--photo\"")
 
 
+class RepondreTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.moi)
+        self.url = f"/questions/repondre/?q={QUESTIONS_QDJ[0]['id']}"
+
+    def mode(self):
+        return self.client.get(self.url).context["mode"]
+
+    def test_la_video_dabord(self):
+        self.assertEqual(self.mode(), "video")
+
+    def test_on_rouvre_le_panneau_de_sa_reponse(self):
+        rep = self.rep(self.moi, 0)
+        self.assertEqual(self.mode(), "texte")
+        rep.audio = "qdj/audios/a.m4a"
+        rep.save()
+        self.assertEqual(self.mode(), "vocal")
+        rep.video = "qdj/videos/v.mp4"
+        rep.save()
+        self.assertEqual(self.mode(), "video")
+
+    def test_camera_et_consentements_separes(self):
+        r = self.client.get(self.url)
+        self.assertContains(r, 'capture="user"', count=1)
+        self.assertContains(r, 'name="video"', count=1)
+        self.assertContains(r, 'name="consent_profil"', count=1)
+        self.assertContains(r, 'name="consent_accueil"', count=1)
+
+    def test_sans_rien_la_page_revient_avec_le_message(self):
+        r = self.client.post("/questions/repondre/", {"question_id": QUESTIONS_QDJ[0]["id"]})
+        self.assertContains(r, "Écris ta réponse")
+        self.assertEqual(ReponseQDJ.objects.count(), 0)
+
+
 class ResonanceTest(Base):
     def setUp(self):
         super().setUp()

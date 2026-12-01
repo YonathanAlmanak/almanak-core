@@ -1,339 +1,109 @@
 {% extends "base.html" %}
-{% block title %}Répondre — Micro ouvert — Almanak{% endblock %}
+{% block title %}Répondre, Micro ouvert, Almanak{% endblock %}
 
 {% block extra_head %}
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&display=swap" rel="stylesheet">
 <style>
-  .rep-entete {
-    padding: 1.8rem 0 1.4rem;
-    border-bottom: 1px solid var(--line);
-    margin-bottom: 1.8rem;
-  }
-  .rep-entete a { color: var(--accent); font-size: .85rem; text-decoration: none; }
-  .rep-entete a:hover { text-decoration: underline; }
-  .rep-titre {
-    font-family: "Fraunces", Georgia, serif;
-    font-weight: 600;
-    font-size: 1.5rem;
-    margin: .6rem 0 0;
-  }
-
-  .rep-layout {
-    display: grid;
-    grid-template-columns: 1fr 320px;
-    gap: 2rem;
-    align-items: start;
-  }
-
-  /* ── Sélecteur de question ── */
-  .rep-choix {
-    display: flex;
-    flex-direction: column;
-    gap: .5rem;
-    margin-bottom: 1.8rem;
-  }
-  .rep-choix-label { font-size: .78rem; font-weight: 600; color: var(--ink-soft); letter-spacing: .04em; text-transform: uppercase; }
-  .rep-choix-scroll {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem;
-  }
-  .rep-choix-btn {
-    display: inline-block;
-    padding: .4rem .9rem;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--ink-soft);
-    font-size: .82rem;
-    text-decoration: none;
-    cursor: pointer;
-    transition: all .12s;
-    white-space: nowrap;
-  }
-  .rep-choix-btn:hover { border-color: var(--accent); color: var(--accent); }
-  .rep-choix-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-
-  /* ── Carte de la question ── */
-  .rep-question-card {
-    background: var(--or-pale);
-    border: 1px solid #e8d5a3;
-    border-radius: 14px;
-    padding: 1.5rem 1.6rem;
-    margin-bottom: 1.6rem;
-  }
-  .rep-question-puce {
-    font-size: .72rem;
-    font-weight: 600;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    color: #7a5c1e;
-    margin: 0 0 .5rem;
-  }
-  .rep-question-texte {
-    font-family: "Fraunces", Georgia, serif;
-    font-style: italic;
-    font-size: 1.3rem;
-    color: var(--ink);
-    margin: 0;
-    line-height: 1.4;
-  }
-
-  /* ── Formulaire ── */
-  .rep-form { display: flex; flex-direction: column; gap: 1.2rem; }
-  .rep-champ { display: flex; flex-direction: column; gap: .4rem; }
-  .rep-champ label {
-    font-size: .82rem;
-    font-weight: 600;
-    color: var(--ink);
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-  }
-  .rep-champ label span { font-weight: 400; color: var(--ink-soft); }
-  .rep-textarea, .rep-input {
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: .7rem .9rem;
-    font-family: inherit;
-    font-size: .93rem;
-    line-height: 1.6;
-    background: var(--bg);
-    color: var(--ink);
-    resize: vertical;
-    outline: none;
-    transition: border-color .15s;
-  }
-  .rep-textarea:focus, .rep-input:focus { border-color: var(--accent); }
-  .rep-textarea { min-height: 140px; }
-  .rep-aide { font-size: .78rem; color: var(--ink-soft); line-height: 1.5; }
-
-  /* Enregistrement audio */
-  .rep-rec-row { display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; }
-  .rep-rec-btn {
-    padding: .55rem 1.1rem; border-radius: 8px; border: 1.5px solid var(--accent);
-    background: var(--bg); color: var(--accent); font-size: .88rem; font-weight: 600;
-    cursor: pointer; transition: background .15s, color .15s;
-  }
-  .rep-rec-btn:hover, .rep-rec-btn.actif { background: var(--accent); color: #fff; }
-  .rep-rec-timer { font-size: .85rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-  .rep-rec-apercu { width:100%; margin-top:.5rem; }
-  .rep-consentements {
-    background: var(--or-pale, #fdf6e3);
-    border: 1px solid #e8d5a3;
-    border-radius: 10px;
-    padding: 1rem 1.2rem;
-    display: flex; flex-direction: column; gap: .7rem;
-  }
-  .rep-consentements-titre { font-size:.8rem; font-weight:600; color:#7a5c1e; letter-spacing:.04em; text-transform:uppercase; margin:0; }
-  .rep-consent-ligne {
-    display: flex; gap: .6rem; align-items: flex-start;
-  }
-  .rep-consent-ligne input[type=checkbox] { margin-top:.15rem; flex-shrink:0; accent-color: var(--accent); }
-  .rep-consent-ligne label { font-size:.85rem; color: var(--ink); line-height:1.4; cursor:pointer; }
-  .rep-consent-ligne label small { color: var(--ink-soft); display:block; font-size:.77rem; margin-top:.1rem; }
-
-  /* Upload vidéo */
-  .rep-upload-zone {
-    border: 2px dashed var(--line);
-    border-radius: 10px;
-    padding: 1.5rem;
-    text-align: center;
-    color: var(--ink-soft);
-    cursor: pointer;
-    transition: border-color .15s, background .15s;
-    position: relative;
-  }
-  .rep-upload-zone:hover { border-color: var(--accent); background: var(--accent-soft); }
-  .rep-upload-zone input[type=file] {
-    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
-  }
-  .rep-upload-icone { font-size: 1.8rem; display: block; margin-bottom: .5rem; }
-  .rep-upload-texte { font-size: .85rem; }
-  .rep-upload-hint { font-size: .75rem; color: var(--ink-soft); margin-top: .3rem; }
-
-  .rep-existante {
-    background: var(--accent-soft);
-    border: 1px solid #b6d4ba;
-    border-radius: 10px;
-    padding: .8rem 1rem;
-    font-size: .85rem;
-    color: var(--accent);
-    margin-bottom: .4rem;
-  }
-
-  .rep-actions {
-    display: flex;
-    gap: .8rem;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-  .rep-btn-publier {
-    padding: .65rem 1.5rem;
-    background: var(--accent);
-    color: #fff;
-    border: none;
-    border-radius: 8px;
-    font-family: inherit;
-    font-size: .93rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background .15s;
-  }
-  .rep-btn-publier:hover { background: #2f4c35; }
-  .rep-btn-annuler {
-    color: var(--ink-soft);
-    font-size: .88rem;
-    text-decoration: none;
-  }
-  .rep-btn-annuler:hover { color: var(--ink); }
-
-  /* ── Panneau droit : conseils ── */
-  .rep-conseils {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 1.4rem;
-    position: sticky;
-    top: 76px;
-  }
-  .rep-conseils-titre {
-    font-weight: 600;
-    font-size: .9rem;
-    margin: 0 0 .8rem;
-  }
-  .rep-conseils-liste {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: .6rem;
-  }
-  .rep-conseils-liste li {
-    font-size: .82rem;
-    color: var(--ink-soft);
-    line-height: 1.5;
-    display: flex;
-    gap: .5rem;
-    align-items: flex-start;
-  }
-  .rep-conseils-liste li::before {
-    content: "✦";
-    color: var(--accent);
-    font-size: .7rem;
-    margin-top: .2rem;
-    flex-shrink: 0;
-  }
-
-  @media (max-width: 720px) {
-    .rep-layout { grid-template-columns: 1fr; }
-    .rep-conseils { position: static; }
-  }
+/* Répondre en un geste : la question, puis Vidéo · Vocal · Texte, un seul panneau à la fois. */
+.rp { --serif: "Fraunces", Georgia, serif; max-width: 620px; margin: 0 auto; }
+.rp :focus-visible { outline: 3px solid var(--logo-or); outline-offset: 3px; }
+.rp [hidden] { display: none !important; }
+.rp-retour { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; }
+.rp-affiche { position: relative; overflow: hidden; min-height: 250px; margin: .3rem 0 0; padding: 1.5rem 1.4rem; border-radius: 6px; background: var(--fond); color: var(--encre); }
+.rp-affiche h1 { position: relative; margin: 0; max-width: 17ch; font: 600 clamp(1.7rem, 6.5vw, 2.3rem)/1.1 var(--serif); letter-spacing: -.015em; text-wrap: balance; }
+.rp-affiche .mo-motif { position: absolute; right: 0; bottom: 0; height: 88%; aspect-ratio: 4 / 5; overflow: visible; pointer-events: none; }
+@media (max-width: 560px) { .rp-affiche { min-height: 300px; } .rp-affiche .mo-motif { height: 62%; } }
+.rp-autres summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-soft); cursor: pointer; text-decoration: underline; }
+.rp-autres ul { list-style: none; margin: .2rem 0 1rem; padding: 0; display: grid; gap: 4px; }
+.rp-autres a { display: flex; align-items: center; min-height: 48px; padding: .4rem 1rem; border-radius: 4px; background: var(--fond); color: var(--encre); font: 600 .98rem/1.2 var(--serif); text-decoration: none; }
+.rp-deja { margin: .6rem 0 0; color: var(--accent); font-weight: 600; }
+.rp-choix { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: .5rem; margin: 1rem 0; }
+.rp-choix button { min-height: 60px; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: 600 1rem/1.2 "Work Sans", sans-serif; cursor: pointer; }
+.rp-choix button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: #fff; }
+.rp-panneau { padding: 1.2rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.rp-gros { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 64px; padding: 0 1rem; border: 0; border-radius: 999px; background: #b9472a; color: #fff; font: 600 1.1rem/1.2 "Work Sans", sans-serif; cursor: pointer; text-align: center; }
+.rp-gros.actif { background: #2a1b0b; }
+.rp-lien { box-sizing: border-box; display: flex; align-items: center; justify-content: center; min-height: 46px; margin-top: .4rem; color: var(--accent); font-weight: 600; text-decoration: underline; cursor: pointer; }
+.rp-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.rp-cache:focus-visible + label { outline: 3px solid var(--logo-or); outline-offset: 3px; }
+.rp-aide { margin: .6rem 0 0; color: var(--ink-soft); font-size: .88rem; line-height: 1.45; text-align: center; }
+.rp-panneau video { display: block; width: auto; max-width: 100%; max-height: 420px; margin: 0 auto 1rem; border-radius: 8px; background: #14110d; }
+.rp-panneau audio { display: block; width: 100%; margin: 0 0 1rem; }
+.rp-champ { display: block; margin-top: 1.2rem; }
+.rp-champ > span { display: block; margin-bottom: .35rem; font-weight: 600; font-size: .95rem; }
+.rp-champ small { font-weight: 400; color: var(--ink-soft); }
+.rp-texte { box-sizing: border-box; width: 100%; padding: .8rem .95rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; font-size: 1rem; line-height: 1.55; }
+textarea.rp-texte { min-height: 170px; resize: vertical; }
+.rp-visible { margin: 1.4rem 0 0; padding: 1rem 1.1rem; border: 1px solid #e8d5a3; border-radius: 12px; background: var(--or-pale); }
+.rp-visible > p { margin: 0 0 .8rem; font-weight: 600; }
+.rep-consent-ligne { display: flex; gap: .7rem; align-items: flex-start; }
+.rep-consent-ligne + .rep-consent-ligne { margin-top: .9rem; }
+.rep-consent-ligne input { width: 22px; height: 22px; margin: 0; flex-shrink: 0; accent-color: var(--accent); }
+.rep-consent-ligne label { font-size: .95rem; line-height: 1.4; cursor: pointer; }
+.rep-consent-ligne small { display: block; margin-top: .15rem; color: var(--ink-soft); font-size: .85rem; }
+.rp-publier { box-sizing: border-box; width: 100%; min-height: 58px; margin-top: 1.2rem; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font: 600 1.08rem/1 "Work Sans", sans-serif; cursor: pointer; }
+.rp-publier:disabled { opacity: .7; }
+/* À l'ordinateur, « capture » n'ouvre pas la caméra : on choisit un fichier. */
+@media (hover: hover) and (pointer: fine) { .rp-camera { display: none; } .rp-lien.rp-fichier { min-height: 64px; margin: 0; border-radius: 999px; background: #b9472a; color: #fff; font-size: 1.1rem; text-decoration: none; } }
 </style>
 {% endblock %}
 
 {% block content %}
-
-<div class="rep-entete">
-  <a href="/questions/">← Retour au feed</a>
-  <h1 class="rep-titre">Répondre à une question</h1>
-</div>
-
-<div class="rep-choix">
-  <span class="rep-choix-label">Choisir une question</span>
-  <div class="rep-choix-scroll">
-    {% for q in toutes_questions %}
-    <a href="/questions/repondre/?q={{ q.id }}"
-       class="rep-choix-btn {% if question.id == q.id %}active{% endif %}">
-      {{ q.texte|truncatechars:48 }}
-    </a>
-    {% endfor %}
+<div class="rp">
+  <a class="rp-retour" href="/questions/">Retour aux questions</a>
+  <div class="rp-affiche" style="{{ question.affiche }}">
+    {% include "micro_ouvert/_motif.html" with id=question.id %}
+    <h1>{{ question.texte }}</h1>
   </div>
-</div>
+  <details class="rp-autres">
+    <summary>Choisir une autre question</summary>
+    <ul>{% for q in toutes_questions %}{% if q.id != question.id %}<li><a style="{{ q.affiche }}" href="/questions/repondre/?q={{ q.id }}">{{ q.texte }}</a></li>{% endif %}{% endfor %}</ul>
+  </details>
 
-<div class="rep-layout">
-  <div>
-    <div class="rep-question-card">
-      <p class="rep-question-puce">Question du jour</p>
-      <p class="rep-question-texte">{{ question.texte }}</p>
+  {% if erreur %}<div class="flash error" role="alert">{{ erreur }}</div>{% endif %}
+  {% if existante %}<p class="rp-deja">Tu as déjà répondu. Ce que tu changes ici remplace ta réponse.</p>{% endif %}
+
+  <form method="post" enctype="multipart/form-data" id="rep-form"
+        data-video-max="{{ video_max_mo }}" data-audio-max="{{ audio_max_mo }}" data-mode="{{ mode }}">
+    {% csrf_token %}
+    <input type="hidden" name="question_id" value="{{ question.id }}">
+
+    <div class="rp-choix" role="group" aria-label="Comment veux-tu répondre ?">
+      <button type="button" data-mode="video" aria-pressed="false">Vidéo</button>
+      <button type="button" data-mode="vocal" aria-pressed="false">Vocal</button>
+      <button type="button" data-mode="texte" aria-pressed="false">Texte</button>
     </div>
 
-    {% if erreur %}
-    <div class="flash error" style="margin-bottom:1rem">{{ erreur }}</div>
-    {% endif %}
-
-    {% if existante %}
-    <div class="rep-existante">
-      ✓ Tu as déjà répondu à cette question. Tu peux modifier ta réponse ci-dessous.
-    </div>
-    {% endif %}
-
-    <form method="post" enctype="multipart/form-data" class="rep-form" id="rep-form"
-          data-video-max="{{ video_max_mo }}" data-audio-max="{{ audio_max_mo }}">
-      {% csrf_token %}
-      <input type="hidden" name="question_id" value="{{ question.id }}">
-
-      <div class="rep-champ">
-        <label for="corps">
-          Ta réponse <span>(texte, jusqu'à 1 200 caractères)</span>
-        </label>
-        <textarea
-          id="corps"
-          name="corps"
-          class="rep-textarea"
-          maxlength="1200"
-          placeholder="Prends le temps de répondre avec sincérité…"
-        >{% if saisie %}{{ saisie.corps }}{% elif existante %}{{ existante.corps }}{% endif %}</textarea>
+    <section class="rp-panneau" data-panneau="video" aria-label="Vidéo">
+      <video id="video-apercu" controls playsinline preload="metadata" {% if existante.video %}src="{{ existante.video.url }}" {% if existante.thumbnail %}poster="{{ existante.thumbnail.url }}"{% endif %}{% else %}hidden{% endif %}></video>
+      <div class="rp-camera">
+        <input class="rp-cache" type="file" id="video-camera" accept="video/*" capture="user">
+        <label class="rp-gros" for="video-camera">Me filmer</label>
       </div>
+      <input class="rp-cache" type="file" name="video" id="video-fichier" accept="video/mp4,video/webm,video/quicktime">
+      <label class="rp-lien rp-fichier" for="video-fichier">Choisir une vidéo</label>
+      <input type="file" name="vignette" id="vignette-fichier" accept="image/jpeg" hidden>
+      <p class="rp-aide" id="video-texte">Une minute, c'est déjà beaucoup. Pas besoin d'un studio.</p>
+    </section>
 
-      <div class="rep-champ">
-        <label for="citation">
-          Phrase-clé <span>(optionnel — ce que tu veux qu'on retienne)</span>
-        </label>
-        <input
-          type="text"
-          id="citation"
-          name="citation"
-          class="rep-input"
-          maxlength="280"
-          placeholder="Ex : « On évolue, ensemble. »"
-          value="{% if saisie %}{{ saisie.citation }}{% elif existante %}{{ existante.citation }}{% endif %}"
-        >
-        <span class="rep-aide">Cette phrase apparaîtra en grand sur ta carte dans le feed.</span>
-      </div>
+    <section class="rp-panneau" data-panneau="vocal" aria-label="Vocal">
+      <audio id="rec-apercu" controls preload="metadata" {% if existante.audio %}src="{{ existante.audio.url }}"{% else %}hidden{% endif %}></audio>
+      <button type="button" class="rp-gros" id="rec-btn">Enregistrer</button>
+      <input class="rp-cache" type="file" name="audio" id="audio-fichier" accept="audio/*">
+      <label class="rp-lien" for="audio-fichier">Choisir un fichier audio</label>
+      <p class="rp-aide" id="rec-texte" aria-live="off">Cinq minutes au plus.</p>
+    </section>
 
-      <!-- Message vocal -->
-      <div class="rep-champ">
-        <label>Message vocal <span>(optionnel — jusqu'à 5 min)</span></label>
-        {% if existante and existante.audio %}
-        <div class="rep-existante" style="margin-bottom:.4rem">
-          🎙 Tu as déjà un message vocal pour cette question.
-          <audio src="{{ existante.audio.url }}" controls style="display:block;margin-top:.4rem;width:100%"></audio>
-        </div>
-        {% endif %}
-        <div class="rep-rec-row">
-          <button type="button" class="rep-rec-btn" id="rec-btn" onclick="toggleEnregistrement()">🎙 Enregistrer</button>
-          <span class="rep-rec-timer" id="rec-timer" style="display:none">0:00</span>
-        </div>
-        <audio id="rec-apercu" class="rep-rec-apercu" controls style="display:none"></audio>
-        <input type="file" name="audio" id="audio-fichier" accept="audio/*" style="display:none">
-        <span class="rep-aide">Enregistre directement ici, ou importe un fichier MP3/M4A.</span>
-      </div>
+    <section class="rp-panneau" data-panneau="texte" aria-label="Texte">
+      <label class="rp-champ" style="margin-top:0"><span>Ta réponse</span>
+        <textarea id="corps" name="corps" class="rp-texte" maxlength="1200">{% if saisie %}{{ saisie.corps }}{% elif existante %}{{ existante.corps }}{% endif %}</textarea></label>
+    </section>
 
-      <div class="rep-champ">
-        <label>Vidéo <span>(optionnel — MP4, max {{ video_max_mo }} Mo)</span></label>
-        <div class="rep-upload-zone">
-          <input type="file" name="video" id="video-fichier" accept="video/mp4,video/webm,video/quicktime">
-          <input type="file" name="vignette" id="vignette-fichier" accept="image/jpeg" hidden>
-          <span class="rep-upload-icone">🎥</span>
-          <span class="rep-upload-texte" id="video-texte">Glisse ta vidéo ici ou clique pour choisir</span>
-          <span class="rep-upload-hint">MP4, WebM ou MOV — 1 minute recommandée, {{ video_max_mo }} Mo max</span>
-        </div>
-      </div>
+    <label class="rp-champ"><span>Ta phrase-clé <small>(facultatif) elle paraît sur ta carte</small></span>
+      <input type="text" id="citation" name="citation" class="rp-texte" maxlength="280" value="{% if saisie %}{{ saisie.citation }}{% elif existante %}{{ existante.citation }}{% endif %}"></label>
 
-      <!-- Consentements Micro Ouvert -->
-      <div class="rep-consentements">
-        <p class="rep-consentements-titre">🎙 Micro ouvert — Visibilité</p>
+    <div class="rp-visible">
+      <p id="rep-visible">Qui verra ta réponse ?</p>
         <div class="rep-consent-ligne">
           <input type="checkbox" id="consent-profil" name="consent_profil" value="1"
             {% if saisie %}{% if saisie.consent_profil %}checked{% endif %}{% elif not existante or existante.consent_profil %}checked{% endif %}>
@@ -350,108 +120,47 @@
             <small>Ta réponse pourrait figurer dans la question de la semaine sur neovillage.org, avec ton nom et ton village.</small>
           </label>
         </div>
-      </div>
+    </div>
 
-      <div class="flash error" id="rep-erreur" role="alert" hidden></div>
-      <div class="rep-actions">
-        <button type="submit" class="rep-btn-publier" id="rep-publier">Publier ma réponse ✦</button>
-        <a href="/questions/" class="rep-btn-annuler">Annuler</a>
-      </div>
-    </form>
-  </div>
-
-  <aside class="rep-conseils">
-    <p class="rep-conseils-titre">Quelques conseils</p>
-    <ul class="rep-conseils-liste">
-      <li>Parle de toi, de ton village, de ce que tu vis concrètement.</li>
-      <li>Une minute de vidéo, c'est déjà beaucoup. Pas besoin d'un studio.</li>
-      <li>La phrase-clé aide les autres pionniers à se souvenir de toi.</li>
-      <li>Tu peux modifier ta réponse en tout temps.</li>
-      <li>Tu choisis qui voit ta réponse, avec les cases « Visibilité ».</li>
-    </ul>
-  </aside>
+    <div class="flash error" id="rep-erreur" role="alert" hidden></div>
+    <button type="submit" class="rp-publier" id="rep-publier">Publier ma réponse</button>
+  </form>
 </div>
-
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
-// Enregistrement vocal Micro Ouvert
-let _stream, _rec, _chunks = [], _timerInt, _sec = 0, _apresVocal = null;
-const MAX_SEC = 300;
-
-async function toggleEnregistrement() {
-  const btn = document.getElementById('rec-btn');
-  const timer = document.getElementById('rec-timer');
-  const apercu = document.getElementById('rec-apercu');
-  const fichier = document.getElementById('audio-fichier');
-
-  if (_rec && _rec.state === 'recording') {
-    _rec.stop(); return;
-  }
-
-  try {
-    _stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  } catch {
-    alert('Microphone non accessible. Vérifie les permissions du navigateur.');
-    return;
-  }
-
-  _chunks = []; _sec = 0;
-  // MP4/AAC d'abord : c'est ce que tous les téléphones savent relire.
-  const choix = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
-    .find(t => MediaRecorder.isTypeSupported(t));
-  _rec = choix ? new MediaRecorder(_stream, { mimeType: choix }) : new MediaRecorder(_stream);
-  const mimeType = (_rec.mimeType || choix || 'audio/webm').split(';')[0];
-
-  _rec.ondataavailable = e => { if (e.data.size > 0) _chunks.push(e.data); };
-  _rec.onstop = () => {
-    clearInterval(_timerInt);
-    _stream.getTracks().forEach(t => t.stop());
-    const blob = new Blob(_chunks, { type: mimeType });
-    btn.classList.remove('actif'); timer.style.display = 'none';
-    if (!blob.size) {
-      _apresVocal = null; btn.textContent = '🎙 Enregistrer';
-      const erreur = document.getElementById('rep-erreur');
-      erreur.textContent = "Rien n'a été enregistré. Vérifie ton micro, puis recommence."; erreur.hidden = false;
-      return;
-    }
-    apercu.src = URL.createObjectURL(blob); apercu.style.display = 'block';
-    const ext = mimeType.includes('webm') ? 'webm' : mimeType.includes('ogg') ? 'ogg' : 'm4a';
-    const file = new File([blob], `vocal.${ext}`, { type: mimeType });
-    const dt = new DataTransfer(); dt.items.add(file);
-    fichier.files = dt.files; fichier.style.display = 'block';
-    btn.textContent = '🎙 Ré-enregistrer';
-    if (_apresVocal) { const f = _apresVocal; _apresVocal = null; f(); }
-  };
-
-  _rec.start(200);
-  btn.classList.add('actif'); btn.textContent = '⏹ Arrêter';
-  timer.style.display = 'inline';
-  _timerInt = setInterval(() => {
-    _sec++;
-    const m = Math.floor(_sec / 60), s = _sec % 60;
-    timer.textContent = `${m}:${s.toString().padStart(2,'0')}`;
-    if (_sec >= MAX_SEC) _rec.stop();
-  }, 1000);
-}
-
-// Vidéo : vérifier la taille, puis tirer une vignette dans le navigateur (rien à calculer au serveur)
 (function () {
-  const form = document.getElementById('rep-form');
-  const champVideo = document.getElementById('video-fichier');
-  const champVignette = document.getElementById('vignette-fichier');
-  const champAudio = document.getElementById('audio-fichier');
-  const texte = document.getElementById('video-texte');
-  const erreur = document.getElementById('rep-erreur');
-  const bouton = document.getElementById('rep-publier');
-  const texteInitial = texte.textContent;
-  const libelleBouton = bouton.textContent;
+  const $ = id => document.getElementById(id);
+  const form = $('rep-form'), erreur = $('rep-erreur'), bouton = $('rep-publier');
   const maxVideo = Number(form.dataset.videoMax), maxAudio = Number(form.dataset.audioMax);
-  let tour = 0, vignettePrete = Promise.resolve(), envoi = false;
-
-  function direErreur(m) { erreur.textContent = m; erreur.hidden = !m; }
+  function direErreur(m) { erreur.textContent = m; erreur.hidden = !m; if (m) erreur.scrollIntoView({ block: 'center' }); }
   function enMo(f) { return (f.size / 1048576).toFixed(f.size < 10485760 ? 1 : 0).replace('.', ','); }
+
+  // Un seul panneau à la fois ; changer de panneau n'efface rien.
+  function montrer(mode) {
+    form.querySelectorAll('[data-panneau]').forEach(p => { p.hidden = p.dataset.panneau !== mode; });
+    form.querySelectorAll('.rp-choix button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  }
+  form.querySelectorAll('.rp-choix button').forEach(b => b.addEventListener('click', () => montrer(b.dataset.mode)));
+  montrer(form.dataset.mode);
+
+  // Dire clairement qui verra la réponse
+  const cProfil = $('consent-profil'), cAccueil = $('consent-accueil');
+  function direVisible() {
+    $('rep-visible').textContent = cProfil.checked && cAccueil.checked ? 'Visible dans Almanak et sur neovillage.org'
+      : cProfil.checked ? 'Visible dans Almanak et sur ton Portrait'
+      : cAccueil.checked ? "Visible sur l'accueil de neovillage.org seulement" : 'Visible par toi seulement';
+    bouton.textContent = cProfil.checked || cAccueil.checked ? 'Publier ma réponse' : 'Garder pour moi';
+  }
+  [cProfil, cAccueil].forEach(c => c.addEventListener('change', direVisible));
+  direVisible();
+
+  // ── Vidéo : filmer ou choisir ; un seul des deux champs porte le nom envoyé ──
+  const camera = $('video-camera'), galerie = $('video-fichier'), vignette = $('vignette-fichier');
+  const apercu = $('video-apercu'), texte = $('video-texte'), texteInitial = texte.textContent;
+  const apercuInitial = apercu.getAttribute('src');
+  let tour = 0, vignettePrete = Promise.resolve(), envoi = false, urlVideo = null;
 
   function tirerVignette(fichier) {
     return new Promise(fini => {
@@ -480,31 +189,92 @@ async function toggleEnregistrement() {
     });
   }
 
-  champVideo.addEventListener('change', () => {
-    const f = champVideo.files[0], monTour = ++tour;
-    champVignette.value = ''; direErreur(''); vignettePrete = Promise.resolve();
-    if (!f) { texte.textContent = texteInitial; return; }
-    if (f.size > maxVideo * 1048576) {
-      champVideo.value = ''; texte.textContent = texteInitial;
-      direErreur('Ta vidéo pèse ' + enMo(f) + ' Mo ; le maximum est ' + maxVideo + ' Mo. Essaie une vidéo plus courte.');
+  function choisirVideo(champ, autre) {
+    const f = champ.files[0], monTour = ++tour;
+    autre.value = ''; autre.removeAttribute('name'); champ.name = 'video';
+    vignette.value = ''; direErreur(''); vignettePrete = Promise.resolve();
+    if (urlVideo) { URL.revokeObjectURL(urlVideo); urlVideo = null; }
+    const refus = f && f.size > maxVideo * 1048576;
+    if (!f || refus) {
+      champ.value = ''; texte.textContent = texteInitial;
+      if (apercuInitial) { apercu.src = apercuInitial; apercu.hidden = false; } else { apercu.removeAttribute('src'); apercu.hidden = true; }
+      if (refus) direErreur('Ta vidéo pèse ' + enMo(f) + ' Mo ; le maximum est ' + maxVideo + ' Mo. Essaie une vidéo plus courte.');
       return;
     }
-    texte.textContent = f.name + ' (' + enMo(f) + ' Mo)';
+    texte.textContent = 'Ta vidéo est prête (' + enMo(f) + ' Mo). Regarde-la, puis publie.';
+    apercu.removeAttribute('poster'); apercu.src = urlVideo = URL.createObjectURL(f); apercu.hidden = false;
     vignettePrete = tirerVignette(f).then(b => {
       if (!b || monTour !== tour) return;
       const dt = new DataTransfer();
       dt.items.add(new File([b], 'vignette.jpg', { type: 'image/jpeg' }));
-      champVignette.files = dt.files;
+      vignette.files = dt.files;
     });
+  }
+  camera.addEventListener('change', () => choisirVideo(camera, galerie));
+  galerie.addEventListener('change', () => choisirVideo(galerie, camera));
+
+  // ── Vocal ──
+  const recBtn = $('rec-btn'), recTexte = $('rec-texte'), son = $('rec-apercu'), audio = $('audio-fichier');
+  const recInitial = recTexte.textContent, sonInitial = son.getAttribute('src'), MAX_SEC = 300;
+  let rec = null, flux, morceaux, sec, minuterie, apresVocal = null, demande = false;
+  if (!window.MediaRecorder || !navigator.mediaDevices) recBtn.hidden = true;
+
+  function montrerSon(f) {
+    if (f) { son.src = URL.createObjectURL(f); son.hidden = false; }
+    else if (sonInitial) { son.src = sonInitial; son.hidden = false; }
+    else { son.removeAttribute('src'); son.hidden = true; }
+  }
+  audio.addEventListener('change', () => { direErreur(''); montrerSon(audio.files[0]); });
+
+  recBtn.addEventListener('click', async () => {
+    if (rec && rec.state === 'recording') { rec.stop(); return; }
+    if (demande) return;
+    demande = true; direErreur('');
+    try { flux = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { direErreur('Le micro ne répond pas. Vérifie la permission de ton navigateur, ou choisis un fichier audio.'); return; }
+    finally { demande = false; }
+    morceaux = []; sec = 0;
+    // MP4/AAC d'abord : c'est ce que tous les téléphones savent relire.
+    const choix = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
+      .find(t => MediaRecorder.isTypeSupported(t));
+    rec = choix ? new MediaRecorder(flux, { mimeType: choix }) : new MediaRecorder(flux);
+    const type = (rec.mimeType || choix || 'audio/webm').split(';')[0];
+    rec.ondataavailable = e => { if (e.data.size > 0) morceaux.push(e.data); };
+    rec.onstop = () => {
+      clearInterval(minuterie);
+      flux.getTracks().forEach(t => t.stop());
+      recBtn.classList.remove('actif'); recTexte.textContent = recInitial;
+      const blob = new Blob(morceaux, { type: type });
+      if (!blob.size) {
+        apresVocal = null; recBtn.textContent = 'Enregistrer';
+        direErreur("Rien n'a été enregistré. Vérifie ton micro, puis recommence.");
+        return;
+      }
+      const ext = type.includes('webm') ? 'webm' : type.includes('ogg') ? 'ogg' : 'm4a';
+      const dt = new DataTransfer(); dt.items.add(new File([blob], 'vocal.' + ext, { type: type }));
+      audio.files = dt.files; montrerSon(audio.files[0]);
+      recBtn.textContent = 'Recommencer';
+      if (apresVocal) { const f = apresVocal; apresVocal = null; f(); }
+    };
+    rec.start(200);
+    recBtn.classList.add('actif'); recBtn.textContent = 'Arrêter';
+    recTexte.textContent = '0:00';
+    minuterie = setInterval(() => {
+      sec++;
+      recTexte.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+      if (sec >= MAX_SEC) rec.stop();
+    }, 1000);
   });
 
+  // ── Publier ──
   form.addEventListener('submit', e => {
     e.preventDefault();
     if (envoi) return;
     direErreur('');
     const partir = () => {
-      const a = champAudio.files[0];
+      const a = audio.files[0];
       if (a && a.size > maxAudio * 1048576) {
+        montrer('vocal');
         direErreur('Ton vocal pèse ' + enMo(a) + ' Mo ; le maximum est ' + maxAudio + ' Mo.');
         return;
       }
@@ -512,11 +282,11 @@ async function toggleEnregistrement() {
       vignettePrete.catch(() => {}).then(() => form.submit());
     };
     // Publier pendant l'enregistrement : on ferme le vocal d'abord, il part avec la réponse.
-    if (_rec && _rec.state === 'recording') { _apresVocal = partir; _rec.stop(); } else partir();
+    if (rec && rec.state === 'recording') { apresVocal = partir; rec.stop(); } else partir();
   });
 
   // Retour en arrière du navigateur : le bouton redevient utilisable
-  window.addEventListener('pageshow', () => { envoi = false; bouton.disabled = false; bouton.textContent = libelleBouton; });
+  window.addEventListener('pageshow', () => { envoi = false; bouton.disabled = false; direVisible(); });
 })();
 </script>
 {% endblock %}
