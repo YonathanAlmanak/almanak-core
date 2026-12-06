@@ -53,6 +53,6 @@ jobs:
         env:
           # Jeton GitHub (droit « Contents : écriture » sur almanak-core seulement),
           # ajouté par Yonathan dans les secrets du dépôt sur la forge. Claude ne le voit jamais.
-          GITHUB_MIROIR: ${{ secrets.GITHUB_MIROIR }}
+          MIROIR_GITHUB: ${{ secrets.MIROIR_GITHUB }}
         run: |
-          git push "https://x-access-token:${GITHUB_MIROIR}@github.com/YonathanAlmanak/almanak-core.git" HEAD:refs/heads/main
+          git push "https://x-access-token:${MIROIR_GITHUB}@github.com/YonathanAlmanak/almanak-core.git" HEAD:refs/heads/main
