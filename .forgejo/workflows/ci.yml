@@ -14,17 +14,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Environnement Python
-        # Le runner n'a pas le paquet python3-venv (ensurepip absent) : on crée
-        # l'environnement sans pip, puis on installe pip à part. Si Alain installe
-        # python3.13-venv sur le runner, la première commande suffit.
+        # Le runner a Python 3.13 sans python3-venv, et pgserver (PostgreSQL temporaire)
+        # n'existe que jusqu'à Python 3.12. On installe donc « uv », qui apporte son
+        # propre Python 3.12 complet, sans rien toucher au runner.
         run: |
-          python3 -m venv .venv || {
-            rm -rf .venv
-            python3 -m venv --without-pip .venv
-            python3 -c "import urllib.request; urllib.request.urlretrieve('https://bootstrap.pypa.io/get-pip.py', '/tmp/get-pip.py')"
-            .venv/bin/python /tmp/get-pip.py --quiet
-          }
-          .venv/bin/pip install --quiet -r requirements.txt pgserver
+          python3 -m venv --without-pip .outils
+          python3 -c "import urllib.request; urllib.request.urlretrieve('https://bootstrap.pypa.io/get-pip.py', '/tmp/get-pip.py')"
+          .outils/bin/python /tmp/get-pip.py --quiet
+          .outils/bin/pip install --quiet uv
+          .outils/bin/uv venv --quiet --python 3.12 .venv
+          .outils/bin/uv pip install --quiet --python .venv/bin/python -r requirements.txt pgserver
       - name: Tests (Django, PostgreSQL 16 temporaire)
         run: |
           PGDATA="$(mktemp -d)"
