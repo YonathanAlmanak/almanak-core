@@ -9,6 +9,7 @@ from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 
+from .fixtures_medias_test import upload_audio_valide
 from .models import Conversation, QUESTIONS_QDJ, ReponseQDJ, UserProfile
 
 
@@ -82,7 +83,7 @@ class VocalTest(Base):
         self.client.force_login(self.user)
         r = self.client.post("/api/micro-ouvert/audio/", {
             "question_id": QUESTIONS_QDJ[0]["id"],
-            "audio": SimpleUploadedFile("v.mp3", b"x", content_type="audio/mpeg"), **champs})
+            "audio": upload_audio_valide("v.mp3", fmt="mp3"), **champs})
         self.assertEqual(r.status_code, 200)
         return ReponseQDJ.objects.get(user=self.user)
 

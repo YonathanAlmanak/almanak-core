@@ -1,5 +1,5 @@
 {% extends "auth/_carte.html" %}
-{% block title %}{% if user.is_authenticated %}Déconnexion{% else %}Au revoir{% endif %} — Almanak{% endblock %}
+{% block title %}{% if user.is_authenticated %}Déconnexion{% else %}Au revoir{% endif %} — {% if micro_ouvert_ui %}NeoVillage{% else %}Almanak{% endif %}{% endblock %}
 
 {% block carte %}
 {% if user.is_authenticated %}

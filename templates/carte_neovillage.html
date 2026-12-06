@@ -1,0 +1,455 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Carte du néovillage — NeoVillage{% endblock %}
+
+{% block extra_head %}
+<style>
+  .nv-map-page { max-width: 920px; margin: 0 auto; display: grid; gap: .95rem; padding-bottom: 2rem; }
+  .nv-map-entete { display: flex; flex-wrap: wrap; gap: .55rem .9rem; align-items: baseline; justify-content: space-between; }
+  .nv-map-titre { margin: 0; font-family: "Fraunces", Georgia, serif; font-size: clamp(1.35rem, 5.4vw, 1.8rem); font-weight: 600; color: var(--ink); }
+  .nv-map-sous { margin: .15rem 0 0; font-size: .88rem; color: var(--ink-soft); }
+
+  .nv-map-bandeau-optin {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: .75rem .95rem; display: flex; flex-wrap: wrap; gap: .5rem .8rem;
+    align-items: center; justify-content: space-between; font-size: .84rem; color: var(--ink-soft);
+  }
+  .nv-map-bandeau-lien {
+    display: inline-flex; align-items: center; min-height: 40px; padding: 0 .95rem;
+    border-radius: 999px; background: var(--accent); color: #fff; font-weight: 600;
+    text-decoration: none; font-size: .83rem; white-space: nowrap;
+  }
+
+  .nv-map-cadre {
+    position: relative; border-radius: 16px; overflow: hidden;
+    border: 1.5px solid #cdbfa6; background: #efe6d5;
+    height: clamp(300px, 50dvh, 460px);
+    box-shadow: 0 4px 18px rgba(35,38,32,.07);
+  }
+  #nv-svg-carte { display: block; width: 100%; height: 100%; }
+
+  .nv-map-controles {
+    position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; z-index: 4;
+  }
+  .nv-map-ctl-btn {
+    width: 42px; height: 42px; border-radius: 50%; border: 1px solid #cdbfa6;
+    background: rgba(250,246,238,.95); color: #4a3b2e; font-size: 1.2rem; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(60,40,20,.12);
+  }
+  .nv-map-legende {
+    position: absolute; left: 10px; top: 10px; z-index: 4;
+    background: rgba(250,246,238,.93); border: 1px solid #cdbfa6; border-radius: 999px;
+    padding: .3rem .75rem; font-size: .76rem; font-weight: 600; color: #4a3b2e;
+  }
+
+  .nv-fil-mycelium { fill: none; stroke: #b98a4a; stroke-width: 1.3; stroke-dasharray: 4 5; opacity: .65; }
+  .nv-point { cursor: pointer; outline: none; }
+  .nv-point-halo { fill: none; stroke: #b9472a; stroke-width: 2; opacity: 0; transition: opacity .18s; }
+  .nv-point.actif .nv-point-halo { opacity: .95; }
+  .nv-point-anneau { fill: none; stroke: #cdbfa6; stroke-width: 1.4; }
+  .nv-point.actif .nv-point-anneau { stroke: #b9472a; stroke-width: 2.8; }
+  .nv-point-nom {
+    font: 600 12px "Work Sans", sans-serif; fill: #2c241c; text-anchor: middle;
+    paint-order: stroke; stroke: #faf6ee; stroke-width: 3.5px; stroke-linejoin: round;
+  }
+  .nv-point.actif .nv-point-nom { fill: #b9472a; }
+
+  .nv-filtres-villages {
+    display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .15rem;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .nv-filtres-villages::-webkit-scrollbar { display: none; }
+  .nv-pilule-village {
+    min-height: 38px; padding: 0 .85rem; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink); font-size: .81rem; font-weight: 600;
+    white-space: nowrap; cursor: pointer;
+  }
+  .nv-pilule-village.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .nv-cartes-rail {
+    display: flex; gap: .75rem; overflow-x: auto; scroll-snap-type: x mandatory;
+    padding: .2rem .1rem .55rem; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .nv-cartes-rail::-webkit-scrollbar { display: none; }
+  .nv-carte-membre {
+    flex: 0 0 min(86vw, 330px); scroll-snap-align: center;
+    background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px;
+    padding: .95rem; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: .8rem;
+    align-items: start; transition: border-color .18s, box-shadow .18s;
+  }
+  .nv-carte-membre.actif {
+    border-color: #b9472a; box-shadow: 0 6px 18px rgba(185,71,42,.15);
+  }
+  .nv-carte-avatar {
+    width: 56px; height: 56px; border-radius: 50%; object-fit: cover;
+    border: 2px solid var(--logo-or); background: #1c2a1f;
+  }
+  .nv-carte-village { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); }
+  .nv-carte-identite { margin: .1rem 0 .25rem; font-family: "Fraunces", Georgia, serif; font-size: 1.06rem; font-weight: 600; color: var(--ink); line-height: 1.2; }
+  .nv-carte-citation {
+    margin: 0 0 .65rem; font-size: .85rem; color: var(--ink-soft); line-height: 1.42;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .nv-carte-actions { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; justify-content: space-between; }
+  .nv-carte-cta {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 40px; padding: 0 .95rem; border-radius: 999px;
+    background: #b9472a; color: #fff; font-size: .83rem; font-weight: 600; text-decoration: none;
+  }
+  .nv-carte-badge-video { font-size: .75rem; font-weight: 600; color: var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="nv-map-page">
+  <div class="nv-map-entete">
+    <div>
+      <h1 class="nv-map-titre">Carte du néovillage</h1>
+      <p class="nv-map-sous">
+        {{ nb_membres_carte }} membre{% if nb_membres_carte != 1 %}s{% endif %} dans {{ nb_villages_carte }} village{% if nb_villages_carte != 1 %}s{% endif %}
+        {% if nb_videos_carte %} · {{ nb_videos_carte }} contribution{% if nb_videos_carte != 1 %}s{% endif %} vidéo{% endif %}
+      </p>
+    </div>
+    <a href="/questions/" style="font-size:.86rem;font-weight:600;color:var(--accent);text-decoration:none;">← Micro Ouvert</a>
+  </div>
+
+  <div class="nv-map-bandeau-optin">
+    {% if user.is_authenticated %}
+      {% if mon_profil_carte and mon_profil_carte.consent_carte and mon_profil_carte.village %}
+        <span>📍 Ta fiche publique est affichée à l'échelle de <strong>{{ mon_profil_carte.village }}</strong> (aucune adresse personnelle).</span>
+        <a href="/profil/#nv-bloc-carte" class="nv-map-bandeau-lien">Gérer mon affichage</a>
+      {% else %}
+        <span>Souhaites-tu apparaître à l'échelle de ton village sur la carte ? C'est facultatif et sur consentement explicite.</span>
+        <a href="/profil/#nv-bloc-carte" class="nv-map-bandeau-lien">Choisir dans Mon Almanak</a>
+      {% endif %}
+    {% else %}
+      <span>Seuls les membres ayant autorisé l'affichage territorial à l'échelle de leur village figurent sur cette carte.</span>
+      <a href="/inscription/" class="nv-map-bandeau-lien">Rejoindre le néovillage</a>
+    {% endif %}
+  </div>
+
+  <div class="nv-map-cadre" id="nv-map-cadre">
+    <div class="nv-map-legende">Québec · Échelle village</div>
+    <div class="nv-map-controles">
+      <button type="button" class="nv-map-ctl-btn" id="nv-zoom-plus" aria-label="Rapprocher">+</button>
+      <button type="button" class="nv-map-ctl-btn" id="nv-zoom-moins" aria-label="Éloigner">−</button>
+      <button type="button" class="nv-map-ctl-btn" id="nv-zoom-tout" aria-label="Voir tout le réseau" title="Voir tout">⟲</button>
+    </div>
+    <svg id="nv-svg-carte" role="img" aria-label="Carte interactive des membres NeoVillage au Québec"></svg>
+  </div>
+
+  {% if villages_carte|length > 1 %}
+  <div class="nv-filtres-villages" role="tablist" aria-label="Filtrer par village">
+    <button type="button" class="nv-pilule-village actif" data-filtre-village="">Tous les villages ({{ nb_membres_carte }})</button>
+    {% for v in villages_carte %}
+    <button type="button" class="nv-pilule-village" data-filtre-village="{{ v }}">{{ v }}</button>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="nv-cartes-rail" id="nv-cartes-rail" aria-label="Fiches des membres sur la carte">
+    {% for pt in points_carte %}
+    <article class="nv-carte-membre" data-carte-membre="{{ pt.username }}" data-village="{{ pt.village }}">
+      <a href="{{ pt.lien_relatif }}" aria-label="Ouvrir la fiche publique de {{ pt.identite }}">
+        <img class="nv-carte-avatar" src="{{ pt.photo }}" alt="">
+      </a>
+      <div style="min-width:0;">
+        <div class="nv-carte-village">📍 {{ pt.village }}</div>
+        <h2 class="nv-carte-identite">{{ pt.identite }}</h2>
+        <p class="nv-carte-citation">« {{ pt.citation }} »</p>
+        <div class="nv-carte-actions">
+          <a class="nv-carte-cta" href="{{ pt.lien_relatif }}">{{ pt.bouton }}</a>
+          {% if pt.nb_videos_publiques %}
+          <span class="nv-carte-badge-video">🎬 {{ pt.nb_videos_publiques }} vidéo{% if pt.nb_videos_publiques != 1 %}s{% endif %}</span>
+          {% endif %}
+        </div>
+      </div>
+    </article>
+    {% empty %}
+    <div style="padding:1.2rem;background:var(--surface);border:1px solid var(--line);border-radius:14px;color:var(--ink-soft);font-size:.9rem;width:100%;">
+      Aucun membre n'a encore activé l'affichage sur la carte dans cet environnement. Active l'option dans <a href="/profil/" style="color:var(--accent);font-weight:600;">Mon Almanak</a> pour poser le premier point de ton village.
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+{{ points_carte|json_script:"nv-points-data" }}
+<script>
+(function () {
+  var svg = document.getElementById('nv-svg-carte');
+  var cadre = document.getElementById('nv-map-cadre');
+  var rail = document.getElementById('nv-cartes-rail');
+  var points = JSON.parse(document.getElementById('nv-points-data').textContent || '[]');
+  var focusInitial = "{{ membre_focus|escapejs }}";
+  var urlGeo = "{% static 'pwa/sud-quebec.json' %}";
+  var geoData = null;
+  var zoomK = 1;
+  var panX = 0;
+  var panY = 0;
+  var selUsername = focusInitial || (points[0] ? points[0].username : '');
+
+  function creerSvgEl(tag, attrs) {
+    var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs || {}).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+    return el;
+  }
+
+  function bornesReseau(liste) {
+    if (!liste.length) return { minLon: -75.2, maxLon: -70.2, minLat: 45.0, maxLat: 48.8 };
+    var lons = liste.map(function (p) { return p.lon; });
+    var lats = liste.map(function (p) { return p.lat; });
+    var minLon = Math.min.apply(null, lons) - 0.9;
+    var maxLon = Math.max.apply(null, lons) + 0.9;
+    var minLat = Math.min.apply(null, lats) - 0.55;
+    var maxLat = Math.max.apply(null, lats) + 0.55;
+    if (maxLon - minLon < 2.2) { var cLon = (minLon + maxLon) / 2; minLon = cLon - 1.1; maxLon = cLon + 1.1; }
+    if (maxLat - minLat < 1.5) { var cLat = (minLat + maxLat) / 2; minLat = cLat - 0.75; maxLat = cLat + 0.75; }
+    return { minLon: minLon, maxLon: maxLon, minLat: minLat, maxLat: maxLat };
+  }
+
+  function creerProjecteur(W, H, b) {
+    var cosLat = Math.cos(((b.minLat + b.maxLat) / 2) * Math.PI / 180);
+    var spanX = (b.maxLon - b.minLon) * cosLat;
+    var spanY = (b.maxLat - b.minLat);
+    var padX = 42, padY = 46;
+    var ech = Math.min((W - padX * 2) / spanX, (H - padY * 2) / spanY);
+    var cx = (b.minLon + b.maxLon) / 2;
+    var cy = (b.minLat + b.maxLat) / 2;
+    return function (lon, lat) {
+      var x = W / 2 + ((lon - cx) * cosLat * ech * zoomK) + panX;
+      var y = H / 2 - ((lat - cy) * ech * zoomK) + panY;
+      return [x, y];
+    };
+  }
+
+  function cheminAnneau(anneau, proj) {
+    var d = '';
+    for (var i = 0; i < anneau.length; i++) {
+      var pt = proj(anneau[i][0], anneau[i][1]);
+      d += (i === 0 ? 'M' : 'L') + pt[0].toFixed(1) + ',' + pt[1].toFixed(1);
+    }
+    return d ? d + 'Z' : '';
+  }
+
+  function cheminFeature(feat, proj) {
+    var g = feat.geometry;
+    if (!g) return '';
+    var polys = g.type === 'Polygon' ? [g.coordinates] : (g.type === 'MultiPolygon' ? g.coordinates : []);
+    var d = '';
+    polys.forEach(function (poly) {
+      poly.forEach(function (ring) { d += cheminAnneau(ring, proj); });
+    });
+    return d;
+  }
+
+  function ecarterPoints(coords, distMin) {
+    var res = coords.map(function (c) { return [c[0], c[1]]; });
+    for (var it = 0; it < 45; it++) {
+      var bouge = false;
+      for (var i = 0; i < res.length; i++) {
+        for (var j = i + 1; j < res.length; j++) {
+          var dx = res[j][0] - res[i][0];
+          var dy = res[j][1] - res[i][1];
+          var d = Math.hypot(dx, dy);
+          if (d < distMin) {
+            if (d < 0.01) { dx = Math.cos(i + j); dy = Math.sin(i + j); d = 1; }
+            var m = (distMin - d) / 2;
+            res[i][0] -= (dx / d) * m; res[i][1] -= (dy / d) * m;
+            res[j][0] += (dx / d) * m; res[j][1] += (dy / d) * m;
+            bouge = true;
+          }
+        }
+      }
+      if (!bouge) break;
+    }
+    return res;
+  }
+
+  function synchroniserSelection(username, faireDefiler, ouvrirSiDejaActif) {
+    if (ouvrirSiDejaActif && selUsername === username) {
+      var cible = points.find(function (p) { return p.username === username; });
+      if (cible && cible.lien_relatif) { window.location.href = cible.lien_relatif; return; }
+    }
+    selUsername = username;
+    svg.querySelectorAll('.nv-point').forEach(function (g) {
+      g.classList.toggle('actif', g.getAttribute('data-username') === username);
+    });
+    if (rail) {
+      Array.prototype.forEach.call(rail.querySelectorAll('.nv-carte-membre'), function (carte) {
+        var actif = carte.getAttribute('data-carte-membre') === username;
+        carte.classList.toggle('actif', actif);
+        if (actif && faireDefiler) {
+          rail.scrollTo({
+            left: carte.offsetLeft - (rail.clientWidth - carte.offsetWidth) / 2,
+            behavior: 'smooth'
+          });
+        }
+      });
+    }
+  }
+
+  function dessiner() {
+    var W = cadre.clientWidth || 350;
+    var H = cadre.clientHeight || 320;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+    var defs = creerSvgEl('defs');
+    var pat = creerSvgEl('pattern', { id: 'nv-eau', width: '6', height: '6', patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(35)' });
+    pat.appendChild(creerSvgEl('line', { x1: '0', y1: '0', x2: '0', y2: '6', stroke: '#d9ccb4', 'stroke-width': '0.7' }));
+    defs.appendChild(pat);
+    points.forEach(function (pt, idx) {
+      var cp = creerSvgEl('clipPath', { id: 'nv-clip-' + idx });
+      cp.appendChild(creerSvgEl('circle', { cx: '0', cy: '0', r: '16' }));
+      defs.appendChild(cp);
+    });
+    svg.appendChild(defs);
+    svg.appendChild(creerSvgEl('rect', { width: W, height: H, fill: 'url(#nv-eau)' }));
+
+    var proj = creerProjecteur(W, H, bornesReseau(points));
+
+    if (geoData && geoData.features) {
+      var gTerre = creerSvgEl('g');
+      geoData.features.forEach(function (feat) {
+        var estCanada = feat.properties && feat.properties.name === 'Canada';
+        var d = cheminFeature(feat, proj);
+        if (d) {
+          gTerre.appendChild(creerSvgEl('path', {
+            d: d,
+            fill: estCanada ? '#f7f1e5' : '#ede4d3',
+            stroke: '#8a6a4f',
+            'stroke-width': '0.9'
+          }));
+        }
+      });
+      svg.appendChild(gTerre);
+    }
+
+    var vrais = points.map(function (pt) { return proj(pt.lon, pt.lat); });
+    var ecartes = ecarterPoints(vrais, 44);
+
+    // Fils du mycélium entre villages voisins
+    var gFils = creerSvgEl('g');
+    var vus = {};
+    vrais.forEach(function (a, i) {
+      var proches = vrais.map(function (b, j) {
+        return { j: j, d: Math.hypot(a[0] - b[0], a[1] - b[1]) };
+      }).filter(function (o) { return o.j !== i && o.d > 2; }).sort(function (x, y) { return x.d - y.d; }).slice(0, 2);
+      proches.forEach(function (o) {
+        var cle = i < o.j ? (i + '-' + o.j) : (o.j + '-' + i);
+        if (vus[cle]) return;
+        vus[cle] = true;
+        var b = vrais[o.j];
+        var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - 12;
+        gFils.appendChild(creerSvgEl('path', {
+          class: 'nv-fil-mycelium',
+          d: 'M' + a[0].toFixed(1) + ',' + a[1].toFixed(1) + ' Q' + mx.toFixed(1) + ',' + my.toFixed(1) + ' ' + b[0].toFixed(1) + ',' + b[1].toFixed(1)
+        }));
+      });
+    });
+    svg.appendChild(gFils);
+
+    // Ancres village -> médaillon écarté
+    var gAncres = creerSvgEl('g');
+    vrais.forEach(function (v, i) {
+      var e = ecartes[i];
+      if (Math.hypot(v[0] - e[0], v[1] - e[1]) > 2) {
+        gAncres.appendChild(creerSvgEl('line', {
+          x1: v[0], y1: v[1], x2: e[0], y2: e[1],
+          stroke: '#b9472a', 'stroke-width': '1.1', opacity: '0.55'
+        }));
+        gAncres.appendChild(creerSvgEl('circle', { cx: v[0], cy: v[1], r: '2.6', fill: '#b9472a' }));
+      }
+    });
+    svg.appendChild(gAncres);
+
+    // Marqueurs membres cliquables
+    var gPoints = creerSvgEl('g');
+    points.forEach(function (pt, idx) {
+      var pos = ecartes[idx];
+      var g = creerSvgEl('g', {
+        class: 'nv-point' + (pt.username === selUsername ? ' actif' : ''),
+        transform: 'translate(' + pos[0].toFixed(1) + ',' + pos[1].toFixed(1) + ')',
+        tabindex: '0',
+        role: 'link',
+        'data-username': pt.username,
+        'data-lien': pt.lien_relatif,
+        'aria-label': pt.identite + ' — ouvrir la fiche publique'
+      });
+      g.appendChild(creerSvgEl('circle', { class: 'nv-point-halo', r: '22' }));
+      g.appendChild(creerSvgEl('circle', { r: '17', fill: '#1c2a1f', stroke: '#faf6ee', 'stroke-width': '2.5' }));
+      var img = creerSvgEl('image', {
+        href: pt.photo, x: '-16', y: '-16', width: '32', height: '32',
+        preserveAspectRatio: 'xMidYMid slice', 'clip-path': 'url(#nv-clip-' + idx + ')'
+      });
+      g.appendChild(img);
+      g.appendChild(creerSvgEl('circle', { class: 'nv-point-anneau', r: '17' }));
+      var txt = creerSvgEl('text', { class: 'nv-point-nom', y: '31' });
+      txt.textContent = pt.nom;
+      g.appendChild(txt);
+
+      g.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        synchroniserSelection(pt.username, true, true);
+      });
+      g.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          window.location.href = pt.lien_relatif;
+        }
+      });
+      gPoints.appendChild(g);
+    });
+    svg.appendChild(gPoints);
+  }
+
+  document.getElementById('nv-zoom-plus').addEventListener('click', function () {
+    zoomK = Math.min(4.5, zoomK * 1.45);
+    dessiner();
+  });
+  document.getElementById('nv-zoom-moins').addEventListener('click', function () {
+    zoomK = Math.max(0.75, zoomK / 1.45);
+    dessiner();
+  });
+  document.getElementById('nv-zoom-tout').addEventListener('click', function () {
+    zoomK = 1; panX = 0; panY = 0;
+    dessiner();
+  });
+
+  if (rail) {
+    Array.prototype.forEach.call(rail.querySelectorAll('.nv-carte-membre'), function (carte) {
+      carte.addEventListener('click', function (ev) {
+        if (ev.target.closest('a')) return;
+        synchroniserSelection(carte.getAttribute('data-carte-membre'), false, false);
+      });
+    });
+  }
+
+  document.querySelectorAll('[data-filtre-village]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var v = btn.getAttribute('data-filtre-village');
+      document.querySelectorAll('[data-filtre-village]').forEach(function (b) { b.classList.toggle('actif', b === btn); });
+      var premier = '';
+      if (rail) {
+        Array.prototype.forEach.call(rail.querySelectorAll('.nv-carte-membre'), function (c) {
+          var ok = !v || c.getAttribute('data-village') === v;
+          c.style.display = ok ? '' : 'none';
+          if (ok && !premier) premier = c.getAttribute('data-carte-membre');
+        });
+      }
+      if (premier) synchroniserSelection(premier, false, false);
+    });
+  });
+
+  window.addEventListener('resize', dessiner);
+  dessiner();
+  if (selUsername) synchroniserSelection(selUsername, Boolean(focusInitial), false);
+
+  fetch(urlGeo)
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) { if (d) { geoData = d; dessiner(); } })
+    .catch(function () {});
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,224 @@
+"""Inscription gratuite et autonome dans NeoVillage / Micro Ouvert.
+
+Fonctionne :
+- sans invitation (inscription libre gratuite : /inscription/) ;
+- avec un lien d'invitation (/inscription/<jeton>/ ou /inscription/?invitation=<jeton>) ;
+- sans code Bidoo et sans dépendance bloquante à Nextcloud.
+"""
+import re
+import unicodedata
+
+from django.contrib import messages as flash
+from django.contrib.auth import login as auth_login
+from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+
+from .consentements import enregistrer_consentement_publication
+from .models import (
+    CONSENTEMENT_PUBLICATION_TEXTE,
+    CONSENTEMENT_PUBLICATION_VERSION,
+    ConsentementPublication,
+    Invitation,
+    Notification,
+    UserProfile,
+)
+
+
+def nom_public_utilisateur(user):
+    """Prénom / nom public affiché (jamais le nom de famille complet privé)."""
+    if user is None:
+        return ""
+    profile = getattr(user, "profile", None)
+    if profile is None:
+        profile = UserProfile.objects.filter(user=user).only("nom_artiste").first()
+    if profile and profile.nom_artiste:
+        return profile.nom_artiste.strip()
+    return (user.first_name or user.username).strip()
+
+
+def identite_village(user):
+    """Formate « Prénom de Village » ou « Prénom » si le village n'est pas renseigné."""
+    nom = nom_public_utilisateur(user)
+    profile = getattr(user, "profile", None)
+    if profile is None:
+        profile = UserProfile.objects.filter(user=user).only("village").first()
+    village = (profile.village or "").strip() if profile else ""
+    if not village:
+        return nom
+    if village.lower().startswith(("d'", "de ", "du ", "des ")):
+        return f"{nom} {village}"
+    liaison = "d'" if village[0].lower() in "aeiouyhàâéèêëîïôùûüœæ" else "de "
+    return f"{nom} {liaison}{village}"
+
+
+def _generer_username_unique(prenom):
+    """Construit un identifiant unique URL-safe à partir du prénom (3 à 30 caractères)."""
+    base_ascii = unicodedata.normalize("NFKD", prenom or "").encode("ascii", "ignore").decode("ascii")
+    slug = re.sub(r"[^a-z0-9]+", "-", base_ascii.lower()).strip("-")[:22]
+    if len(slug) < 3:
+        slug = (slug + "membre")[:10]
+    candidat = slug
+    suffixe = 2
+    while User.objects.filter(username__iexact=candidat).exists():
+        fin = f"-{suffixe}"
+        candidat = f"{slug[: 30 - len(fin)]}{fin}"
+        suffixe += 1
+    return candidat
+
+
+def inscription(request, jeton=None):
+    """Crée un compte gratuit dans NeoVillage (autonome ou via lien d'invitation)."""
+    jeton_brut = (jeton or request.GET.get("invitation") or request.POST.get("invitation") or "").strip()
+    inv = None
+    parrain_nom = ""
+    parrain_village = ""
+
+    if jeton_brut:
+        inv = get_object_or_404(
+            Invitation.objects.select_related("parrain", "parrain__profile"),
+            jeton=jeton_brut,
+        )
+        parrain_nom = nom_public_utilisateur(inv.parrain)
+        parrain_profil = getattr(inv.parrain, "profile", None)
+        parrain_village = (parrain_profil.village or "").strip() if parrain_profil else ""
+
+        if inv.utilisee_par_id:
+            if request.user.is_authenticated and request.user.pk == inv.utilisee_par_id:
+                return redirect("/profil/")
+            return render(
+                request,
+                "inscription.html",
+                {
+                    "invitation": inv,
+                    "parrain_nom": parrain_nom,
+                    "parrain_village": parrain_village,
+                    "deja_utilisee": True,
+                },
+                status=410,
+            )
+        if request.user.is_authenticated:
+            return render(
+                request,
+                "inscription.html",
+                {
+                    "invitation": inv,
+                    "parrain_nom": parrain_nom,
+                    "parrain_village": parrain_village,
+                    "deja_connecte": nom_public_utilisateur(request.user),
+                },
+                status=409,
+            )
+    elif request.user.is_authenticated:
+        return redirect("/profil/")
+
+    valeurs = {
+        "prenom": inv.prenom if inv else "",
+        "nom_complet": inv.nom_complet if inv else "",
+        "village": inv.village if inv else "",
+        "courriel": inv.courriel if inv else "",
+        "consentement_publication": False,
+    }
+    ctx = {
+        "invitation": inv,
+        "parrain_nom": parrain_nom,
+        "parrain_village": parrain_village,
+        "valeurs": valeurs,
+        "consentement_texte": CONSENTEMENT_PUBLICATION_TEXTE,
+        "consentement_version": CONSENTEMENT_PUBLICATION_VERSION,
+    }
+
+    if request.method != "POST":
+        return render(request, "inscription.html", ctx)
+
+    prenom = request.POST.get("prenom", "").strip()[:60]
+    nom_complet = request.POST.get("nom_complet", "").strip()[:120]
+    village = request.POST.get("village", "").strip()[:100]
+    courriel = request.POST.get("courriel", "").strip()[:254]
+    password = request.POST.get("password", "")
+    consentement_pub = request.POST.get("consentement_publication") == "1"
+    valeurs.update(
+        prenom=prenom,
+        nom_complet=nom_complet,
+        village=village,
+        courriel=courriel,
+        consentement_publication=consentement_pub,
+    )
+
+    def err(msg, status=200):
+        return render(request, "inscription.html", {**ctx, "erreur": msg}, status=status)
+
+    if not prenom:
+        return err("Ton prénom est obligatoire.")
+    if not courriel:
+        return err("Ton adresse courriel est obligatoire.")
+    try:
+        validate_email(courriel)
+    except ValidationError:
+        return err("Cette adresse courriel ne semble pas valide.")
+    if len(password) < 10:
+        return err("Choisis un mot de passe d'au moins 10 caractères.")
+    if User.objects.filter(email__iexact=courriel).exists():
+        return err("Ce courriel est déjà lié à un compte. Connecte-toi ou utilise « Mot de passe oublié ? ».")
+
+    with transaction.atomic():
+        inv_verrou = None
+        if inv is not None:
+            inv_verrou = (
+                Invitation.objects.select_for_update()
+                .select_related("parrain")
+                .filter(pk=inv.pk)
+                .first()
+            )
+            if inv_verrou is None or inv_verrou.utilisee_par_id:
+                return render(
+                    request,
+                    "inscription.html",
+                    {**ctx, "deja_utilisee": True},
+                    status=410,
+                )
+
+        username = _generer_username_unique(prenom)
+        user = User.objects.create_user(
+            username=username,
+            email=courriel,
+            password=password,
+            first_name=prenom,
+            last_name=nom_complet,
+        )
+        profile, _ = UserProfile.objects.get_or_create(user=user)
+        profile.role = UserProfile.COLLABORATEUR
+        profile.nom_artiste = prenom
+        profile.village = village
+        profile.onboarding_etape = 1
+        if inv_verrou is not None:
+            profile.parrain = inv_verrou.parrain
+            profile.entente_acceptee_le = timezone.now()
+        profile.save()
+
+        # L'inscription seule n'est jamais une autorisation de publication :
+        # seule la case explicitement cochée par la personne crée la preuve de consentement.
+        if consentement_pub:
+            enregistrer_consentement_publication(
+                user,
+                accorde=True,
+                source=ConsentementPublication.SOURCE_INSCRIPTION,
+            )
+
+        if inv_verrou is not None:
+            inv_verrou.utilisee_par = user
+            inv_verrou.utilisee_le = timezone.now()
+            inv_verrou.save(update_fields=["utilisee_par", "utilisee_le"])
+            Notification.objects.create(
+                user=inv_verrou.parrain,
+                type=Notification.NOUVEAU_PIONNIER,
+                texte=f"{prenom} a rejoint NeoVillage grâce à ton invitation !",
+                lien=f"/p/{username}/",
+            )
+
+    auth_login(request, user, backend="accounts.auth.NomOuCourrielBackend")
+    flash.success(request, f"Bienvenue dans NeoVillage, {prenom} ✦ Complète ta fiche ou prends le micro.")
+    return redirect("/profil/")

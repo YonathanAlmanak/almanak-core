@@ -7,8 +7,11 @@ User=almanak
 Group=almanak
 WorkingDirectory=/opt/almanak/current
 EnvironmentFile=/etc/almanak/almanak.env
+# Timeout 120 s (au lieu de 30 s par défaut) : justifié par les téléversements vidéo
+# jusqu'à 100 Mo sur réseau mobile + sonde ffprobe / remux ffmpeg -c copy (Vague 3.3 / MED-05).
 ExecStart=/opt/almanak/venv/bin/gunicorn \
     --workers 3 \
+    --timeout 120 \
     --bind 127.0.0.1:8001 \
     --access-logfile /var/log/almanak/access.log \
     --error-logfile /var/log/almanak/error.log \

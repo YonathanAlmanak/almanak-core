@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Accès réservé — Super Admin{% endblock %}
+{% block content %}
+<div style="max-width:520px;margin:2rem auto;padding:1.5rem;background:var(--surface);border:1.5px solid var(--line);border-radius:14px;text-align:center;">
+  <p style="margin:0 0 .45rem;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#a82828;">Accès refusé (403) · {{ env_actif.etiquette }}</p>
+  <h1 style="margin:0 0 .65rem;font-family:'Fraunces',serif;font-size:1.42rem;">Interface réservée aux Super Administrateurs</h1>
+  <p style="margin:0 0 1rem;font-size:.91rem;color:var(--ink-soft);line-height:1.5;">
+    Tu es actuellement connecté avec le compte <strong>@{{ user.username }}</strong> (rôle : <strong>{{ role_actuel }}</strong>), qui ne dispose pas des permissions Super Admin.
+  </p>
+  <div style="display:grid;gap:.65rem;max-width:340px;margin:0 auto;">
+    <form method="post" action="/deconnexion/" style="margin:0;">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="/connexion/?next={{ chemin_demande|default:'/super-admin/'|urlencode }}">
+      <button type="submit" style="width:100%;min-height:48px;padding:0 1.2rem;border:0;border-radius:999px;background:#b9472a;color:#fff;font:600 .9rem/1.2 'Work Sans',sans-serif;cursor:pointer;">
+        Changer de compte (connexion Super Admin)
+      </button>
+    </form>
+    <a href="/profil/" style="display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 1.2rem;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:.9rem;text-decoration:none;">
+      Retourner à Mon Almanak
+    </a>
+  </div>
+</div>
+{% endblock %}

@@ -8,6 +8,7 @@ from datetime import datetime, date
 from pathlib import Path
 from django.contrib import admin
 from django.urls import path
+from config.geocodage import api_municipalites
 from django.shortcuts import render, redirect
 from django.contrib.auth import login as auth_login
 from django.contrib.auth.decorators import login_required
@@ -39,12 +40,26 @@ from profiles.views import (
     mes_droits, api_exporter_profil,
     api_portraits, bienvenue,
     api_micro_ouvert_accueil, api_micro_ouvert_consent, api_audio_upload,
-    api_micro_cartes, api_micro_reagir,
+    api_micro_cartes, api_micro_reagir, micro_ouvert_media,
 )
 from profiles.collaborateurs import (
     inviter, rejoindre_collaborateur, bienvenue_collaborateur, salon, offre,
     deposer, retirer_depot, fichier_depot, depot_page, depot_decider,
     approuver_offre, contributions, contributions_decider, api_contributions,
+)
+from profiles.pwa import (
+    manifest_webmanifest, service_worker, apple_touch_icon, offline_page,
+)
+from profiles.inscription import inscription
+from profiles.activation_c1 import activer_profil
+from profiles.questions_village import poser_question_village
+from profiles.carte_neovillage import api_carte_neovillage, carte_neovillage
+from profiles.super_admin import (
+    tableau_comptes,
+    detail_membre,
+    action_membre,
+    gestion_invitations,
+    journal_audit,
 )
 
 DATA             = Path("/opt/almanak/data")
@@ -118,8 +133,11 @@ def _nc_creer_utilisateur(username, password, display_name="", email=""):
 # ── Pages ─────────────────────────────────────────────────────────────────────
 
 def home(request):
-    if request.user.is_authenticated:
+    ui_simplifiee = bool(getattr(settings, "MICRO_OUVERT_UI_SIMPLIFIEE", False))
+    if request.user.is_authenticated and not (ui_simplifiee and request.GET.get("accueil") == "1"):
         return redirect("/profil/")
+    if ui_simplifiee:
+        return render(request, "home.html", {"vedette": None, "evenements": ()})
     from profiles.models import UserProfile, Evenement
     from django.utils.timezone import now as _now
     vedette = UserProfile.objects.filter(est_en_vedette=True).select_related("user").first()
@@ -383,6 +401,7 @@ def api_babillard(request):
 
 # ── API Question du jour ──────────────────────────────────────────────────────
 
+@login_required
 def api_question_du_jour(request):
     data = _lire_json(QDJ_FILE, {"question": "", "date": "", "reponses": []})
     aujourd_hui = date.today().isoformat()
@@ -392,7 +411,6 @@ def api_question_du_jour(request):
 
 
 @login_required
-@csrf_exempt
 @require_http_methods(["POST"])
 def api_question_repondre(request):
     try:
@@ -541,8 +559,19 @@ def admin_bidoo(request):
 
 
 urlpatterns = [
+    # PWA Micro Ouvert (manifest, service worker sécurisé, icône iOS racine, page hors-ligne)
+    path("manifest.webmanifest", manifest_webmanifest, name="pwa_manifest"),
+    path("sw.js", service_worker, name="pwa_sw"),
+    path("apple-touch-icon.png", apple_touch_icon, name="pwa_apple_touch_icon"),
+    path("apple-touch-icon-precomposed.png", apple_touch_icon),
+    path("offline/", offline_page, name="pwa_offline"),
     path("admin/", admin.site.urls),
     path("admin-bidoo/", admin_bidoo, name="admin_bidoo"),
+    path("super-admin/", tableau_comptes, name="super_admin_tableau"),
+    path("super-admin/membres/<int:user_id>/", detail_membre, name="super_admin_membre"),
+    path("super-admin/membres/<int:user_id>/action/", action_membre, name="super_admin_action_membre"),
+    path("super-admin/invitations/", gestion_invitations, name="super_admin_invitations"),
+    path("super-admin/journal/", journal_audit, name="super_admin_journal"),
     path("", home, name="home"),
     path("rejoindre/", rejoindre, name="rejoindre"),
     path("rejoindre/verifier-temp-pass/", api_verifier_temp_pass),
@@ -563,6 +592,9 @@ urlpatterns = [
     path("revue/contributions/<int:pk>/decider/", contributions_decider, name="contributions_decider"),
     path("api/contributions/", api_contributions),
     path("connexion/", ConnexionView.as_view(), name="connexion"),
+    path("inscription/", inscription, name="inscription"),
+    path("inscription/<str:jeton>/", inscription, name="inscription_invitation"),
+    path("activer-profil/<str:jeton>/", activer_profil, name="activer_profil"),
     path("connexion/mot-de-passe-oublie/", MotDePasseOublieView.as_view(), name="mdp_oublie"),
     path("connexion/mot-de-passe-oublie/envoye/", MotDePasseEnvoyeView.as_view(), name="mdp_envoye"),
     path("connexion/nouveau-mot-de-passe/<uidb64>/<token>/", NouveauMotDePasseView.as_view(), name="mdp_nouveau"),
@@ -576,6 +608,7 @@ urlpatterns = [
     path("messages/<str:username>/", conversation, name="conversation"),
     path("api/messages/<str:username>/envoyer/", api_envoyer_message),
     path("questions/", questions, name="questions"),
+    path("questions/poser/", poser_question_village, name="poser_question_village"),
     path("questions/repondre/", repondre_qdj, name="repondre_qdj"),
     path("notifications/", notifications, name="notifications"),
     path("api/notifications/lues/", api_notifs_lues),
@@ -601,14 +634,20 @@ urlpatterns = [
     path("api/voute/escalier/", api_voute_escalier),
     path("api/voute/habitudes/", api_voute_habitudes),
     path("api/calendrier/", api_calendrier),
-    # API Portraits (neovillage.org)
+    # API Portraits & Carte interactive NeoVillage
+    path("carte/", carte_neovillage, name="carte_neovillage"),
+    path("api/carte/", api_carte_neovillage, name="api_carte_neovillage"),
     path("api/portraits/", api_portraits),
+    # Médias privés Micro Ouvert (diffusion contrôlée par permissions)
+    path("micro-ouvert/media/<int:rep_id>/<str:kind>/", micro_ouvert_media, name="micro_ouvert_media"),
     # API Micro Ouvert
     path("api/micro-ouvert/accueil/", api_micro_ouvert_accueil),
     path("api/micro-ouvert/consent/<str:question_id>/", api_micro_ouvert_consent),
     path("api/micro-ouvert/audio/", api_audio_upload),
     path("api/micro-ouvert/cartes/", api_micro_cartes, name="api_micro_cartes"),
     path("api/micro-ouvert/reagir/", api_micro_reagir, name="api_micro_reagir"),
+    # Autocomplétion municipalités
+    path("api/municipalites/", api_municipalites),
     # Bienvenue (fin d'onboarding)
     path("bienvenue/", bienvenue, name="bienvenue"),
     # API événements

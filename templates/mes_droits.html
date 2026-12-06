@@ -1,13 +1,99 @@
 {% extends "base.html" %}
-{% block title %}Mes droits — Almanak{% endblock %}
+{% block title %}Mes droits &amp; données — {% if micro_ouvert_ui %}NeoVillage{% else %}Almanak{% endif %}{% endblock %}
 
 {% block content %}
-<div style="max-width:640px;margin:0 auto;padding:2.5rem 1rem 4rem;">
+<div style="max-width:640px;margin:0 auto;padding:2rem 1rem 4rem;">
 
-  <h1 style="font-family:'Fraunces',serif;font-size:1.8rem;font-weight:600;margin:0 0 .4rem;">Mes droits</h1>
-  <p style="color:var(--ink-soft);font-size:.9rem;margin:0 0 2.5rem;">Almanak est un écosystème qui te rend plus autonome — pas plus dépendant de lui.</p>
+  <h1 style="font-family:'Fraunces',serif;font-size:1.8rem;font-weight:600;margin:0 0 .4rem;">{% if micro_ouvert_ui %}Mes droits &amp; données{% else %}Mes droits{% endif %}</h1>
+  <p style="color:var(--ink-soft);font-size:.9rem;margin:0 0 2rem;">{% if micro_ouvert_ui %}NeoVillage respecte ta parole, ta vie privée et tes choix de publication.{% else %}Almanak est un écosystème qui te rend plus autonome — pas plus dépendant de lui.{% endif %}</p>
 
   <div style="display:flex;flex-direction:column;gap:1.4rem;">
+
+    {% if est_connecte %}
+    <div id="preuve-consentement" style="background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:1.3rem 1.4rem;">
+      <h2 style="font-size:.98rem;font-weight:700;margin:0 0 .55rem;color:var(--ink);">✍ Consentement de publication et republication</h2>
+      {% if consentement_actif and dernier_consentement %}
+        <p style="margin:0 0 .7rem;font-size:.88rem;color:var(--accent);font-weight:600;">
+          ✓ Autorisation active ({{ dernier_consentement.version }})
+        </p>
+        <div style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.75rem .9rem;margin:0 0 .9rem;font-size:.83rem;color:var(--ink-soft);line-height:1.55;">
+          <div><strong style="color:var(--ink);">Membre :</strong> {{ dernier_consentement.identite_membre }}</div>
+          <div><strong style="color:var(--ink);">Date :</strong> {{ dernier_consentement.created|date:"Y-m-d H:i:s T" }}</div>
+          <div><strong style="color:var(--ink);">Version :</strong> {{ dernier_consentement.version }} ({{ dernier_consentement.get_source_display }})</div>
+          <div style="margin-top:.35rem;"><strong style="color:var(--ink);">Texte accepté :</strong> « {{ dernier_consentement.texte_consentement }} »</div>
+        </div>
+        <form method="post" action="/mes-droits/">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="retirer_consentement">
+          <button type="submit" style="min-height:44px;padding:.5rem 1.1rem;border:1.5px solid #b9472a;background:transparent;color:#b9472a;border-radius:999px;font-size:.86rem;font-weight:600;cursor:pointer;">
+            Retirer mon autorisation de publication
+          </button>
+        </form>
+      {% else %}
+        <p style="margin:0 0 .65rem;font-size:.88rem;color:var(--ink-soft);line-height:1.55;">
+          {% if dernier_consentement %}
+            Autorisation retirée le <strong>{{ dernier_consentement.created|date:"Y-m-d H:i" }} UTC</strong> ({{ dernier_consentement.version }}).
+          {% else %}
+            Aucune autorisation générale de publication n'est enregistrée sur ton compte (l'inscription seule ne vaut jamais autorisation).
+          {% endif %}
+        </p>
+        <form method="post" action="/mes-droits/">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="accorder_consentement">
+          <p style="margin:0 0 .75rem;font-size:.85rem;color:var(--ink);background:var(--bg);padding:.7rem .85rem;border-radius:8px;border:1px solid var(--line);line-height:1.45;">
+            « {{ texte_consentement }} » <span style="color:var(--ink-soft);">({{ version_consentement }})</span>
+          </p>
+          <button type="submit" style="min-height:44px;padding:.5rem 1.2rem;border:0;background:var(--accent);color:#fff;border-radius:999px;font-size:.88rem;font-weight:600;cursor:pointer;">
+            Accorder mon autorisation explicite
+          </button>
+        </form>
+      {% endif %}
+
+      {% if historique_consentements %}
+      <details style="margin-top:.9rem;font-size:.8rem;color:var(--ink-soft);">
+        <summary style="cursor:pointer;font-weight:600;">Historique complet des preuves ({{ historique_consentements|length }})</summary>
+        <ul style="margin:.5rem 0 0;padding-left:1.1rem;line-height:1.5;">
+          {% for c in historique_consentements %}
+          <li>{{ c.created|date:"Y-m-d H:i:s" }} UTC — <strong>{% if c.accorde %}Accordé{% else %}Retiré{% endif %}</strong> · {{ c.version }} · {{ c.identite_membre }} ({{ c.get_source_display }})</li>
+          {% endfor %}
+        </ul>
+      </details>
+      {% endif %}
+    </div>
+
+    <div id="preuve-consentement-carte" style="background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:1.3rem 1.4rem;">
+      <h2 style="font-size:.98rem;font-weight:700;margin:0 0 .55rem;color:var(--ink);">📍 Géolocalisation village — Carte interactive NeoVillage</h2>
+      {% if consentement_carte_actif %}
+        <p style="margin:0 0 .65rem;font-size:.88rem;color:var(--accent);font-weight:600;">
+          ✓ Affichage autorisé à l'échelle de ton village ({{ version_consentement_carte }})
+        </p>
+        <p style="margin:0 0 .85rem;font-size:.84rem;color:var(--ink-soft);line-height:1.5;">
+          Seul le centre de ton village ({{ village_membre|default:"à renseigner dans Mon Almanak" }}) est utilisé sur <a href="/carte/" style="color:var(--accent);font-weight:600;">la carte du néovillage</a>, jamais ton adresse personnelle.
+        </p>
+        <form method="post" action="/mes-droits/">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="retirer_carte">
+          <button type="submit" style="min-height:44px;padding:.5rem 1.1rem;border:1.5px solid #b9472a;background:transparent;color:#b9472a;border-radius:999px;font-size:.86rem;font-weight:600;cursor:pointer;">
+            Retirer ma fiche de la carte NeoVillage
+          </button>
+        </form>
+      {% else %}
+        <p style="margin:0 0 .7rem;font-size:.86rem;color:var(--ink-soft);line-height:1.5;">
+          Ta fiche n'apparaît pas sur la carte interactive NeoVillage (aucune géolocalisation publique sans ton autorisation explicite).
+        </p>
+        <form method="post" action="/mes-droits/">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="accorder_carte">
+          <p style="margin:0 0 .75rem;font-size:.84rem;color:var(--ink);background:var(--bg);padding:.7rem .85rem;border-radius:8px;border:1px solid var(--line);line-height:1.45;">
+            « {{ texte_consentement_carte }} » <span style="color:var(--ink-soft);">({{ version_consentement_carte }})</span>
+          </p>
+          <button type="submit" style="min-height:44px;padding:.5rem 1.2rem;border:0;background:var(--accent);color:#fff;border-radius:999px;font-size:.88rem;font-weight:600;cursor:pointer;">
+            Autoriser l'affichage à l'échelle de mon village
+          </button>
+        </form>
+      {% endif %}
+    </div>
+    {% endif %}
 
     <div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1.3rem 1.5rem;">
       <h2 style="font-size:.95rem;font-weight:700;margin:0 0 .5rem;color:var(--ink);">✦ Tes données t'appartiennent</h2>
@@ -53,7 +139,7 @@
 
   {% if est_connecte %}
   <div style="margin-top:2rem;">
-    <a href="/reglages/?section=ma_voute" style="font-size:.88rem;color:var(--accent);text-decoration:none;">← Retour aux réglages</a>
+    <a href="{% if micro_ouvert_ui %}/reglages/{% else %}/reglages/?section=ma_voute{% endif %}" style="font-size:.88rem;color:var(--accent);text-decoration:none;">← Retour aux réglages</a>
   </div>
   {% endif %}
 

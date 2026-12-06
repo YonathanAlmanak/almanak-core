@@ -1,9 +1,93 @@
 {% extends "base.html" %}
-{% block title %}Almanak — Bienvenue{% endblock %}
+{% block title %}{% if micro_ouvert_ui %}NeoVillage — Le village prend la parole{% else %}Almanak — Bienvenue{% endif %}{% endblock %}
 {% block content %}
 
 <div style="max-width:860px;margin:0 auto;">
 
+  {% if micro_ouvert_ui %}
+  <style>
+    .nv-accueil-hero {
+      min-height: calc(100dvh - 150px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 2.2rem 1rem 2.6rem;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+    .nv-accueil-ligne-1 {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: clamp(1.42rem, 6.1vw, 2.5rem);
+      font-weight: 600;
+      line-height: 1.2;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+      margin: 0 0 .55rem;
+    }
+    @media (min-width: 350px) {
+      .nv-accueil-ligne-1 { white-space: nowrap; }
+    }
+    .nv-accueil-ligne-2 {
+      font-family: "Fraunces", Georgia, serif;
+      font-style: italic;
+      font-size: clamp(1.25rem, 4.8vw, 1.55rem);
+      font-weight: 400;
+      line-height: 1.35;
+      color: var(--accent);
+      margin: 0 0 2.1rem;
+    }
+    .nv-accueil-actions {
+      display: flex;
+      flex-direction: column;
+      gap: .75rem;
+      width: 100%;
+      max-width: 320px;
+    }
+    .nv-accueil-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 50px;
+      padding: 0 1.4rem;
+      border-radius: 999px;
+      font-weight: 600;
+      text-decoration: none;
+      font-size: .96rem;
+      width: 100%;
+    }
+    .nv-accueil-btn--micro { background: #b9472a; color: #fff; }
+    .nv-accueil-btn--principal { background: var(--accent); color: #fff; }
+    .nv-accueil-btn--secondaire {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1.5px solid var(--line);
+    }
+    @media (min-width: 600px) {
+      .nv-accueil-actions {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        max-width: 520px;
+      }
+      .nv-accueil-btn { width: auto; }
+    }
+  </style>
+  <section class="nv-accueil-hero" aria-labelledby="nv-accueil-titre">
+    <h1 id="nv-accueil-titre" class="nv-accueil-ligne-1">Le village prend la parole.</h1>
+    <p class="nv-accueil-ligne-2">2 minutes avec nous.</p>
+    <div class="nv-accueil-actions">
+      <a href="/questions/" class="nv-accueil-btn nv-accueil-btn--micro">Découvrir Micro Ouvert</a>
+      {% if user.is_authenticated %}
+      <a href="/profil/" class="nv-accueil-btn nv-accueil-btn--principal">Mon Almanak</a>
+      {% else %}
+      <a href="/inscription/" class="nv-accueil-btn nv-accueil-btn--principal">Créer mon compte gratuit</a>
+      <a href="/connexion/" class="nv-accueil-btn nv-accueil-btn--secondaire">Se connecter</a>
+      {% endif %}
+    </div>
+  </section>
+  {% else %}
   <div style="text-align:center;padding:3.5rem 1rem 2.5rem;">
     <h1 style="font-family:'Fraunces',serif;font-size:2.4rem;font-weight:600;margin:0 0 .8rem;color:var(--ink);">Bienvenue sur Almanak</h1>
     <p style="font-size:1.05rem;color:var(--ink-soft);max-width:500px;margin:0 auto 1.8rem;line-height:1.65;">
@@ -13,7 +97,9 @@
     <a href="/connexion/" style="display:inline-block;padding:.65rem 1.6rem;background:var(--accent);color:#fff;border-radius:8px;font-weight:600;text-decoration:none;font-size:.95rem;">Se connecter</a>
     {% endif %}
   </div>
+  {% endif %}
 
+  {% if not micro_ouvert_ui %}
   {% if vedette %}
   <!-- Pionnier en vedette -->
   <div style="background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:2rem;">
@@ -59,6 +145,7 @@
       {% endfor %}
     </div>
   </div>
+  {% endif %}
   {% endif %}
 
 </div>

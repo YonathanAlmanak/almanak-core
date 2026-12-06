@@ -1,7 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Mon Almanak{% endblock %}
+{% block title %}Mon Almanak{% if micro_ouvert_ui %} — NeoVillage{% endif %}{% endblock %}
 
 {% block extra_head %}
+{% if not micro_ouvert_ui %}
 <style>
   :root {
     --accent-soft: #e4ead9;
@@ -582,9 +583,13 @@
   .htmx-settling { opacity: 0; transition: opacity .3s; }
   .htmx-settling:not(.htmx-settling) { opacity: 1; }
 </style>
+{% endif %}
 {% endblock %}
 
 {% block content %}
+{% if micro_ouvert_ui %}
+  {% include "partials/_mon_almanak_simplifie.html" %}
+{% else %}
 
 <!-- ══ ZONE 1 — HUD HERO ══════════════════════════════════════════════════════ -->
 <div class="jarvis-hero">
@@ -1000,8 +1005,9 @@
 
 
 <!-- ══ SCRIPTS ════════════════════════════════════════════════════════════════ -->
+{{ user.username|json_script:"moi-username" }}
 <script>
-const MOI = "{{ user.username }}";
+const MOI = JSON.parse(document.getElementById('moi-username').textContent);
 
 function getCsrf() {
   return document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith('csrftoken='))?.split('=')[1] || '';
@@ -1060,7 +1066,14 @@ async function chargerQdj() {
         const rDiv = document.createElement('div');
         rDiv.className = 'qdj-reponses';
         reponses.slice(-4).reverse().forEach(rep => {
-          rDiv.innerHTML += `<div class="qdj-rep"><div class="qdj-rep-meta">${rep.auteur_display || rep.auteur}</div>${rep.texte}</div>`;
+          const item = document.createElement('div');
+          item.className = 'qdj-rep';
+          const meta = document.createElement('div');
+          meta.className = 'qdj-rep-meta';
+          meta.textContent = rep.auteur_display || rep.auteur || '';
+          item.appendChild(meta);
+          item.appendChild(document.createTextNode(rep.texte || ''));
+          rDiv.appendChild(item);
         });
         corpsEl.appendChild(rDiv);
       }
@@ -1087,47 +1100,111 @@ chargerQdj();
   let idx = 0;  // indice de la carte active
 
   function _initiales(nom) {
-    return nom.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+    return String(nom || '').split(' ').filter(Boolean).map(w => w[0]).join('').toUpperCase().slice(0, 2);
   }
 
-  // Les textes viennent des membres : toujours échappés avant d'entrer dans la page.
-  function _ech(t) {
-    return String(t == null ? '' : t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  function _urlSure(u) {
+    if (typeof u !== 'string' || !u || /[\x00-\x20]/.test(u)) return '';
+    if (u.startsWith('/') && !u.startsWith('//')) return u;
+    try {
+      const parsed = new URL(u);
+      return (parsed.protocol === 'http:' || parsed.protocol === 'https:') ? parsed.href : '';
+    } catch (e) {
+      return '';
+    }
   }
 
   function _creerCarteEl(carte) {
     const el = document.createElement('div');
     el.className = 'micro-carte';
-    el.dataset.id = carte.id;
+    el.dataset.id = String(carte.id ?? '');
 
-    const bgClass = carte.photo_url ? '' : 'sans-photo';
-    const bgStyle = carte.photo_url ? `background-image:url('${carte.photo_url}')` : '';
+    const photoUrl = _urlSure(carte.photo_url);
 
-    const avatarInner = carte.photo_url
-      ? `<img src="${carte.photo_url}" alt="">`
-      : _ech(_initiales(carte.auteur));
+    const bg = document.createElement('div');
+    bg.className = photoUrl ? 'micro-carte-bg' : 'micro-carte-bg sans-photo';
+    if (photoUrl) {
+      const cssUrl = photoUrl.replace(/["'\\()]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+      bg.style.backgroundImage = `url("${cssUrl}")`;
+    }
+    el.appendChild(bg);
 
-    const casquettesHtml = (carte.casquettes || [])
-      .map(c => `<span class="micro-carte-casquette">${_ech(c)}</span>`).join('');
+    const corps = document.createElement('div');
+    corps.className = 'micro-carte-corps';
 
-    el.innerHTML = `
-      <div class="micro-carte-bg ${bgClass}" style="${bgStyle}"></div>
-      <div class="micro-carte-corps">
-        <div class="micro-carte-question">${_ech(carte.question)}</div>
-        <div class="micro-carte-reponse">${_ech(carte.reponse || carte.citation)}</div>
-        <div class="micro-carte-auteur">
-          <div class="micro-carte-avatar">${avatarInner}</div>
-          <div>
-            <div class="micro-carte-nom">${_ech(carte.auteur)}</div>
-            ${carte.village ? `<div class="micro-carte-village">${_ech(carte.village)}</div>` : ''}
-            ${casquettesHtml ? `<div class="micro-carte-casquettes">${casquettesHtml}</div>` : ''}
-          </div>
-        </div>
-      </div>
-      ${carte.nb_resonances > 0 ? `<div class="micro-carte-nb-resonances">✦ ${carte.nb_resonances}</div>` : ''}
-      <div class="micro-carte-overlay-resonance">RÉSONNE ✦</div>
-      <div class="micro-carte-overlay-passe">PASSE</div>
-    `;
+    const qEl = document.createElement('div');
+    qEl.className = 'micro-carte-question';
+    qEl.textContent = carte.question || '';
+    corps.appendChild(qEl);
+
+    const repEl = document.createElement('div');
+    repEl.className = 'micro-carte-reponse';
+    repEl.textContent = carte.reponse || carte.citation || '';
+    corps.appendChild(repEl);
+
+    const auteurWrap = document.createElement('div');
+    auteurWrap.className = 'micro-carte-auteur';
+
+    const avatar = document.createElement('div');
+    avatar.className = 'micro-carte-avatar';
+    if (photoUrl) {
+      const img = document.createElement('img');
+      img.src = photoUrl;
+      img.alt = '';
+      avatar.appendChild(img);
+    } else {
+      avatar.textContent = _initiales(carte.auteur);
+    }
+    auteurWrap.appendChild(avatar);
+
+    const info = document.createElement('div');
+    const nomEl = document.createElement('div');
+    nomEl.className = 'micro-carte-nom';
+    nomEl.textContent = carte.auteur || '';
+    info.appendChild(nomEl);
+
+    if (carte.village) {
+      const villageEl = document.createElement('div');
+      villageEl.className = 'micro-carte-village';
+      villageEl.textContent = carte.village;
+      info.appendChild(villageEl);
+    }
+
+    const casquettes = carte.casquettes || [];
+    if (casquettes.length) {
+      const casqWrap = document.createElement('div');
+      casqWrap.className = 'micro-carte-casquettes';
+      casquettes.forEach(c => {
+        const span = document.createElement('span');
+        span.className = 'micro-carte-casquette';
+        span.textContent = c || '';
+        casqWrap.appendChild(span);
+      });
+      info.appendChild(casqWrap);
+    }
+
+    auteurWrap.appendChild(info);
+    corps.appendChild(auteurWrap);
+    el.appendChild(corps);
+
+    const nbRes = Number(carte.nb_resonances) || 0;
+    if (nbRes > 0) {
+      const nbEl = document.createElement('div');
+      nbEl.className = 'micro-carte-nb-resonances';
+      nbEl.textContent = `✦ ${nbRes}`;
+      el.appendChild(nbEl);
+    }
+
+    const ovRes = document.createElement('div');
+    ovRes.className = 'micro-carte-overlay-resonance';
+    ovRes.textContent = 'RÉSONNE ✦';
+    el.appendChild(ovRes);
+
+    const ovPas = document.createElement('div');
+    ovPas.className = 'micro-carte-overlay-passe';
+    ovPas.textContent = 'PASSE';
+    el.appendChild(ovPas);
+
     return el;
   }
 
@@ -1280,24 +1357,40 @@ function _renderToutdoux(taches, nbTotal, nbFaites) {
     liste.innerHTML = '<p class="toutdoux-vide">Rien à faire pour l\'instant. ✓</p>';
     return;
   }
-  liste.innerHTML = taches.map((t, i) => `
-    <div class="toutdoux-item ${t.cochee ? 'cochee' : ''}" data-idx="${t.index}" data-local="${i}">
-      <div class="toutdoux-cb" title="${t.cochee ? 'Décocher' : 'Cocher'}"></div>
-      <span class="toutdoux-texte">${_esc(t.texte)}</span>
-      <button class="toutdoux-suppr" title="Supprimer">✕</button>
-    </div>`).join('');
+  liste.textContent = '';
+  taches.forEach((t, i) => {
+    const item = document.createElement('div');
+    item.className = 'toutdoux-item' + (t.cochee ? ' cochee' : '');
+    item.dataset.idx = String(t.index);
+    item.dataset.local = String(i);
 
-  liste.querySelectorAll('.toutdoux-item').forEach(el => {
-    el.querySelector('.toutdoux-cb').addEventListener('click', () => toggleToutdoux(el));
-    el.querySelector('.toutdoux-suppr').addEventListener('click', e => {
+    const cb = document.createElement('div');
+    cb.className = 'toutdoux-cb';
+    cb.title = t.cochee ? 'Décocher' : 'Cocher';
+    cb.addEventListener('click', () => toggleToutdoux(item));
+
+    const txt = document.createElement('span');
+    txt.className = 'toutdoux-texte';
+    txt.textContent = t.texte || '';
+
+    const suppr = document.createElement('button');
+    suppr.className = 'toutdoux-suppr';
+    suppr.title = 'Supprimer';
+    suppr.textContent = '✕';
+    suppr.addEventListener('click', e => {
       e.stopPropagation();
-      supprimerToutdoux(el);
+      supprimerToutdoux(item);
     });
+
+    item.append(cb, txt, suppr);
+    liste.appendChild(item);
   });
 }
 
 function _esc(s) {
-  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
 }
 
 async function chargerToutdoux() {
@@ -1431,14 +1524,33 @@ chargerIntention();
 
 /* ── Brief / Debrief ── */
 {% if profile.nc_username and not est_collaborateur %}
+function _rendreTexteVoute(el, contenu) {
+  el.textContent = '';
+  const div = document.createElement('div');
+  div.className = 'voute-md-corps';
+  String(contenu == null ? '' : contenu).split('\n').forEach((ligne, idx) => {
+    if (idx > 0) div.appendChild(document.createElement('br'));
+    div.appendChild(document.createTextNode(ligne));
+  });
+  el.appendChild(div);
+}
+
+function _rendreVideVoute(el, message) {
+  el.textContent = '';
+  const p = document.createElement('p');
+  p.className = 'nc-vide';
+  p.textContent = message;
+  el.appendChild(p);
+}
+
 async function chargerBrief() {
   const el = document.getElementById('brief-contenu');
   if (!el) return;
   const r = await fetch('/api/voute/brief/').catch(() => null);
   if (!r) return;
   const d = await r.json().catch(() => null);
-  if (!d || !d.ok) { el.innerHTML = '<p class="nc-vide">Pas de brief pour aujourd\'hui.</p>'; return; }
-  el.innerHTML = '<div class="voute-md-corps">' + d.contenu.replace(/\n/g, '<br>') + '</div>';
+  if (!d || !d.ok) { _rendreVideVoute(el, "Pas de brief pour aujourd'hui."); return; }
+  _rendreTexteVoute(el, d.contenu);
 }
 
 async function chargerDebrief() {
@@ -1447,8 +1559,8 @@ async function chargerDebrief() {
   const r = await fetch('/api/voute/debrief/').catch(() => null);
   if (!r) return;
   const d = await r.json().catch(() => null);
-  if (!d || !d.ok) { el.innerHTML = '<p class="nc-vide">Pas de debrief pour ce soir.</p>'; return; }
-  el.innerHTML = '<div class="voute-md-corps">' + d.contenu.replace(/\n/g, '<br>') + '</div>';
+  if (!d || !d.ok) { _rendreVideVoute(el, "Pas de debrief pour ce soir."); return; }
+  _rendreTexteVoute(el, d.contenu);
 }
 
 chargerBrief();
@@ -1770,4 +1882,5 @@ async function refreshTalk() {
 {% endif %}
 
 </script>
+{% endif %}
 {% endblock %}

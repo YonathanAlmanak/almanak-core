@@ -54,8 +54,26 @@ def editeur_requis(vue):
     return role_required(UserProfile.ADMIN)(_vue)
 
 
+def _url_sure(url):
+    """Une URL d'article affichable : http(s) avec hôte, sans caractère de contrôle."""
+    from urllib.parse import urlsplit
+    if not isinstance(url, str) or not url or any(ord(c) <= 32 for c in url):
+        return False
+    try:
+        morceaux = urlsplit(url)
+        return morceaux.scheme in ("http", "https") and bool(morceaux.hostname)
+    except ValueError:
+        return False
+
+
 def _par_mrc(qs):
-    return [(mrc or "Sans MRC", list(items)) for mrc, items in groupby(qs, key=lambda n: n.mrc)]
+    groupes = []
+    for mrc, items in groupby(qs, key=lambda n: n.mrc):
+        liste = list(items)
+        for item in liste:
+            item.url_sure = item.url if _url_sure(item.url) else ""
+        groupes.append((mrc or "Sans MRC", liste))
+    return groupes
 
 
 @editeur_requis
@@ -128,7 +146,7 @@ def revue_tri(request):
     cartes = [{
         "id": n.pk, "titre": n.titre, "emetteur": n.emetteur, "village": n.village, "groupe": n.mrc,
         "date": n.date_publication.strftime("%d/%m/%Y") if n.date_publication else "",
-        "extrait": n.extrait[:420], "url": n.url, "source": n.get_source_type_display(),
+        "extrait": n.extrait[:420], "url": n.url if _url_sure(n.url) else "", "source": n.get_source_type_display(),
     } for n in qs[:60]]
     onglets = [(code, nom, N.objects.filter(rubrique=code, statut=N.A_TRIER).count()) for code, nom in N.RUBRIQUES]
     return render(request, "revue_tri.html", {
@@ -171,7 +189,7 @@ def api_importer(request):
     for item in donnees.get("nouvelles", []):
         url = (item.get("url") or "").strip()
         titre = (item.get("titre") or "").strip()
-        if not url or not titre:
+        if not _url_sure(url) or not titre:
             rejetees += 1
             continue
         if N.objects.filter(url=url).exists():

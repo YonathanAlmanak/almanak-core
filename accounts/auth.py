@@ -17,9 +17,10 @@ from django.contrib.auth import logout as auth_logout
 from django.core.cache import cache
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.conf import settings
 from django.utils.decorators import method_decorator
 from django.utils.encoding import force_bytes
-from django.utils.http import urlsafe_base64_encode
+from django.utils.http import url_has_allowed_host_and_scheme, urlsafe_base64_encode
 from django.views import View
 from django.views.csrf import csrf_failure
 from django.views.decorators.cache import never_cache
@@ -149,6 +150,13 @@ class ConnexionView(auth_views.LoginView):
     authentication_form = ConnexionForm
     redirect_authenticated_user = True
 
+    def get_default_redirect_url(self):
+        if getattr(settings, "MICRO_OUVERT_UI_SIMPLIFIEE", False):
+            from profiles.super_admin import est_superadmin_autorise
+            if est_superadmin_autorise(self.request.user):
+                return "/super-admin/"
+        return super().get_default_redirect_url()
+
     def form_valid(self, form):
         effacer_echecs(self.request, form.cleaned_data.get("username"))
         reponse = super().form_valid(form)
@@ -166,7 +174,14 @@ class DeconnexionView(View):
         return render(request, "auth/deconnexion.html")
 
     def post(self, request):
+        cible = (request.POST.get("next") or "").strip()
         auth_logout(request)
+        if cible and url_has_allowed_host_and_scheme(
+            url=cible,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(cible)
         return redirect("deconnexion")
 
 

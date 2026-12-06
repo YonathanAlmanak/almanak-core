@@ -1,8 +1,8 @@
 {% extends "auth/_carte.html" %}
-{% block title %}Connexion — Almanak{% endblock %}
+{% block title %}Connexion — {% if micro_ouvert_ui %}NeoVillage{% else %}Almanak{% endif %}{% endblock %}
 
 {% block carte %}
-<p class="login-tagline">Ton espace personnel dans le Néovillage.</p>
+<p class="login-tagline">{% if micro_ouvert_ui %}<strong>Le village prend la parole.</strong> Entre dans Micro Ouvert et rejoins le néovillage.{% else %}Ton espace personnel dans le Néovillage.{% endif %}</p>
 
 <div class="login-form">
   {% if form.non_field_errors %}
@@ -35,7 +35,11 @@
 
 <p class="login-footer">
   Pas encore de compte ?
-  <a href="/rejoindre/">Rejoindre avec un Bidoo</a>
+  {% if micro_ouvert_ui %}
+  <a href="/inscription/" style="font-weight:600;">Créer un compte gratuit</a>
+  {% else %}
+  <a href="/inscription/">Créer un compte gratuit</a> · <a href="/rejoindre/">Rejoindre avec un Bidoo</a>
+  {% endif %}
 </p>
 {% endblock %}
 

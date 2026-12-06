@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Poser une question au village — {% if micro_ouvert_ui %}NeoVillage{% else %}Almanak{% endif %}{% endblock %}
+
+{% block extra_head %}
+<style>
+  .pq { max-width: 580px; margin: 0 auto; }
+  .pq-retour {
+    display: inline-flex; align-items: center; min-height: 44px;
+    color: var(--accent); font-weight: 600; text-decoration: none; margin-bottom: .4rem;
+  }
+  .pq-retour:hover { text-decoration: underline; }
+  .pq-carte {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 14px; padding: 1.35rem 1.25rem;
+  }
+  .pq-carte h1 {
+    font-family: "Fraunces", Georgia, serif;
+    font-size: clamp(1.5rem, 5.5vw, 1.9rem); font-weight: 600;
+    margin: 0 0 .4rem; line-height: 1.15; color: var(--ink);
+  }
+  .pq-intro {
+    margin: 0 0 1.25rem; font-size: .92rem; line-height: 1.55; color: var(--ink-soft);
+  }
+  .pq-form { display: grid; gap: 1rem; }
+  .pq-champ label {
+    display: block; font-size: .9rem; font-weight: 600;
+    margin-bottom: .35rem; color: var(--ink);
+  }
+  .pq-champ small { font-weight: 400; color: var(--ink-soft); }
+  .pq-champ textarea,
+  .pq-champ input[type="text"] {
+    width: 100%; min-height: 46px; padding: .65rem .8rem;
+    border: 1.5px solid var(--line); border-radius: 10px;
+    background: var(--bg); color: var(--ink);
+    font: inherit; font-size: max(16px, 1rem); line-height: 1.5;
+  }
+  .pq-champ textarea { min-height: 110px; resize: vertical; }
+  .pq-champ textarea:focus,
+  .pq-champ input[type="text"]:focus { outline: none; border-color: var(--accent); }
+  .pq-aide { display: block; margin-top: .28rem; font-size: .8rem; color: var(--ink-soft); line-height: 1.4; }
+  .pq-btn {
+    width: 100%; min-height: 52px; border: 0; border-radius: 999px;
+    background: var(--accent); color: #fff;
+    font: 600 1rem/1 "Work Sans", sans-serif; cursor: pointer;
+  }
+  .pq-video-label {
+    display: flex; align-items: center; gap: .5rem;
+    padding: .7rem .9rem; border: 1.5px dashed var(--line);
+    border-radius: 10px; cursor: pointer; font-size: .92rem; color: var(--ink-soft);
+  }
+  .pq-video-label:hover { border-color: var(--accent); color: var(--ink); }
+  .pq-video-label input { display: none; }
+  .pq-apercu-video { margin-top: .5rem; border-radius: 10px; max-width: 100%; display: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pq">
+  <a class="pq-retour" href="/questions/">← Retour à Micro Ouvert</a>
+
+  <section class="pq-carte" aria-labelledby="titre-poser-question">
+    <h1 id="titre-poser-question">Poser une question au village</h1>
+    <p class="pq-intro">
+      Propose une question ouverte qui invite les citoyens du néovillage à partager leur expérience en courte vidéo.
+    </p>
+
+    {% if erreur %}
+    <div class="flash error" role="alert" style="margin-bottom:1rem;">{{ erreur }}</div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" class="pq-form">
+      {% csrf_token %}
+
+      <div class="pq-champ">
+        <label for="id_texte_question">Question destinée au village</label>
+        <textarea id="id_texte_question" name="texte" maxlength="240" required
+                  placeholder="Ex. : Quelle initiative locale aimerais-tu voir naître dans ton village cette année ?">{{ saisie.texte }}</textarea>
+        <span class="pq-aide">240 caractères maximum.</span>
+      </div>
+
+      <div class="pq-champ">
+        <label for="id_phrase_cle">Phrase-clé <small>(facultatif)</small></label>
+        <input type="text" id="id_phrase_cle" name="phrase_cle" maxlength="120"
+               value="{{ saisie.phrase_cle }}"
+               placeholder="Ex. : Initiative locale à faire naître">
+        <span class="pq-aide">Résume l'essentiel de ta question en quelques mots pour faciliter sa lecture sur téléphone.</span>
+      </div>
+
+      <div class="pq-champ">
+        <label>Courte vidéo <small>(facultatif — pose ta question face caméra)</small></label>
+        <label class="pq-video-label">
+          <span>🎬</span> <span id="pq-video-texte">Choisir ou filmer une vidéo</span>
+          <input type="file" name="video" id="pq-video-input" accept="video/*" capture="user">
+        </label>
+        <video class="pq-apercu-video" id="pq-video-apercu" controls playsinline></video>
+      </div>
+
+      <button type="submit" class="pq-btn">Publier ma question au village</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var inp = document.getElementById('pq-video-input');
+  var apercu = document.getElementById('pq-video-apercu');
+  var txt = document.getElementById('pq-video-texte');
+  if (inp && apercu) {
+    inp.addEventListener('change', function () {
+      if (inp.files && inp.files[0]) {
+        apercu.src = URL.createObjectURL(inp.files[0]);
+        apercu.style.display = 'block';
+        txt.textContent = inp.files[0].name;
+      }
+    });
+  }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,84 @@
+# Virtual host Nginx indépendant pour le staging PWA Micro Ouvert : https://test.neovillage.org
+# Ne modifie aucun virtual host de production (almanak.neovillage.org / neovillage.org).
+# Destination sur OVH : /etc/nginx/sites-available/test.neovillage.org.vhost
+# Lien d'activation  : /etc/nginx/sites-enabled/100-test.neovillage.org.vhost
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name test.neovillage.org;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/almanak-staging-acme;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name test.neovillage.org;
+
+    # Limite cohérente avec profiles/medias.py (100 Mo vidéo + 20 Mo audio + 2 Mo vignette)
+    client_max_body_size 125M;
+
+    ssl_certificate /etc/letsencrypt/live/test.neovillage.org/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/test.neovillage.org/privkey.pem;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Permissions-Policy "camera=(self), microphone=(self)" always;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/almanak-staging-acme;
+    }
+
+    # Médias privés Micro Ouvert : jamais exposés directement, servis uniquement via X-Accel-Redirect
+    location /_interne_micro_ouvert/ {
+        internal;
+        alias /opt/almanak-staging/data/micro_ouvert/;
+        # Ne pas poser Cache-Control/expires ici : Django pilote les en-têtes selon les permissions.
+    }
+
+    # Défense en profondeur : aucune exposition directe de /media/qdj/ ni d'extensions web actives
+    location ^~ /media/qdj/ {
+        return 404;
+    }
+    location ~* ^/media/.*\.(html?|xhtml|svg|xml|js|mjs)$ {
+        return 404;
+    }
+
+    location /media/ {
+        alias /opt/almanak-staging/data/media/;
+        expires 7d;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Content-Security-Policy "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self';" always;
+    }
+
+    location /static/ {
+        alias /opt/almanak-staging/staticfiles/;
+        expires 7d;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:8002;
+        proxy_hide_header Permissions-Policy;
+        proxy_read_timeout 180s;
+        proxy_send_timeout 180s;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}

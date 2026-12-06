@@ -32,10 +32,11 @@
 
   .login-page {
     min-height: calc(100vh - 60px);
+    min-height: calc(100dvh - 60px);
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 2rem 1rem 4rem;
+    padding: 2rem 1rem calc(4rem + env(safe-area-inset-bottom));
   }
   .login-card {
     background: var(--surface);
@@ -91,8 +92,9 @@
     width: 100%;
     box-sizing: border-box;
     margin-top: .3rem;
-    padding: .6rem .75rem;
-    font-size: 1rem;
+    padding: .65rem .75rem;
+    font-size: max(16px, 1rem);
+    min-height: 44px;
     font-family: "Work Sans", system-ui, sans-serif;
     background: var(--bg);
     border: 1px solid var(--line);
@@ -104,7 +106,8 @@
   .login-form input:focus { border-color: var(--accent); }
   .btn-submit {
     width: 100%;
-    padding: .7rem;
+    min-height: 48px;
+    padding: .75rem;
     background: var(--ink);
     color: var(--surface);
     border: none;
@@ -173,7 +176,8 @@
 <div class="login-page">
   <div class="login-card">
 
-    <a href="/" class="login-brand">
+    <a href="{% if micro_ouvert_ui %}/questions/{% else %}/{% endif %}" class="login-brand">
+      {% if not micro_ouvert_ui %}
       <svg viewBox="0 0 100 100" aria-label="Logo Almanak" role="img">
         <circle class="lg-trait" cx="50" cy="50" r="47" transform="rotate(-90 50 50)"/>
         <path class="lg-trait" d="M43.82 10.99A39.5 39.5 0 0 0 13.12 64.16M19.3 74.86A39.5 39.5 0 0 0 80.7 74.86M86.88 64.16A39.5 39.5 0 0 0 56.18 10.99"/>
@@ -184,7 +188,8 @@
         <circle class="lg-noeud" cx="84.21" cy="69.75" r="4.14"/>
         <circle class="lg-or"    cx="50"    cy="70.5"  r="9.75" transform="rotate(-90 50 70.5)"/>
       </svg>
-      <span class="login-brand-name">Almanak</span>
+      {% endif %}
+      <span class="login-brand-name">{% if micro_ouvert_ui %}NeoVillage{% else %}Almanak{% endif %}</span>
     </a>
 
     {% block carte %}{% endblock %}

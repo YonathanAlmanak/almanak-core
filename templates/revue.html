@@ -57,7 +57,7 @@
       <div class="rv-mrc">{{ mrc }}</div>
       {% for n in items %}
       <article class="rv-carte">
-        <h3><a href="{{ n.url }}" target="_blank" rel="noopener">{{ n.titre }}</a></h3>
+        <h3>{% if n.url_sure %}<a href="{{ n.url_sure }}" target="_blank" rel="noopener">{{ n.titre }}</a>{% else %}{{ n.titre }}{% endif %}</h3>
         <div class="rv-meta">{{ n.emetteur }}{% if n.village and n.village != n.emetteur %} · {{ n.village }}{% endif %}{% if n.date_publication %} · {{ n.date_publication|date:"j F Y" }}{% endif %} · {{ n.get_source_type_display }}</div>
         {% if n.extrait %}<p class="rv-extrait">{{ n.extrait|truncatechars:280 }}</p>{% endif %}
         <form method="post" action="/revue/{{ n.pk }}/decider/">
@@ -84,7 +84,7 @@
       <div class="rv-mrc">{{ mrc }}</div>
       {% for n in items %}
       <article class="rv-carte">
-        <h3><a href="{{ n.url }}" target="_blank" rel="noopener">{{ n.titre }}</a>{% if n.statut == "en_depeche" %}<span class="rv-etiquette">dépêche</span>{% endif %}</h3>
+        <h3>{% if n.url_sure %}<a href="{{ n.url_sure }}" target="_blank" rel="noopener">{{ n.titre }}</a>{% else %}{{ n.titre }}{% endif %}{% if n.statut == "en_depeche" %}<span class="rv-etiquette">dépêche</span>{% endif %}</h3>
         <div class="rv-meta">{{ n.emetteur }}{% if n.date_publication %} · {{ n.date_publication|date:"j F Y" }}{% endif %}{% if n.cure_par %} · gardée par {{ n.cure_par.first_name|default:n.cure_par.username }}{% endif %}</div>
         <form method="post" action="/revue/{{ n.pk }}/decider/">
           {% csrf_token %}

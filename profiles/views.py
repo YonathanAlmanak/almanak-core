@@ -1,6 +1,9 @@
 import json
+import logging
+import os
 import uuid
 from collections import Counter
+from pathlib import Path
 
 import requests as _http
 
@@ -11,15 +14,42 @@ from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Case, Count, Q, When
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render, redirect
 from django.views.decorators.http import require_http_methods
 
 from config.nextcloud import (nouvelles_groupe, sur_la_table, ecrire_dans_voute,
                               creer_voute_pioneer, creer_dossier_dans_voute, deposer_dans_voute,
                               VouteAdapter)
-from . import medias
-from .models import UserProfile, Notification, Vouch, Conversation, MessageDirect, ReponseQDJ, QUESTIONS_QDJ, Evenement, QuestionVedette, ResonanceMicroOuvert
+from . import images, medias, medias_prives
+from .consentements import (
+    a_consentement_publication,
+    dernier_consentement_carte,
+    dernier_consentement_publication,
+    enregistrer_consentement_carte,
+    enregistrer_consentement_publication,
+)
+from .models import (
+    CONSENTEMENT_CARTE_TEXTE,
+    CONSENTEMENT_CARTE_VERSION,
+    CONSENTEMENT_PUBLICATION_TEXTE,
+    CONSENTEMENT_PUBLICATION_VERSION,
+    ConsentementPublication,
+    Conversation,
+    Evenement,
+    JetonActivationProfil,
+    MessageDirect,
+    Notification,
+    QUESTIONS_QDJ,
+    QuestionVedette,
+    QuestionVillage,
+    ReponseQDJ,
+    ResonanceMicroOuvert,
+    UserProfile,
+    Vouch,
+)
+
+logger = logging.getLogger(__name__)
 
 PIONNIER_ROOM = "b5zpbo3j"
 
@@ -67,8 +97,8 @@ WIDGETS_TOUS = [
 WIDGETS_COLLABORATEUR = []
 
 
-def _ecrire_qdj_dans_voute(user, rep):
-    """Écrit/met à jour une réponse QDJ dans la voûte Nextcloud du pionnier."""
+def _ecrire_qdj_dans_voute(user, rep, *, inclure_media=True):
+    """Écrit/met à jour une réponse QDJ dans la voûte Nextcloud du pionnier (streaming sans RAM)."""
     try:
         profile = user.profile
     except Exception:
@@ -81,29 +111,36 @@ def _ecrire_qdj_dans_voute(user, rep):
 
     # Dossiers
     adapter.creer_dossier("Almanak/Questions du jour")
-    if rep.video:
+    if rep.video and inclure_media:
         adapter.creer_dossier("Almanak/Questions du jour/videos")
 
-    # Vidéo — upload binaire
+    # Vidéo — transfert en flux (sans charger jusqu'à 100 Mo en mémoire)
     video_ref = ""
     if rep.video:
-        try:
-            video_nom = f"{date_str}-{rep.question_id}.mp4"
-            video_chemin = f"Almanak/Questions du jour/videos/{video_nom}"
-            rep.video.open('rb')
-            octets = rep.video.read()
-            rep.video.close()
-            if adapter.deposer(video_chemin, octets, "video/mp4"):
-                video_ref = f"\n[▶ Vidéo](videos/{video_nom})\n"
-        except Exception:
-            pass
+        ext_vid = os.path.splitext(rep.video.name)[1].lower() or ".mp4"
+        video_nom = f"{date_str}-{rep.question_id}{ext_vid}"
+        video_chemin = f"Almanak/Questions du jour/videos/{video_nom}"
+        if inclure_media:
+            try:
+                mime_vid = medias_prives._type_mime_sur(Path(rep.video.name), "video")
+                with rep.video.open('rb') as flux:
+                    if adapter.deposer(video_chemin, flux, mime_vid):
+                        video_ref = f"\n[▶ Vidéo](videos/{video_nom})\n"
+            except Exception as exc:
+                logger.warning(
+                    "Copie vidéo QDJ vers la voûte impossible (rep=%s) : %s", rep.pk, exc
+                )
+        else:
+            video_ref = f"\n[▶ Vidéo](videos/{video_nom})\n"
 
-    # Fichier Markdown
+    # Fichier Markdown (inclut les marqueurs factuels de consentement — CONS-05)
     md = f"""---
 type: question-du-jour
 question_id: {rep.question_id}
 created: {date_str}
 publie: {"true" if rep.publie else "false"}
+consent_profil: {"true" if rep.consent_profil else "false"}
+consent_accueil: {"true" if rep.consent_accueil else "false"}
 ---
 
 # {rep.question_texte}
@@ -162,7 +199,10 @@ def _ecrire_alma_contexte(user):
     from profiles.models import Vouch, ReponseQDJ
     aujourd_hui = localdate().isoformat()
     nb_vouches = Vouch.objects.filter(cible=user).count()
-    reponses = list(ReponseQDJ.objects.filter(user=user, publie=True).values_list('question_id', 'citation')[:10])
+    reponses = list(
+        ReponseQDJ.objects.filter(user=user, publie=True)
+        .values_list('question_id', 'citation', 'consent_profil', 'consent_accueil')[:10]
+    )
 
     md = f"""---
 type: alma-contexte
@@ -199,9 +239,10 @@ mis_a_jour: {aujourd_hui}
 
 ## Réponses aux Questions du jour
 """
-    for qid, citation in reponses:
+    for qid, citation, consent_profil, consent_accueil in reponses:
         if citation:
-            md += f"- **{qid}** : « {citation} »\n"
+            suffixe = "" if (consent_profil or consent_accueil) else " *(privé)*"
+            md += f"- **{qid}**{suffixe} : « {citation} »\n"
 
     adapter = VouteAdapter(profile)
     adapter.creer_dossier("Almanak")
@@ -259,10 +300,115 @@ def notifier_nouveau_pionnier(nouveau_user):
 
 @login_required
 def profil(request):
+    from django.conf import settings as _settings
+    from django.core.exceptions import ValidationError as _ValidationError
+    from django.core.validators import validate_email as _validate_email
     from django.utils import timezone as _tz
+    from .inscription import identite_village
+
     profile = _profil(request.user)
     profile.derniere_activite = _tz.now()
     profile.save(update_fields=['derniere_activite'])
+
+    if request.method == "POST" and request.POST.get("action") == "fiche_personnelle":
+        prenom = request.POST.get("prenom", "").strip()[:60]
+        nom_complet = request.POST.get("nom_complet", "").strip()[:120]
+        village = request.POST.get("village", "").strip()[:100]
+        courriel = request.POST.get("courriel", "").strip()[:254]
+        qui_suis_je = request.POST.get("qui_suis_je", "").strip()[:600]
+        voulu_carte = request.POST.get("consent_carte") == "1"
+        photo = request.FILES.get("photo")
+
+        if not prenom:
+            flash.error(request, "Ton prénom est requis.")
+            return redirect("/profil/")
+        if not courriel and request.user.email:
+            flash.error(request, "Ton adresse courriel est requise.")
+            return redirect("/profil/")
+        if courriel:
+            try:
+                _validate_email(courriel)
+            except _ValidationError:
+                flash.error(request, "Cette adresse courriel ne semble pas valide.")
+                return redirect("/profil/")
+            if User.objects.filter(email__iexact=courriel).exclude(pk=request.user.pk).exists():
+                flash.error(request, "Ce courriel est déjà lié à un autre compte.")
+                return redirect("/profil/")
+
+        image_propre = None
+        if photo:
+            image_propre, err_img = images.preparer_image(photo, max_mo=5)
+            if err_img:
+                flash.error(request, err_img)
+                return redirect("/profil/")
+
+        request.user.first_name = prenom
+        request.user.last_name = nom_complet
+        request.user.email = courriel
+        request.user.save(update_fields=["first_name", "last_name", "email"])
+
+        from config.geocodage import resoudre_coordonnees_village
+
+        ancien_consent_carte = bool(profile.consent_carte)
+        consent_carte_effectif = bool(voulu_carte and village)
+        if voulu_carte and not village:
+            flash.error(
+                request,
+                "Indique ton village ou ta ville d'attache pour afficher ta fiche sur la carte NeoVillage.",
+            )
+
+        profile.nom_artiste = prenom
+        profile.village = village
+        profile.bio_courte = qui_suis_je
+        if consent_carte_effectif:
+            coords = resoudre_coordonnees_village(village)
+            profile.lat, profile.lon = coords if coords else (None, None)
+        else:
+            profile.lat = None
+            profile.lon = None
+        if profile.onboarding_etape < 1:
+            profile.onboarding_etape = 1
+        champs_maj = ["nom_artiste", "village", "bio_courte", "lat", "lon", "onboarding_etape"]
+        if image_propre is not None:
+            try:
+                images.remplacer_image_champ(
+                    profile,
+                    "photo",
+                    image_propre,
+                    update_fields=["photo", *champs_maj],
+                )
+            except Exception:
+                logger.exception("Erreur lors de la sauvegarde de la photo de profil")
+                flash.error(request, "Erreur lors de la sauvegarde de la photo.")
+                return redirect("/profil/")
+        else:
+            profile.save(update_fields=champs_maj)
+
+        if consent_carte_effectif != ancien_consent_carte:
+            enregistrer_consentement_carte(
+                request.user,
+                accorde=consent_carte_effectif,
+                source=ConsentementPublication.SOURCE_FICHE_CARTE,
+            )
+
+        flash.success(request, "Ta fiche personnelle est enregistrée ✦")
+        return redirect("/profil/")
+
+    ui_simplifiee = bool(getattr(_settings, "MICRO_OUVERT_UI_SIMPLIFIEE", False))
+    mes_contributions = list(
+        ReponseQDJ.objects.filter(user=request.user).order_by("-created")[:12]
+    )
+    if ui_simplifiee:
+        return render(request, "profil.html", {
+            "profile": profile,
+            "est_collaborateur": profile.is_collaborateur(),
+            "affichage_identite": identite_village(request.user),
+            "prenom_fiche": profile.nom_artiste or request.user.first_name or request.user.username,
+            "mes_contributions": mes_contributions,
+            "orenda_score": 0,
+            "orenda_offset": 339.3,
+        })
+
     pionniers_recents = (
         UserProfile.objects
         .filter(onboarding_etape__gte=1)
@@ -285,6 +431,9 @@ def profil(request):
     return render(request, "profil.html", {
         "profile": profile,
         "est_collaborateur": est_collaborateur,
+        "affichage_identite": identite_village(request.user),
+        "prenom_fiche": profile.nom_artiste or request.user.first_name or request.user.username,
+        "mes_contributions": mes_contributions,
         "parvis_msgs": derniers_messages_parvis() if 'parvis' not in widgets_caches else [],
         "mes_offres": OffreCulturelle.objects.filter(user=request.user)[:3],
         "mes_depots": (OffreCulturelle.objects.filter(user=request.user).prefetch_related("fichiers")[:12]
@@ -372,8 +521,12 @@ def onboarding(request):
 
 def profil_public(request, username):
     pionnier = get_object_or_404(User, username=username)
-    profil_obj = _profil(pionnier)
     est_moi = request.user.is_authenticated and request.user == pionnier
+    if not pionnier.is_active:
+        raise Http404("Ce compte n'est pas actif.")
+    if not est_moi and JetonActivationProfil.objects.filter(user=pionnier, utilise_le__isnull=True).exists():
+        raise Http404("Profil en attente d'activation par son participant.")
+    profil_obj = _profil(pionnier)
     talk_salon = f"{NC_BASE}/call/{PIONNIER_ROOM}"
     nc_server = profil_obj.nc_server or "atelier.neovillage.org"
     talk_dm = (
@@ -455,10 +608,31 @@ def profil_public(request, username):
 
     # Carousel bas : sources actives (par défaut tout si non configuré)
     sources = profil_obj.carrousel_sources or ["liens", "photos", "qdj"]
+    from .inscription import identite_village
+
+    reponses_publiques_nv = list(
+        ReponseQDJ.objects.filter(user=pionnier, publie=True, consent_profil=True)
+        .order_by("-created", "-id")[:20]
+    )
+    vignette_avatar_public = ""
+    for rep_v in reponses_publiques_nv:
+        if rep_v.video and rep_v.thumbnail:
+            vignette_avatar_public = rep_v.thumbnail.url
+            break
+
+    parrain_public = profil_obj.parrain
+    if parrain_public and (
+        not parrain_public.is_active
+        or JetonActivationProfil.objects.filter(user=parrain_public, utilise_le__isnull=True).exists()
+    ):
+        parrain_public = None
 
     return render(request, "profil_public.html", {
         "pionnier": pionnier,
         "profil": profil_obj,
+        "identite_publique": identite_village(pionnier),
+        "reponses_publiques_nv": reponses_publiques_nv,
+        "vignette_avatar_public": vignette_avatar_public,
         "est_moi": est_moi,
         "est_connecte": request.user.is_authenticated,
         "talk_salon": talk_salon,
@@ -466,7 +640,7 @@ def profil_public(request, username):
         "peut_ecrire": peut_ecrire,
         "offres": offres,
         "est_collaborateur": profil_obj.is_collaborateur(),
-        "parrain": profil_obj.parrain,
+        "parrain": parrain_public,
         "passions_tags": passions_tags,
         "casquettes_tags": casquettes_tags,
         "specialites_tags": specialites_tags,
@@ -497,24 +671,16 @@ def api_photo_upload(request):
     if "photo" not in request.FILES:
         return JsonResponse({"erreur": "Aucune photo"}, status=400)
 
-    fichier = request.FILES["photo"]
-
-    types_autorises = {"image/jpeg", "image/png", "image/webp"}
-    if fichier.content_type not in types_autorises:
-        return JsonResponse({"erreur": "Format non accepté (JPEG, PNG ou WebP)"}, status=400)
-
-    if fichier.size > 5 * 1024 * 1024:
-        return JsonResponse({"erreur": "Photo trop lourde (5 Mo max)"}, status=400)
+    image_propre, erreur = images.preparer_image(request.FILES["photo"], max_mo=5)
+    if erreur:
+        return JsonResponse({"erreur": erreur}, status=400)
 
     profile = _profil(request.user)
-    if profile.photo:
-        profile.photo.delete(save=False)
-
-    profile.photo = fichier
     try:
-        profile.save()
-    except Exception as e:
-        return JsonResponse({"erreur": f"Erreur lors de la sauvegarde : {e}"}, status=500)
+        images.remplacer_image_champ(profile, "photo", image_propre, update_fields=["photo"])
+    except Exception:
+        logger.exception("Erreur lors de la sauvegarde de la photo de profil")
+        return JsonResponse({"erreur": "Erreur lors de la sauvegarde."}, status=500)
 
     return JsonResponse({"ok": True, "url": profile.photo.url})
 
@@ -524,16 +690,17 @@ def api_photo_upload(request):
 def api_photo_action_upload(request):
     if "photo_action" not in request.FILES:
         return JsonResponse({"erreur": "Aucune photo"}, status=400)
-    fichier = request.FILES["photo_action"]
-    if fichier.content_type not in {"image/jpeg", "image/png", "image/webp"}:
-        return JsonResponse({"erreur": "Format non accepté (JPEG, PNG ou WebP)"}, status=400)
-    if fichier.size > 5 * 1024 * 1024:
-        return JsonResponse({"erreur": "Photo trop lourde (5 Mo max)"}, status=400)
+
+    image_propre, erreur = images.preparer_image(request.FILES["photo_action"], max_mo=5)
+    if erreur:
+        return JsonResponse({"erreur": erreur}, status=400)
+
     profile = _profil(request.user)
-    if profile.photo_action:
-        profile.photo_action.delete(save=False)
-    profile.photo_action = fichier
-    profile.save()
+    try:
+        images.remplacer_image_champ(profile, "photo_action", image_propre, update_fields=["photo_action"])
+    except Exception:
+        logger.exception("Erreur lors de la sauvegarde de la photo en action")
+        return JsonResponse({"erreur": "Erreur lors de la sauvegarde."}, status=500)
     return JsonResponse({"ok": True, "url": profile.photo_action.url})
 
 
@@ -543,24 +710,16 @@ def api_banniere_upload(request):
     if "banniere" not in request.FILES:
         return JsonResponse({"erreur": "Aucune image"}, status=400)
 
-    fichier = request.FILES["banniere"]
-
-    types_autorises = {"image/jpeg", "image/png", "image/webp"}
-    if fichier.content_type not in types_autorises:
-        return JsonResponse({"erreur": "Format non accepté (JPEG, PNG ou WebP)"}, status=400)
-
-    if fichier.size > 8 * 1024 * 1024:
-        return JsonResponse({"erreur": "Image trop lourde (8 Mo max)"}, status=400)
+    image_propre, erreur = images.preparer_image(request.FILES["banniere"], max_mo=8)
+    if erreur:
+        return JsonResponse({"erreur": erreur}, status=400)
 
     profile = _profil(request.user)
-    if profile.photo_banniere:
-        profile.photo_banniere.delete(save=False)
-
-    profile.photo_banniere = fichier
     try:
-        profile.save()
-    except Exception as e:
-        return JsonResponse({"erreur": f"Erreur lors de la sauvegarde : {e}"}, status=500)
+        images.remplacer_image_champ(profile, "photo_banniere", image_propre, update_fields=["photo_banniere"])
+    except Exception:
+        logger.exception("Erreur lors de la sauvegarde de la bannière")
+        return JsonResponse({"erreur": "Erreur lors de la sauvegarde."}, status=500)
 
     return JsonResponse({"ok": True, "url": profile.photo_banniere.url})
 
@@ -570,23 +729,33 @@ def api_banniere_upload(request):
 def api_carrousel_photo_upload(request):
     if "photo" not in request.FILES:
         return JsonResponse({"erreur": "Aucune photo"}, status=400)
-    fichier = request.FILES["photo"]
-    if fichier.content_type not in {"image/jpeg", "image/png", "image/webp"}:
-        return JsonResponse({"erreur": "Format non accepté (JPEG, PNG ou WebP)"}, status=400)
-    if fichier.size > 8 * 1024 * 1024:
-        return JsonResponse({"erreur": "Photo trop lourde (8 Mo max)"}, status=400)
+
+    image_propre, erreur = images.preparer_image(request.FILES["photo"], max_mo=8)
+    if erreur:
+        return JsonResponse({"erreur": erreur}, status=400)
+
     from django.core.files.storage import default_storage
-    from django.core.files.base import ContentFile
-    ext = fichier.name.rsplit(".", 1)[-1].lower() if "." in fichier.name else "jpg"
-    nom = f"carrousel/{request.user.username}/{uuid.uuid4().hex}.{ext}"
-    chemin = default_storage.save(nom, ContentFile(fichier.read()))
+    nom = f"carrousel/{request.user.username}/{image_propre.name}"
+    try:
+        chemin = default_storage.save(nom, image_propre)
+    except Exception:
+        logger.exception("Erreur lors de la sauvegarde de la photo carrousel")
+        return JsonResponse({"erreur": "Erreur lors de la sauvegarde."}, status=500)
     url = default_storage.url(chemin)
     label = request.POST.get("label", "").strip()[:80]
     profile = _profil(request.user)
     photos = list(profile.photos_carrousel or [])
     photos.append({"url": url, "label": label})
     profile.photos_carrousel = photos
-    profile.save(update_fields=["photos_carrousel"])
+    try:
+        profile.save(update_fields=["photos_carrousel"])
+    except Exception:
+        try:
+            default_storage.delete(chemin)
+        except Exception:
+            logger.exception("Nettoyage impossible du fichier orphelin %s", chemin)
+        logger.exception("Erreur lors de la sauvegarde de la photo carrousel")
+        return JsonResponse({"erreur": "Erreur lors de la sauvegarde."}, status=500)
     return JsonResponse({"ok": True, "url": url, "label": label, "index": len(photos) - 1})
 
 
@@ -930,8 +1099,10 @@ def voutes(request):
 
 @login_required
 def reglages(request):
+    from django.conf import settings as _settings
     profile = _profil(request.user)
-    section_active = request.GET.get("section", "ma_voute")
+    defaut_section = "motdepasse" if getattr(_settings, "MICRO_OUVERT_UI_SIMPLIFIEE", False) else "ma_voute"
+    section_active = request.GET.get("section", defaut_section)
 
     if request.method == "POST":
         section = request.POST.get("section", "")
@@ -1048,7 +1219,41 @@ def reglages(request):
 # ── Questions du jour (Vox Pop interne) ──────────────────────────────────────
 
 def _question_par_id(qid):
-    return next((q for q in QUESTIONS_QDJ if q['id'] == qid), None)
+    fixe = next((q for q in QUESTIONS_QDJ if q['id'] == qid), None)
+    if fixe:
+        return fixe
+    if not qid:
+        return None
+    qv = (
+        QuestionVillage.objects
+        .select_related('auteur', 'auteur__profile')
+        .filter(publie=True, slug=qid)
+        .first()
+    )
+    if not qv:
+        return None
+    return {
+        'id': qv.slug,
+        'texte': qv.texte,
+        'phrase_cle': qv.phrase_cle,
+        'auteur_nom': _nom_public(qv.auteur) if qv.auteur else '',
+        'citoyenne': True,
+    }
+
+
+def _catalogue_questions():
+    """Questions citoyennes publiées suivies des 10 questions fondatrices."""
+    citoyennes = [
+        {
+            'id': qv.slug,
+            'texte': qv.texte,
+            'phrase_cle': qv.phrase_cle,
+            'auteur_nom': _nom_public(qv.auteur) if qv.auteur else '',
+            'citoyenne': True,
+        }
+        for qv in QuestionVillage.objects.filter(publie=True).select_related('auteur', 'auteur__profile').order_by('-created')[:50]
+    ]
+    return citoyennes, citoyennes + list(QUESTIONS_QDJ)
 
 
 def _prochaine_question(user):
@@ -1075,7 +1280,15 @@ def _sans_orphelin(texte):
 def _copier_reponse_dans_voute(rep_id):
     rep = ReponseQDJ.objects.select_related('user').filter(pk=rep_id).first()
     if rep:
-        _ecrire_qdj_dans_voute(rep.user, rep)
+        _ecrire_qdj_dans_voute(rep.user, rep, inclure_media=True)
+        _ecrire_alma_contexte(rep.user)
+
+
+def _synchroniser_consentement_voute(rep_id):
+    """Met à jour les marqueurs de consentement dans la voûte sans renvoyer le média."""
+    rep = ReponseQDJ.objects.select_related('user').filter(pk=rep_id).first()
+    if rep:
+        _ecrire_qdj_dans_voute(rep.user, rep, inclure_media=False)
         _ecrire_alma_contexte(rep.user)
 
 
@@ -1088,8 +1301,8 @@ def questions(request):
     u_active = request.GET.get('user')
     moi = request.user if request.user.is_authenticated else None
 
-    # Le public ne voit que ce qui est accepté ; l'auteur revoit aussi ce qu'il garde pour lui.
-    visibles = Q(consent_profil=True)
+    # Le public ne voit que ce qui est accepté (et issu d'un compte actif) ; l'auteur revoit aussi ce qu'il garde pour lui.
+    visibles = Q(consent_profil=True, user__is_active=True)
     if moi:
         visibles |= Q(user=moi)
     toutes = ReponseQDJ.objects.filter(visibles, publie=True).select_related('user__profile')
@@ -1138,7 +1351,7 @@ def questions(request):
     tetes.sort(key=lambda t: not t['photo'])
 
     counts = dict(
-        ReponseQDJ.objects.filter(publie=True, consent_profil=True)
+        ReponseQDJ.objects.filter(publie=True, consent_profil=True, user__is_active=True)
             .values('question_id')
             .annotate(n=Count('id'))
             .values_list('question_id', 'n')
@@ -1149,10 +1362,12 @@ def questions(request):
     # Une question montre ses visages dès qu'une vidéo est acceptée ici ; sinon, son dessin.
     # Le cadenas tient aussi en haut de page : jamais une réponse gardée pour soi.
     circulation = en_circulation(timezone.localdate())
+    questions_citoyennes, catalogue_complet = _catalogue_questions()
+    ids_avec_visages = [q['id'] for q in circulation] + [q['id'] for q in questions_citoyennes]
     visages = {}
-    for rep in (ReponseQDJ.objects.filter(publie=True, consent_profil=True,
-                                          question_id__in=[q['id'] for q in circulation])
-                .exclude(video='').select_related('user__profile').order_by('-created')[:60]):
+    for rep in (ReponseQDJ.objects.filter(publie=True, consent_profil=True, user__is_active=True,
+                                          question_id__in=ids_avec_visages)
+                .exclude(video='').select_related('user__profile').order_by('-created')[:90]):
         rep.nom = _nom_public(rep.user)
         visages.setdefault(rep.question_id, []).append(rep)
 
@@ -1160,7 +1375,7 @@ def questions(request):
     onglets = []
     if not (q_active or u_active):
         voix = Counter(r.question_id for r in reponses)
-        onglets = [{**q, 'nb': voix[q['id']]} for q in QUESTIONS_QDJ if voix[q['id']] > 1]
+        onglets = [{**q, 'nb': voix[q['id']]} for q in catalogue_complet if voix[q['id']] > 1]
 
     def enrichir(q):
         return {**q, 'texte': _sans_orphelin(q['texte']), 'affiche': affiche(q['id']), 'nb_reponses': counts.get(q['id'], 0),
@@ -1173,6 +1388,8 @@ def questions(request):
         'tetes': tetes,
         'circulation': [{**enrichir(q), 'visage': (visages.get(q['id']) or [None])[0],
                          'autres_visages': visages.get(q['id'], [])[1:4]} for q in circulation],
+        'questions_village': [{**enrichir(q), 'visage': (visages.get(q['id']) or [None])[0],
+                               'autres_visages': visages.get(q['id'], [])[1:4]} for q in questions_citoyennes],
         'onglets': onglets,
         'toutes_questions': [enrichir(q) for q in QUESTIONS_QDJ],
         'question_active': enrichir(question_active) if question_active else None,
@@ -1183,6 +1400,8 @@ def questions(request):
 
 @login_required
 def repondre_qdj(request):
+    from django.conf import settings as _settings
+    ui_simplifiee = bool(getattr(_settings, 'MICRO_OUVERT_UI_SIMPLIFIEE', False))
     qid = request.POST.get('question_id') or request.GET.get('q', QUESTIONS_QDJ[0]['id'])
     question = _question_par_id(qid)
     if not question:
@@ -1190,58 +1409,84 @@ def repondre_qdj(request):
 
     from .affiches import affiche
     question = {**question, 'affiche': affiche(qid)}
-    toutes = [{**q, 'texte': _sans_orphelin(q['texte']), 'affiche': affiche(q['id'])} for q in QUESTIONS_QDJ]
+    _, catalogue_complet = _catalogue_questions()
+    source_choix = catalogue_complet if ui_simplifiee else QUESTIONS_QDJ
+    toutes = [{**q, 'texte': _sans_orphelin(q['texte']), 'affiche': affiche(q['id'])} for q in source_choix]
+    consent_pub_actif = a_consentement_publication(request.user)
 
     if request.method == 'POST':
-        corps = request.POST.get('corps', '').strip()[:1200]
+        corps = '' if ui_simplifiee else request.POST.get('corps', '').strip()[:1200]
         citation = request.POST.get('citation', '').strip()[:280]
         video = request.FILES.get('video')
         audio = request.FILES.get('audio')
         consent_profil = request.POST.get('consent_profil') == '1'
         consent_accueil = request.POST.get('consent_accueil') == '1'
         existante = ReponseQDJ.objects.filter(user=request.user, question_id=qid).first()
+        if ui_simplifiee and existante and existante.corps and not corps:
+            corps = existante.corps
         media_garde = existante and (existante.video or existante.audio)
 
         erreur = ''
-        if not corps and not video and not audio and not media_garde:
+        video_propre = None
+        audio_propre = None
+        if ui_simplifiee:
+            if not video and not audio and not media_garde:
+                erreur = 'Filme une vidéo ou enregistre ta voix avant de publier.'
+        elif not corps and not video and not audio and not media_garde:
             erreur = 'Écris ta réponse, envoie une vidéo ou un message vocal.'
-        if not erreur and video:
-            erreur = medias.erreur_video(video)
-        if not erreur and audio:
-            erreur = medias.erreur_audio(audio)
-        if erreur:
-            # Ce qui a été écrit reste dans le formulaire (un fichier, lui, doit être choisi de nouveau).
-            return render(request, 'repondre_qdj.html', {
-                'question': question,
-                'toutes_questions': toutes,
-                'existante': existante,
-                'saisie': {'corps': corps, 'citation': citation,
-                           'consent_profil': consent_profil, 'consent_accueil': consent_accueil},
-                'video_max_mo': medias.VIDEO_MAX_MO,
-                'audio_max_mo': medias.AUDIO_MAX_MO,
-                'mode': 'texte' if corps and not (video or audio) else 'vocal' if audio and not video else 'video',
-                'erreur': erreur,
-            })
+        try:
+            if not erreur and video:
+                video_propre, erreur = medias.preparer_video(video)
+            if not erreur and audio:
+                audio_propre, erreur = medias.preparer_audio(audio)
+            if erreur:
+                # Ce qui a été écrit reste dans le formulaire (un fichier, lui, doit être choisi de nouveau).
+                resp_err = render(request, 'repondre_qdj.html', {
+                    'question': question,
+                    'toutes_questions': toutes,
+                    'existante': existante,
+                    'saisie': {'corps': corps, 'citation': citation,
+                               'consent_profil': consent_profil, 'consent_accueil': consent_accueil},
+                    'consentement_pub_actif': consent_pub_actif,
+                    'video_max_mo': medias.VIDEO_MAX_MO,
+                    'audio_max_mo': medias.AUDIO_MAX_MO,
+                    'mode': 'video' if ui_simplifiee else ('texte' if corps and not (video or audio) else 'vocal' if audio and not video else 'video'),
+                    'erreur': erreur,
+                })
+                resp_err['Permissions-Policy'] = 'camera=(self), microphone=(self)'
+                return resp_err
 
-        # Tout ou rien : jamais une réponse publiée sans le vocal ou la vidéo qui l'accompagne.
-        with transaction.atomic():
-            rep, _ = ReponseQDJ.objects.get_or_create(
-                user=request.user,
-                question_id=qid,
-                defaults={'question_texte': question['texte'], 'publie': True,
-                          'consent_profil': False, 'consent_accueil': False},
-            )
-            rep.corps = corps
-            rep.citation = citation or corps[:180]
-            rep.consent_profil = consent_profil
-            rep.consent_accueil = consent_accueil
-            if video:
-                rep.video = medias.nom_discret(video)
-                # Une nouvelle vidéo ne garde jamais la vignette de l'ancienne.
-                rep.thumbnail = medias.vignette_propre(request.FILES.get('vignette')) or ''
-            if audio:
-                rep.audio = medias.nom_discret(audio)
-            rep.save()
+            # Tout ou rien : jamais une réponse publiée sans le vocal ou la vidéo qui l'accompagne.
+            with transaction.atomic():
+                rep, _ = ReponseQDJ.objects.get_or_create(
+                    user=request.user,
+                    question_id=qid,
+                    defaults={'question_texte': question['texte'], 'publie': True,
+                              'consent_profil': False, 'consent_accueil': False},
+                )
+                rep.corps = corps
+                rep.citation = citation or corps[:180]
+                rep.consent_profil = consent_profil
+                rep.consent_accueil = consent_accueil
+                modifs_medias = {}
+                if video_propre is not None:
+                    modifs_medias['video'] = video_propre
+                    # Une nouvelle vidéo ne garde jamais la vignette de l'ancienne.
+                    modifs_medias['thumbnail'] = medias.vignette_propre(request.FILES.get('vignette')) or ''
+                if audio_propre is not None:
+                    modifs_medias['audio'] = audio_propre
+                medias_prives.remplacer_medias_reponse(rep, modifs_medias)
+                if (consent_profil or consent_accueil) and not consent_pub_actif:
+                    enregistrer_consentement_publication(
+                        request.user,
+                        accorde=True,
+                        source=ConsentementPublication.SOURCE_CONTRIBUTION,
+                    )
+        finally:
+            if video_propre is not None:
+                video_propre.nettoyer()
+            if audio_propre is not None:
+                audio_propre.nettoyer()
 
         medias.en_arriere_plan(_copier_reponse_dans_voute, rep.pk)
         from django.utils import timezone as _tz
@@ -1249,22 +1494,30 @@ def repondre_qdj(request):
         _profil(request.user).save(update_fields=['derniere_activite'])
 
         if consent_profil or consent_accueil:
-            flash.success(request, "Ta voix est au village ✦")
+            flash.success(request, "Ta vidéo est au village ✦" if ui_simplifiee else "Ta voix est au village ✦")
         else:
             flash.success(request, "Réponse enregistrée ✦ Visible par toi seulement.")
         return redirect('/questions/')
 
     # GET — afficher le formulaire
     existante = ReponseQDJ.objects.filter(user=request.user, question_id=qid).first()
-    return render(request, 'repondre_qdj.html', {
+    mode_get = (
+        'video'
+        if ui_simplifiee
+        else ({'audio': 'vocal', 'texte': 'texte'}.get(existante.type_reponse(), 'video') if existante else 'video')
+    )
+    resp_get = render(request, 'repondre_qdj.html', {
         'question': question,
         'toutes_questions': toutes,
         'existante': existante,
+        'consentement_pub_actif': consent_pub_actif,
         # La vidéo d'abord : c'est elle qui montre un visage.
-        'mode': {'audio': 'vocal', 'texte': 'texte'}.get(existante.type_reponse(), 'video') if existante else 'video',
+        'mode': mode_get,
         'video_max_mo': medias.VIDEO_MAX_MO,
         'audio_max_mo': medias.AUDIO_MAX_MO,
     })
+    resp_get['Permissions-Policy'] = 'camera=(self), microphone=(self)'
+    return resp_get
 
 
 @login_required
@@ -1409,11 +1662,19 @@ def api_micro_ouvert_consent(request, question_id):
         data = json.loads(request.body)
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({'erreur': 'JSON invalide.'}, status=400)
+    from django.conf import settings as _settings
+    veut_publier = bool(data.get('consent_profil')) or bool(data.get('consent_accueil'))
+    if veut_publier and getattr(_settings, 'MICRO_OUVERT_UI_SIMPLIFIEE', False) and not a_consentement_publication(request.user):
+        return JsonResponse(
+            {'erreur': "Autorise d'abord la publication de tes contributions (neovillage-pub-v1) dans Mes droits & données."},
+            status=403,
+        )
     if 'consent_profil' in data:
         rep.consent_profil = bool(data['consent_profil'])
     if 'consent_accueil' in data:
         rep.consent_accueil = bool(data['consent_accueil'])
     rep.save(update_fields=['consent_profil', 'consent_accueil'])
+    medias.en_arriere_plan(_synchroniser_consentement_voute, rep.pk)
     return JsonResponse({'ok': True, 'consent_profil': rep.consent_profil, 'consent_accueil': rep.consent_accueil})
 
 
@@ -1424,27 +1685,39 @@ def api_audio_upload(request):
     fichier = request.FILES.get('audio')
     if not fichier:
         return JsonResponse({'erreur': 'Aucun fichier audio.'}, status=400)
-    erreur = medias.erreur_audio(fichier)
-    if erreur:
-        return JsonResponse({'erreur': erreur}, status=400)
     qid = request.POST.get('question_id', '')
     q = _question_par_id(qid)
     if not q:
         return JsonResponse({'erreur': 'Question introuvable.'}, status=400)
-    rep, _ = ReponseQDJ.objects.get_or_create(
-        user=request.user,
-        question_id=qid,
-        defaults={'question_texte': q['texte'], 'publie': True},
-    )
-    if rep.audio:
-        rep.audio.delete(save=False)
-    rep.audio = medias.nom_discret(fichier)
-    # Un nouveau vocal est privé tant que la personne n'a pas dit oui, même si l'ancienne réponse était publique.
-    rep.consent_profil = request.POST.get('consent_profil') == '1'
-    rep.consent_accueil = request.POST.get('consent_accueil') == '1'
-    rep.save()
+    audio_propre, erreur = medias.preparer_audio(fichier)
+    if erreur:
+        return JsonResponse({'erreur': erreur}, status=400)
+    try:
+        try:
+            with transaction.atomic():
+                rep, _ = ReponseQDJ.objects.get_or_create(
+                    user=request.user,
+                    question_id=qid,
+                    defaults={'question_texte': q['texte'], 'publie': True},
+                )
+                # Un nouveau vocal est privé tant que la personne n'a pas dit oui, même si l'ancienne réponse était publique.
+                rep.consent_profil = request.POST.get('consent_profil') == '1'
+                rep.consent_accueil = request.POST.get('consent_accueil') == '1'
+                medias_prives.remplacer_medias_reponse(rep, {'audio': audio_propre})
+        except Exception:
+            logger.exception("Erreur lors de la sauvegarde du message vocal QDJ")
+            return JsonResponse({'erreur': 'Erreur lors de la sauvegarde.'}, status=500)
+    finally:
+        audio_propre.nettoyer()
     _ecrire_qdj_dans_voute(request.user, rep)
     return JsonResponse({'ok': True, 'url': rep.audio.url, 'question_id': qid})
+
+
+@require_http_methods(["GET", "HEAD"])
+def micro_ouvert_media(request, rep_id, kind):
+    """Diffusion protégée des médias Micro Ouvert (vidéo, audio, vignette)."""
+    rep = get_object_or_404(ReponseQDJ, pk=rep_id)
+    return medias_prives.servir_media_micro_ouvert(request, rep, kind)
 
 
 @login_required
@@ -1979,8 +2252,91 @@ def api_voute_escalier(request):
 
 
 def mes_droits(request):
+    from config.geocodage import resoudre_coordonnees_village
+
+    profil_connecte = _profil(request.user) if request.user.is_authenticated else None
+    if request.method == "POST" and request.user.is_authenticated:
+        action = request.POST.get("action", "")
+        if action == "accorder_consentement":
+            enregistrer_consentement_publication(
+                request.user,
+                accorde=True,
+                source=ConsentementPublication.SOURCE_MES_DROITS,
+            )
+            flash.success(request, "Ton autorisation explicite de publication est enregistrée ✦")
+            return redirect("/mes-droits/")
+        if action == "retirer_consentement":
+            with transaction.atomic():
+                enregistrer_consentement_publication(
+                    request.user,
+                    accorde=False,
+                    source=ConsentementPublication.SOURCE_MES_DROITS,
+                )
+                ReponseQDJ.objects.filter(user=request.user).update(
+                    consent_profil=False,
+                    consent_accueil=False,
+                )
+            flash.success(
+                request,
+                "Ton autorisation de publication a été retirée et tes contributions existantes sont repassées en privé.",
+            )
+            return redirect("/mes-droits/")
+        if action == "accorder_carte" and profil_connecte is not None:
+            if not (profil_connecte.village or "").strip():
+                flash.error(
+                    request,
+                    "Indique d'abord ton village d'attache dans Mon Almanak avant d'activer la carte.",
+                )
+                return redirect("/profil/")
+            with transaction.atomic():
+                coords = resoudre_coordonnees_village(profil_connecte.village)
+                profil_connecte.lat, profil_connecte.lon = coords if coords else (None, None)
+                profil_connecte.save(update_fields=["lat", "lon"])
+                enregistrer_consentement_carte(
+                    request.user,
+                    accorde=True,
+                    source=ConsentementPublication.SOURCE_MES_DROITS,
+                )
+            flash.success(
+                request,
+                "Ta fiche publique est maintenant affichée à l'échelle de ton village sur la carte NeoVillage ✦",
+            )
+            return redirect("/mes-droits/")
+        if action == "retirer_carte" and profil_connecte is not None:
+            with transaction.atomic():
+                profil_connecte.lat = None
+                profil_connecte.lon = None
+                profil_connecte.save(update_fields=["lat", "lon"])
+                enregistrer_consentement_carte(
+                    request.user,
+                    accorde=False,
+                    source=ConsentementPublication.SOURCE_MES_DROITS,
+                )
+            flash.success(
+                request,
+                "Ta fiche a été retirée immédiatement de la carte interactive NeoVillage.",
+            )
+            return redirect("/mes-droits/")
+
+    dernier = dernier_consentement_publication(request.user)
+    dernier_carte = dernier_consentement_carte(request.user)
+    historique = (
+        list(ConsentementPublication.objects.filter(user=request.user).order_by("-created", "-id")[:20])
+        if request.user.is_authenticated
+        else []
+    )
     return render(request, "mes_droits.html", {
         "est_connecte": request.user.is_authenticated,
+        "dernier_consentement": dernier,
+        "consentement_actif": bool(dernier and dernier.accorde),
+        "dernier_consentement_carte": dernier_carte,
+        "consentement_carte_actif": bool(profil_connecte and profil_connecte.consent_carte),
+        "village_membre": (profil_connecte.village if profil_connecte else ""),
+        "historique_consentements": historique,
+        "texte_consentement": CONSENTEMENT_PUBLICATION_TEXTE,
+        "version_consentement": CONSENTEMENT_PUBLICATION_VERSION,
+        "texte_consentement_carte": CONSENTEMENT_CARTE_TEXTE,
+        "version_consentement_carte": CONSENTEMENT_CARTE_VERSION,
     })
 
 
@@ -1989,6 +2345,17 @@ def api_exporter_profil(request):
     """Exporte le profil du pionnier en JSON (souveraineté — ses données lui appartiennent)."""
     profile = _profil(request.user)
     from django.utils.timezone import now as _now
+    consentements_export = [
+        {
+            "accorde": c.accorde,
+            "version": c.version,
+            "identite_membre": c.identite_membre,
+            "texte_consentement": c.texte_consentement,
+            "source": c.source,
+            "created": c.created.isoformat(),
+        }
+        for c in ConsentementPublication.objects.filter(user=request.user).order_by("-created", "-id")
+    ]
     data = {
         "username": request.user.username,
         "email": request.user.email,
@@ -1997,6 +2364,8 @@ def api_exporter_profil(request):
         "profil": {
             "nom_artiste": profile.nom_artiste,
             "village": profile.village,
+            "consent_carte": bool(profile.consent_carte),
+            "consent_carte_le": profile.consent_carte_le.isoformat() if profile.consent_carte_le else None,
             "bio_courte": profile.bio_courte,
             "passions": profile.passions,
             "experience": profile.experience,
@@ -2009,6 +2378,7 @@ def api_exporter_profil(request):
             "engagements": profile.engagements,
             "liens": profile.liens,
         },
+        "consentements_publication": consentements_export,
         "stats": profile.hud(),
         "orenda_score": profile.orenda_score(),
     }
@@ -2034,10 +2404,16 @@ def api_voute_init(request):
 
 
 def api_portraits(request):
-    """Profils publics pour neovillage.org/portraits — CORS ouvert, cache 5 min."""
+    """Profils publics pour la carte interactive NeoVillage."""
+    from django.conf import settings as _settings
+
+    if getattr(_settings, 'MICRO_OUVERT_UI_SIMPLIFIEE', False):
+        from .carte_neovillage import api_carte_neovillage
+        return api_carte_neovillage(request)
+
     profils = (
         UserProfile.objects
-        .filter(onboarding_etape__gte=2)
+        .filter(onboarding_etape__gte=2, user__is_active=True)
         .exclude(village='')
         .exclude(bio_courte='')
         .select_related('user')
@@ -2052,15 +2428,15 @@ def api_portraits(request):
             'nom': p.nom_artiste or p.user.first_name or p.user.username,
             'village': p.village,
             'citation': p.bio_courte,
-            'lien': f'https://almanak.neovillage.org/p/{p.user.username}/',
+            'lien': request.build_absolute_uri(f'/p/{p.user.username}/'),
             'photo': request.build_absolute_uri(p.photo.url),
             'statut': 'collaborateur' if p.is_collaborateur() else 'pionnier',
-            'lat': p.lat,
-            'lon': p.lon,
+            'lat': p.lat if p.consent_carte else None,
+            'lon': p.lon if p.consent_carte else None,
         })
     resp = JsonResponse({'portraits': portraits}, json_dumps_params={'ensure_ascii': False})
     resp['Access-Control-Allow-Origin'] = '*'
-    resp['Cache-Control'] = 'public, max-age=300'
+    resp['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     return resp
 
 

@@ -2,6 +2,8 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
 
+from .medias_prives import ChampImagePrivee, ChampMediaPrive, stockage_micro_ouvert
+
 
 class UserProfile(models.Model):
     MEMBER = 'member'
@@ -37,7 +39,10 @@ class UserProfile(models.Model):
     # Coordonnées du village (géolocalisées à l'enregistrement) : le point sur la carte du réseau.
     lat = models.FloatField(null=True, blank=True)
     lon = models.FloatField(null=True, blank=True)
-    bio_courte = models.CharField(max_length=280, blank=True)
+    # Consentement explicite d'affichage territorial (à l'échelle du village) sur la carte interactive NeoVillage.
+    consent_carte = models.BooleanField(default=False)
+    consent_carte_le = models.DateTimeField(null=True, blank=True)
+    bio_courte = models.CharField(max_length=600, blank=True)
     passions = models.TextField(blank=True)
     experience = models.TextField(blank=True)
     relations_cherchees = models.TextField(blank=True)
@@ -233,13 +238,18 @@ class ReponseQDJ(models.Model):
     question_texte = models.CharField(max_length=300)
     corps = models.TextField(blank=True)
     citation = models.CharField(max_length=280, blank=True)
-    audio = models.FileField(upload_to='qdj/audios/', blank=True)
-    video = models.FileField(upload_to='qdj/videos/', blank=True)
-    thumbnail = models.ImageField(upload_to='qdj/thumbnails/', blank=True)
+    audio = ChampMediaPrive(upload_to='qdj/audios/', storage=stockage_micro_ouvert, blank=True)
+    video = ChampMediaPrive(upload_to='qdj/videos/', storage=stockage_micro_ouvert, blank=True)
+    thumbnail = ChampImagePrivee(upload_to='qdj/thumbnails/', storage=stockage_micro_ouvert, blank=True)
     publie = models.BooleanField(default=True)
     # Consentements Micro Ouvert — deux niveaux distincts
     consent_profil = models.BooleanField(default=True)   # visible du public : Portrait, Questions, Micro ouvert
     consent_accueil = models.BooleanField(default=False)  # visible sur l'accueil Néovillage
+    # Métadonnées et traçabilité d'origine (import historique C1 / visages.js)
+    duree_texte = models.CharField(max_length=20, blank=True, default='')
+    signature_source = models.CharField(max_length=160, blank=True, default='')
+    source_id = models.CharField(max_length=120, blank=True, default='', db_index=True)
+    source_meta = models.JSONField(default=dict, blank=True)
     created = models.DateTimeField(default=timezone.now)
 
     class Meta:
@@ -352,10 +362,12 @@ def _jeton_invitation():
 
 
 class Invitation(models.Model):
-    """Lien d'invitation d'un pionnier (le parrain) à un collaborateur (30/11/26)."""
+    """Lien d'invitation d'un membre (parrain ou marraine) dans le réseau NeoVillage."""
     jeton = models.CharField(max_length=64, unique=True, default=_jeton_invitation)
     parrain = models.ForeignKey(User, on_delete=models.CASCADE, related_name='invitations_envoyees')
     prenom = models.CharField(max_length=60)
+    nom_complet = models.CharField(max_length=120, blank=True, default='')
+    village = models.CharField(max_length=100, blank=True, default='')
     courriel = models.EmailField(blank=True)
     created = models.DateTimeField(default=timezone.now)
     utilisee_par = models.OneToOneField(User, null=True, blank=True, on_delete=models.SET_NULL,
@@ -367,6 +379,10 @@ class Invitation(models.Model):
 
     def lien(self):
         return f"https://almanak.neovillage.org/rejoindre/collaborateur/{self.jeton}/"
+
+    def lien_inscription(self, request=None):
+        chemin = f"/inscription/{self.jeton}/"
+        return request.build_absolute_uri(chemin) if request is not None else chemin
 
     def __str__(self):
         return f"Invitation de {self.parrain.username} à {self.prenom}"
@@ -524,3 +540,215 @@ class MessageSalon(models.Model):
 
     def __str__(self):
         return f"{self.auteur.username} @ {self.salon.slug}"
+
+
+CONSENTEMENT_PUBLICATION_VERSION = "neovillage-pub-v1"
+CONSENTEMENT_PUBLICATION_TEXTE = (
+    "J'autorise NeoVillage à publier et republier sur ma page publique "
+    "les contributions que je choisis de rendre publiques."
+)
+CONSENTEMENT_CARTE_VERSION = "neovillage-carte-v1"
+CONSENTEMENT_CARTE_TEXTE = (
+    "J'autorise NeoVillage à afficher ma fiche publique à l'échelle de mon village "
+    "sur la carte interactive NeoVillage (aucune adresse personnelle ni localisation précise n'est exposée)."
+)
+
+
+class ConsentementPublication(models.Model):
+    """Journal traçable et horodaté du consentement explicite de publication NeoVillage."""
+    SOURCE_INSCRIPTION = "inscription"
+    SOURCE_ACTIVATION = "activation_profil"
+    SOURCE_MES_DROITS = "mes_droits"
+    SOURCE_CONTRIBUTION = "contribution"
+    SOURCE_FICHE_CARTE = "fiche_carte"
+    SOURCES = [
+        (SOURCE_INSCRIPTION, "Inscription"),
+        (SOURCE_ACTIVATION, "Activation d'un profil en attente"),
+        (SOURCE_MES_DROITS, "Mes droits & données"),
+        (SOURCE_CONTRIBUTION, "Publication d'une contribution"),
+        (SOURCE_FICHE_CARTE, "Fiche personnelle — Carte NeoVillage"),
+    ]
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="consentements_publication",
+    )
+    identite_membre = models.CharField(max_length=255)
+    accorde = models.BooleanField()
+    version = models.CharField(max_length=40, default=CONSENTEMENT_PUBLICATION_VERSION)
+    texte_consentement = models.TextField(default=CONSENTEMENT_PUBLICATION_TEXTE)
+    source = models.CharField(max_length=40, choices=SOURCES, default=SOURCE_INSCRIPTION)
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created", "-id"]
+
+    def __str__(self):
+        statut = "accordé" if self.accorde else "retiré"
+        return f"[{self.version}] {self.identite_membre} — {statut} ({self.created:%Y-%m-%d %H:%M})"
+
+
+class QuestionVillage(models.Model):
+    """Question soumise par un membre à la communauté du néovillage (Micro Ouvert)."""
+    SOURCE_AUCUNE = "aucune"
+    SOURCE_MEMBRE = "membre"
+    SOURCE_IA = "ia"
+    SOURCES_PHRASE_CLE = [
+        (SOURCE_AUCUNE, "Aucune"),
+        (SOURCE_MEMBRE, "Saisie par le membre"),
+        (SOURCE_IA, "Générée par IA"),
+    ]
+
+    slug = models.SlugField(max_length=50, unique=True)
+    auteur = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="questions_village",
+    )
+    texte = models.CharField(max_length=240)
+    phrase_cle = models.CharField(max_length=120, blank=True, default="")
+    source_phrase_cle = models.CharField(
+        max_length=20,
+        choices=SOURCES_PHRASE_CLE,
+        default=SOURCE_AUCUNE,
+    )
+    video = models.FileField(
+        upload_to="questions_village/video/",
+        blank=True,
+        default="",
+    )
+    thumbnail = models.ImageField(
+        upload_to="questions_village/thumb/",
+        blank=True,
+        default="",
+    )
+    publie = models.BooleanField(default=True)
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created", "-id"]
+
+    def __str__(self):
+        return f"[{self.slug}] {self.phrase_cle or self.texte[:60]}"
+
+
+class JetonActivationProfil(models.Model):
+    """Jeton sécurisé, unique et à durée limitée pour activer un profil préparé en attente (C1).
+
+    Seule l'empreinte SHA-256 (`jeton_hash`) du jeton secret est stockée en base.
+    """
+    STATUT_FIABLE = "fiable"
+    STATUT_HOMONYME = "homonyme_a_valider"
+    STATUT_ALIAS = "alias_a_valider"
+    STATUT_COLLISION = "collision_evitee_a_valider"
+    STATUT_DEMO = "demonstration"
+    STATUTS_CORRESPONDANCE = [
+        (STATUT_FIABLE, "Correspondance fiable"),
+        (STATUT_HOMONYME, "Homonyme — à valider humainement"),
+        (STATUT_ALIAS, "Alias potentiel — à valider humainement"),
+        (STATUT_COLLISION, "Collision d'identifiant évitée — à valider humainement"),
+        (STATUT_DEMO, "Compte de démonstration technique"),
+    ]
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="jeton_activation",
+    )
+    source_participant_cle = models.CharField(max_length=150, unique=True)
+    jeton_hash = models.CharField(max_length=64, unique=True)
+    statut_correspondance = models.CharField(
+        max_length=40,
+        choices=STATUTS_CORRESPONDANCE,
+        default=STATUT_FIABLE,
+    )
+    notes_validation = models.TextField(blank=True, default="")
+    created = models.DateTimeField(default=timezone.now)
+    expire_le = models.DateTimeField()
+    utilise_le = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def est_utilise(self):
+        return self.utilise_le is not None
+
+    def est_expire(self, maintenant=None):
+        ref = maintenant or timezone.now()
+        return ref >= self.expire_le
+
+    def est_valide(self, maintenant=None):
+        return not self.est_utilise() and not self.est_expire(maintenant=maintenant)
+
+    def __str__(self):
+        etat = "activé" if self.est_utilise() else ("expiré" if self.est_expire() else "en attente")
+        return f"Activation {self.user.username} ({etat} · {self.statut_correspondance})"
+
+
+class JournalActionAdmin(models.Model):
+    """Journal immuable d'audit des opérations sensibles réalisées via le Super Admin."""
+
+    ENV_PRODUCTION = "production"
+    ENV_STAGING = "staging"
+    ENV_LOCAL = "local"
+    ENVIRONNEMENTS = [
+        (ENV_PRODUCTION, "Production (neovillage.org)"),
+        (ENV_STAGING, "Staging (test.neovillage.org)"),
+        (ENV_LOCAL, "Développement local"),
+    ]
+
+    ACTION_ACTIVER_COMPTE = "activer_compte"
+    ACTION_LIEN_ACTIVATION = "emettre_lien_activation"
+    ACTION_SUSPENDRE_COMPTE = "suspendre_compte"
+    ACTION_RETABLIR_COMPTE = "retablir_compte"
+    ACTION_REINITIALISER_ACCES = "reinitialiser_acces"
+    ACTION_CREER_INVITATION = "creer_invitation"
+    ACTION_REVOQUER_INVITATION = "revoquer_invitation"
+    ACTION_ANONYMISER_COMPTE = "anonymiser_compte"
+    ACTION_SUPPRIMER_COMPTE = "supprimer_compte"
+    ACTIONS = [
+        (ACTION_ACTIVER_COMPTE, "Activation de compte"),
+        (ACTION_LIEN_ACTIVATION, "Émission d'un lien d'activation C1"),
+        (ACTION_SUSPENDRE_COMPTE, "Suspension de compte"),
+        (ACTION_RETABLIR_COMPTE, "Rétablissement de compte"),
+        (ACTION_REINITIALISER_ACCES, "Réinitialisation sécurisée d'accès"),
+        (ACTION_CREER_INVITATION, "Création d'invitation"),
+        (ACTION_REVOQUER_INVITATION, "Révocation d'invitation non utilisée"),
+        (ACTION_ANONYMISER_COMPTE, "Retrait et anonymisation contrôlée"),
+        (ACTION_SUPPRIMER_COMPTE, "Suppression définitive contrôlée"),
+    ]
+
+    acteur = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="actions_admin_effectuees",
+    )
+    acteur_username = models.CharField(max_length=150)
+    cible_user = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="actions_admin_subies",
+    )
+    cible_username = models.CharField(max_length=150, blank=True, default="")
+    action = models.CharField(max_length=40, choices=ACTIONS, db_index=True)
+    environnement = models.CharField(max_length=20, choices=ENVIRONNEMENTS, db_index=True)
+    hote = models.CharField(max_length=120, blank=True, default="")
+    resume = models.CharField(max_length=300)
+    details = models.JSONField(default=dict, blank=True)
+    created = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-created", "-id"]
+
+    def __str__(self):
+        cible = f" → @{self.cible_username}" if self.cible_username else ""
+        return f"[{self.environnement}] @{self.acteur_username} · {self.action}{cible} ({self.created:%Y-%m-%d %H:%M})"
+
+

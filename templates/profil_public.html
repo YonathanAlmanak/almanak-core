@@ -1,23 +1,27 @@
 {% extends "base.html" %}
-{% block title %}{{ profil.nom_artiste|default:pionnier.username }} — Almanak{% endblock %}
+{% block title %}{{ profil.nom_artiste|default:pionnier.username }} — {% if micro_ouvert_ui %}NeoVillage{% else %}Almanak{% endif %}{% endblock %}
 
-{% block nav_tabs %}{% endblock %}
+{% block nav_tabs %}{% if micro_ouvert_ui %}{{ block.super }}{% endif %}{% endblock %}
 {% block nav_links %}
+{% if micro_ouvert_ui %}
+{{ block.super }}
+{% else %}
 <div class="nav-right">
   {% if not est_connecte %}
     <a href="/connexion/" class="btn-link">Connexion</a>
   {% endif %}
 </div>
+{% endif %}
 {% endblock %}
 
 {% block extra_head %}
 {% if og_title %}
-<meta property="og:title" content="{{ og_title }} — Almanak">
+<meta property="og:title" content="{{ og_title }} — {% if micro_ouvert_ui %}NeoVillage{% else %}Almanak{% endif %}">
 <meta property="og:description" content="{{ og_description }}">
 {% if og_image %}<meta property="og:image" content="{{ og_image }}">{% endif %}
 <meta property="og:type" content="profile">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="{{ og_title }} — Almanak">
+<meta name="twitter:title" content="{{ og_title }} — {% if micro_ouvert_ui %}NeoVillage{% else %}Almanak{% endif %}">
 <meta name="twitter:description" content="{{ og_description }}">
 {% if og_image %}<meta name="twitter:image" content="{{ og_image }}">{% endif %}
 {% endif %}
@@ -603,10 +607,13 @@
 {% endblock %}
 
 {% block content %}
+{% if micro_ouvert_ui %}
+  {% include "partials/_profil_public_neovillage.html" %}
+{% else %}
 
 <!-- ══ BANNIÈRE ══ -->
 <div class="portrait-banniere" id="banniere-el"
-  {% if profil.photo_banniere %}style="background-image: url('{{ profil.photo_banniere.url }}')"{% endif %}>
+  {% if profil.photo_banniere %}style="background-image: url('{{ profil.photo_banniere.url|urlencode:"/:%" }}')"{% endif %}>
   {% if est_moi %}
     <button class="btn-camera btn-camera-banniere" onclick="document.getElementById('input-banniere').click()" title="Modifier la bannière">📷</button>
     <input type="file" id="input-banniere" accept="image/jpeg,image/png,image/webp" style="display:none">
@@ -737,7 +744,7 @@
         <span class="portrait-section-label">Vidéos</span>
         <div class="media-carousel-track" id="media-carousel">
           {% for rep in reponses_qdj %}{% if rep.video %}
-          <div class="media-carte" onclick="ouvrirMedia('{{ rep.video.url }}')">
+          <div class="media-carte" data-ouvrir-media="{{ rep.video.url }}">
             {% if rep.thumbnail %}
               <img src="{{ rep.thumbnail.url }}" alt="">
             {% else %}
@@ -886,13 +893,13 @@
 
             {% if rep.type_reponse == 'audio' %}
             <div class="mo-audio-wrap">
-              <button class="mo-play-btn" onclick="toggleAudio(this, '{{ rep.audio.url }}')" aria-label="Écouter">▶</button>
+              <button type="button" class="mo-play-btn" data-toggle-audio="{{ rep.audio.url }}" aria-label="Écouter">▶</button>
               <div class="mo-waveform"><div class="mo-waveform-bar"></div><div class="mo-waveform-bar"></div><div class="mo-waveform-bar"></div><div class="mo-waveform-bar"></div><div class="mo-waveform-bar"></div><div class="mo-waveform-bar"></div><div class="mo-waveform-bar"></div><div class="mo-waveform-bar"></div></div>
             </div>
             {% if rep.corps %}<p class="mo-extrait">{{ rep.extrait }}</p>{% endif %}
 
             {% elif rep.type_reponse == 'video' %}
-            <div class="mo-video-wrap" onclick="ouvrirMedia('{{ rep.video.url }}', {% if rep.thumbnail %}'{{ rep.thumbnail.url }}'{% else %}''{% endif %})">
+            <div class="mo-video-wrap" data-ouvrir-media="{{ rep.video.url }}">
               {% if rep.thumbnail %}
               <img src="{{ rep.thumbnail.url }}" alt="" class="mo-thumbnail">
               {% else %}
@@ -1123,7 +1130,7 @@ async function toggleVouch() {
   const texte = document.getElementById('vouch-texte');
   const compteur = document.getElementById('vouch-compteur');
   btn.classList.add('btn-vouch--chargement');
-  const url = _jaiVouche ? '/api/unvouch/{{ pionnier.username }}/' : '/api/vouch/{{ pionnier.username }}/';
+  const url = _jaiVouche ? '/api/unvouch/{{ pionnier.username|urlencode }}/' : '/api/vouch/{{ pionnier.username|urlencode }}/';
   try {
     const r = await fetch(url, { method: 'POST', headers: {'X-CSRFToken': getCsrf()} });
     const d = await r.json();
@@ -1137,12 +1144,25 @@ async function toggleVouch() {
 }
 {% endif %}
 
+function _urlMediaSure(u) {
+  if (typeof u !== 'string' || !u || /[\x00-\x20]/.test(u)) return '';
+  if (u.startsWith('/') && !u.startsWith('//')) return u;
+  try {
+    const parsed = new URL(u);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') ? parsed.href : '';
+  } catch (e) {
+    return '';
+  }
+}
+
 // Modal vidéo
 function ouvrirMedia(url) {
+  const sure = _urlMediaSure(url);
+  if (!sure) return;
   const modal = document.getElementById('media-modal');
   const vid = document.getElementById('media-modal-video');
   if (!modal || !vid) return;
-  vid.src = url;
+  vid.src = sure;
   modal.classList.add('actif');
   vid.play().catch(() => {});
 }
@@ -1158,6 +1178,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') fermerMedia(
 let _moAudio = null;
 let _moBtn = null;
 function toggleAudio(btn, url) {
+  const sure = _urlMediaSure(url);
+  if (!sure) return;
   const carte = btn.closest('.mo-carte');
   if (_moAudio && _moBtn && _moBtn !== btn) {
     _moAudio.pause(); _moAudio.currentTime = 0;
@@ -1165,7 +1187,7 @@ function toggleAudio(btn, url) {
     _moBtn.closest('.mo-carte')?.classList.remove('playing');
   }
   if (!_moAudio || _moBtn !== btn) {
-    _moAudio = new Audio(url);
+    _moAudio = new Audio(sure);
     _moBtn = btn;
     _moAudio.onended = () => { btn.classList.remove('playing'); carte?.classList.remove('playing'); };
     _moAudio.play();
@@ -1181,6 +1203,13 @@ function toggleAudio(btn, url) {
     carte?.classList.remove('playing');
   }
 }
+
+document.querySelectorAll('[data-ouvrir-media]').forEach(el => {
+  el.addEventListener('click', () => ouvrirMedia(el.dataset.ouvrirMedia));
+});
+document.querySelectorAll('[data-toggle-audio]').forEach(btn => {
+  btn.addEventListener('click', () => toggleAudio(btn, btn.dataset.toggleAudio));
+});
 
 {% if est_moi %}
 // Photo de profil
@@ -1230,9 +1259,17 @@ document.getElementById('input-banniere').addEventListener('change', async funct
   afficherMsg('Envoi en cours…');
   const r = await fetch('/api/profil/banniere/', { method: 'POST', headers: {'X-CSRFToken': getCsrf()}, body: fd });
   const d = await r.json();
-  if (d.ok) { afficherMsg('Bannière mise à jour ✓'); document.getElementById('banniere-el').style.backgroundImage = `url('${d.url}?t=${Date.now()}')`; }
+  if (d.ok) {
+    afficherMsg('Bannière mise à jour ✓');
+    const sure = _urlMediaSure(d.url);
+    if (sure) {
+      const cssUrl = sure.replace(/["'\\()]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+      document.getElementById('banniere-el').style.backgroundImage = `url("${cssUrl}?t=${Date.now()}")`;
+    }
+  }
   else afficherMsg(d.erreur || 'Erreur');
 });
 {% endif %}
 </script>
+{% endif %}
 {% endblock %}

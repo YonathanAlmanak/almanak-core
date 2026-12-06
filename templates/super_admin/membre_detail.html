@@ -1,0 +1,291 @@
+{% extends "super_admin/_cadre.html" %}
+
+{% block sa_extra_style %}
+<style>
+  .sa-grille-2 { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+  @media (min-width: 760px) { .sa-grille-2 { grid-template-columns: 1fr 1fr; } }
+  .sa-dl { display: grid; gap: .45rem; font-size: .88rem; margin: 0; }
+  .sa-dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .35rem .8rem; padding-bottom: .4rem; border-bottom: 1px solid var(--line); }
+  .sa-dl div:last-child { border-bottom: 0; padding-bottom: 0; }
+  .sa-dl dt { color: var(--ink-soft); font-weight: 500; }
+  .sa-dl dd { margin: 0; font-weight: 600; text-align: right; word-break: break-word; }
+  .sa-bloc-action {
+    border: 1px solid var(--line); border-radius: 12px; padding: .95rem;
+    background: var(--bg); display: grid; gap: .6rem;
+  }
+  .sa-bloc-action--danger { border-color: #e0b4b4; background: #fdf6f6; }
+  .sa-bloc-action h3 { margin: 0; font-size: .96rem; font-weight: 700; }
+  .sa-bloc-action p { margin: 0; font-size: .83rem; color: var(--ink-soft); line-height: 1.45; }
+  .sa-check { display: flex; gap: .55rem; align-items: flex-start; font-size: .84rem; line-height: 1.4; cursor: pointer; }
+  .sa-check input { width: 20px; height: 20px; margin-top: .1rem; flex-shrink: 0; accent-color: var(--accent); }
+  .sa-liste-compacte { list-style: none; padding: 0; margin: 0; display: grid; gap: .55rem; font-size: .85rem; }
+  .sa-liste-compacte li { padding: .65rem .75rem; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
+</style>
+{% endblock %}
+
+{% block sa_contenu %}
+<div>
+  <a href="/super-admin/" style="font-size:.86rem;color:var(--accent);font-weight:600;text-decoration:none;">← Retour à la liste des comptes</a>
+</div>
+
+<section class="sa-carte">
+  <div style="display:flex;flex-wrap:wrap;gap:.6rem;justify-content:space-between;align-items:center;margin-bottom:.9rem;">
+    <div>
+      <h2 style="margin:0 0 .2rem;">{{ identite_cible }} <span style="font-size:.88rem;color:var(--ink-soft);font-family:ui-monospace,monospace;">@{{ cible.username }}</span></h2>
+      <div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;">
+        <span class="sa-pastille sa-pastille--{{ code_statut }}">{{ libelle_statut }}</span>
+        <span class="sa-pastille sa-pastille--neutre">{{ profile_cible.get_role_display }}</span>
+        {% if cible.is_superuser %}<span class="sa-pastille sa-pastille--actif">Superuser Django</span>{% endif %}
+      </div>
+    </div>
+    {% if profil_public_accessible %}
+    <a href="/p/{{ cible.username|urlencode }}/" class="sa-btn sa-btn--contour">Voir la fiche publique →</a>
+    {% else %}
+    <span class="sa-pastille sa-pastille--neutre">Fiche publique non exposée (404)</span>
+    {% endif %}
+  </div>
+
+  <div class="sa-grille-2">
+    <dl class="sa-dl">
+      <div><dt>Prénom public</dt><dd>{{ profile_cible.nom_artiste|default:cible.first_name|default:"—" }}</dd></div>
+      <div><dt>Nom complet (privé)</dt><dd>{{ cible.last_name|default:"—" }}</dd></div>
+      <div><dt>Village d'attache</dt><dd>{{ profile_cible.village|default:"—" }}</dd></div>
+      <div><dt>Courriel</dt><dd>{{ cible.email|default:"Non renseigné" }}</dd></div>
+      <div><dt>Mot de passe</dt><dd>{% if cible.has_usable_password %}Initialisé (haché, jamais exposé){% else %}Non initialisé{% endif %}</dd></div>
+    </dl>
+    <dl class="sa-dl">
+      <div><dt>Inscription</dt><dd>{{ cible.date_joined|date:"Y-m-d H:i" }}</dd></div>
+      <div><dt>Dernière connexion</dt><dd>{% if cible.last_login %}{{ cible.last_login|date:"Y-m-d H:i" }}{% else %}Jamais{% endif %}</dd></div>
+      <div><dt>Parrain / marraine</dt><dd>{% if profile_cible.parrain %}<a href="/super-admin/membres/{{ profile_cible.parrain.pk }}/" style="color:var(--accent);">@{{ profile_cible.parrain.username }}</a>{% else %}Inscription autonome / directe{% endif %}</dd></div>
+      <div><dt>Jeton d'activation C1</dt><dd>
+        {% if jeton_c1 %}
+          {% if jeton_c1.est_utilise %}Activé le {{ jeton_c1.utilise_le|date:"Y-m-d H:i" }}
+          {% elif jeton_c1.est_expire %}Expiré le {{ jeton_c1.expire_le|date:"Y-m-d" }}
+          {% else %}En attente (expire le {{ jeton_c1.expire_le|date:"Y-m-d" }})
+          {% endif %}
+          · {{ jeton_c1.get_statut_correspondance_display }}
+        {% else %}Aucun{% endif %}
+      </dd></div>
+      <div><dt>Coordonnées village</dt><dd>{% if profile_cible.lat is not None and profile_cible.lon is not None %}{{ profile_cible.lat }}, {{ profile_cible.lon }} (centroïde village){% else %}Non géolocalisé{% endif %}</dd></div>
+    </dl>
+  </div>
+  {% if profile_cible.bio_courte %}
+  <div style="margin-top:.9rem;padding:.75rem .9rem;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:.88rem;line-height:1.5;">
+    <strong>Qui suis-je? :</strong> {{ profile_cible.bio_courte }}
+  </div>
+  {% endif %}
+</section>
+
+<div class="sa-grille-2">
+  <!-- Statut des consentements -->
+  <section class="sa-carte" aria-labelledby="sa-consent-titre">
+    <h2 id="sa-consent-titre">Statut des consentements</h2>
+    <p style="margin:0 0 .8rem;font-size:.82rem;color:var(--ink-soft);">
+      Lecture seule : le Super Admin ne modifie et ne fabrique jamais le consentement d'un membre.
+    </p>
+    <ul class="sa-liste-compacte">
+      <li>
+        <strong>Publication &amp; republication ({{ version_pub }}) :</strong><br>
+        {% if consent_pub_actif and dernier_pub %}
+          <span class="sa-pastille sa-pastille--actif">✓ Accordé</span> le {{ dernier_pub.created|date:"Y-m-d H:i" }} ({{ dernier_pub.get_source_display }})
+        {% elif dernier_pub %}
+          <span class="sa-pastille sa-pastille--suspendu">Retiré</span> le {{ dernier_pub.created|date:"Y-m-d H:i" }}
+        {% else %}
+          <span class="sa-pastille sa-pastille--neutre">Aucun consentement enregistré</span>
+        {% endif %}
+      </li>
+      <li>
+        <strong>Carte interactive NeoVillage ({{ version_carte }}) :</strong><br>
+        {% if profile_cible.consent_carte %}
+          <span class="sa-pastille sa-pastille--actif">📍 Autorisé (échelle village)</span>
+          {% if profile_cible.consent_carte_le %} le {{ profile_cible.consent_carte_le|date:"Y-m-d H:i" }}{% endif %}
+        {% else %}
+          <span class="sa-pastille sa-pastille--neutre">Non affiché sur la carte</span>
+        {% endif %}
+      </li>
+    </ul>
+    {% if historique_consentements %}
+    <details style="margin-top:.75rem;font-size:.8rem;color:var(--ink-soft);">
+      <summary style="cursor:pointer;font-weight:600;">Preuves horodatées ({{ historique_consentements|length }})</summary>
+      <ul style="margin:.45rem 0 0;padding-left:1.1rem;line-height:1.5;">
+        {% for c in historique_consentements %}
+        <li>{{ c.created|date:"Y-m-d H:i:s" }} — <strong>{% if c.accorde %}Accordé{% else %}Retiré{% endif %}</strong> · {{ c.version }} ({{ c.get_source_display }})</li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+  </section>
+
+  <!-- Contributions associées -->
+  <section class="sa-carte" aria-labelledby="sa-videos-titre">
+    <h2 id="sa-videos-titre">Contributions Micro Ouvert ({{ contributions|length }})</h2>
+    {% if contributions %}
+    <ul class="sa-liste-compacte">
+      {% for rep in contributions %}
+      <li>
+        <div style="display:flex;justify-content:space-between;gap:.4rem;flex-wrap:wrap;">
+          <strong>{{ rep.type_reponse|upper }}{% if rep.duree_texte %} ({{ rep.duree_texte }}){% endif %} — {{ rep.question_id }}</strong>
+          {% if rep.publie and rep.consent_profil %}
+            <span class="sa-pastille sa-pastille--actif">Public profil</span>
+          {% else %}
+            <span class="sa-pastille sa-pastille--neutre">🔒 Privé</span>
+          {% endif %}
+        </div>
+        <div style="color:var(--ink-soft);margin-top:.2rem;">{{ rep.question_texte }}</div>
+        {% if rep.extrait %}<div style="margin-top:.2rem;font-style:italic;">« {{ rep.extrait|truncatechars:110 }} »</div>{% endif %}
+        {% if rep.source_id %}<div style="margin-top:.2rem;font-size:.75rem;font-family:ui-monospace,monospace;color:var(--ink-soft);">Source C1 : {{ rep.source_id }}</div>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p style="margin:0;color:var(--ink-soft);font-size:.88rem;">Aucune contribution associée à ce compte.</p>
+    {% endif %}
+  </section>
+</div>
+
+<!-- Parrainage et invitations du membre -->
+<section class="sa-carte">
+  <h2>Chaîne de parrainage &amp; invitations ({{ invitations_emises|length }})</h2>
+  <p style="margin:0 0 .65rem;font-size:.85rem;color:var(--ink-soft);">
+    {% if invitation_recue %}
+      Entré par l'invitation de <strong>@{{ invitation_recue.parrain.username }}</strong> le {{ invitation_recue.utilisee_le|date:"Y-m-d" }}.
+    {% elif profile_cible.parrain %}
+      Rattaché au parrain <strong>@{{ profile_cible.parrain.username }}</strong>.
+    {% else %}
+      Compte créé sans parrain rattaché.
+    {% endif %}
+  </p>
+  {% if arbre_parrainage.enfants %}
+  <ul class="sa-liste-compacte">
+    {% for enf in arbre_parrainage.enfants %}
+    <li>
+      {% if enf.inscrit %}
+        <strong>{{ enf.nom }}</strong> (@{{ enf.username }}){% if enf.village %} · {{ enf.village }}{% endif %} — <span class="sa-pastille sa-pastille--actif">Inscrit</span>
+      {% else %}
+        <strong>{{ enf.nom }}</strong>{% if enf.village %} · {{ enf.village }}{% endif %} — <span class="sa-pastille sa-pastille--neutre">Invitation en attente</span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<!-- Actions administratives sécurisées -->
+<section class="sa-carte" aria-labelledby="sa-actions-titre">
+  <h2 id="sa-actions-titre">Opérations administratives ({{ env_actif.nom }})</h2>
+  <div class="sa-grille-2">
+
+    <!-- Activation / Lien C1 -->
+    <div class="sa-bloc-action">
+      <h3>1. Activation du compte</h3>
+      {% if not jeton_c1 or not jeton_c1.est_utilise %}
+      <p>Générer un lien individuel sécurisé C1 pour que le membre active lui-même son profil et choisisse ses consentements (aucun hash exposé).</p>
+      <form method="post" action="/super-admin/membres/{{ cible.pk }}/action/">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="emettre_lien_activation">
+        <button type="submit" class="sa-btn sa-btn--vert">Générer un lien d'activation C1</button>
+      </form>
+      {% endif %}
+      {% if not cible.is_active or jeton_c1 and not jeton_c1.est_utilise %}
+      <form method="post" action="/super-admin/membres/{{ cible.pk }}/action/" style="display:grid;gap:.5rem;margin-top:.35rem;padding-top:.55rem;border-top:1px dashed var(--line);">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="activer_compte">
+        <label class="sa-check">
+          <input type="checkbox" name="confirmer_action" value="1" required>
+          <span>Confirmer l'activation administrative immédiate (aucune vidéo privée ni consentement ne sera publié automatiquement).</span>
+        </label>
+        <button type="submit" class="sa-btn sa-btn--contour">Activer le compte sans auto-publication</button>
+      </form>
+      {% else %}
+      <p>Ce compte est déjà actif.</p>
+      {% endif %}
+    </div>
+
+    <!-- Réinitialisation sécurisée d'accès -->
+    <div class="sa-bloc-action">
+      <h3>2. Réinitialisation sécurisée d'accès</h3>
+      <p>Génère un lien cryptographique à usage unique (48 h) permettant au membre de définir un nouveau mot de passe, sans jamais exposer ni définir de mot de passe côté admin.</p>
+      <form method="post" action="/super-admin/membres/{{ cible.pk }}/action/">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="reinitialiser_acces">
+        <button type="submit" class="sa-btn sa-btn--contour" {% if not cible.is_active %}disabled{% endif %}>Générer un lien de réinitialisation</button>
+      </form>
+    </div>
+
+    <!-- Suspension / Rétablissement -->
+    <div class="sa-bloc-action">
+      <h3>3. Suspension et rétablissement</h3>
+      {% if est_soi_meme %}
+      <p>Tu ne peux pas suspendre ton propre compte actif.</p>
+      {% elif cible.is_active %}
+      <p>La suspension bloque immédiatement la connexion, révoque les sessions ouvertes et retire temporairement le compte des vues publiques, tout en conservant ses données.</p>
+      <form method="post" action="/super-admin/membres/{{ cible.pk }}/action/" style="display:grid;gap:.55rem;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="suspendre_compte">
+        <input type="text" name="motif" class="sa-input" maxlength="200" placeholder="Motif interne (facultatif)">
+        <label class="sa-check">
+          <input type="checkbox" name="confirmer_action" value="1" required>
+          <span>Confirmer la suspension de @{{ cible.username }}.</span>
+        </label>
+        <button type="submit" class="sa-btn sa-btn--ambre">Suspendre le compte</button>
+      </form>
+      {% else %}
+      <p>Ce compte est actuellement suspendu. Le rétablissement réactive son accès en conservant strictement ses consentements antérieurs.</p>
+      <form method="post" action="/super-admin/membres/{{ cible.pk }}/action/">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="retablir_compte">
+        <button type="submit" class="sa-btn sa-btn--vert">Rétablir le compte</button>
+      </form>
+      {% endif %}
+    </div>
+
+    <!-- Suppression / Anonymisation contrôlée -->
+    <div class="sa-bloc-action sa-bloc-action--danger">
+      <h3>4. Retrait ou suppression contrôlée (irréversible)</h3>
+      {% if est_soi_meme %}
+      <p>Impossible de supprimer ton propre compte Super Admin.</p>
+      {% else %}
+      <p>
+        <strong>Politique appliquée :</strong> déconnexion immédiate, révocation des invitations non utilisées, et purge physique des médias privés (<code>MICRO_OUVERT_ROOT</code>) et photos du membre, tout en préservant les comptes filleuls.
+      </p>
+      <form method="post" action="/super-admin/membres/{{ cible.pk }}/action/" style="display:grid;gap:.55rem;">
+        {% csrf_token %}
+        <input type="hidden" name="environnement_confirme" value="{{ env_actif.code }}">
+        <div class="sa-champ">
+          <label for="id_mode_retrait">Mode contrôlé</label>
+          <select id="id_mode_retrait" name="action" class="sa-select">
+            <option value="anonymiser_compte">Retrait &amp; anonymisation contrôlée (recommandé : efface PII + médias, garde l'intégrité)</option>
+            <option value="supprimer_compte">Suppression définitive complète du compte et de ses médias</option>
+          </select>
+        </div>
+        <div class="sa-champ">
+          <label for="id_conf_uname">Saisir exactement <code>{{ cible.username }}</code> pour confirmer</label>
+          <input type="text" id="id_conf_uname" name="confirmation_identifiant" class="sa-input" autocomplete="off" required placeholder="{{ cible.username }}">
+        </div>
+        <input type="text" name="motif" class="sa-input" maxlength="200" placeholder="Motif consigné au journal d'audit">
+        <label class="sa-check">
+          <input type="checkbox" name="confirmer_action" value="1" required>
+          <span>Je confirme cette opération irréversible sur <strong>{{ env_actif.etiquette }}</strong>.</span>
+        </label>
+        <button type="submit" class="sa-btn sa-btn--danger">Exécuter le retrait contrôlé</button>
+      </form>
+      {% endif %}
+    </div>
+
+  </div>
+</section>
+
+{% if historique_admin %}
+<section class="sa-carte">
+  <h2>Journal d'audit de ce compte</h2>
+  <ul class="sa-liste-compacte">
+    {% for j in historique_admin %}
+    <li>
+      <strong>{{ j.created|date:"Y-m-d H:i:s" }}</strong> · <span class="sa-pastille sa-pastille--neutre">{{ j.environnement }}</span>
+      par <strong>@{{ j.acteur_username }}</strong> — {{ j.resume }}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

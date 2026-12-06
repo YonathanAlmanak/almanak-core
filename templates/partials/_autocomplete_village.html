@@ -1,0 +1,32 @@
+<script>
+(function () {
+  var champs = document.querySelectorAll('input[name="village"]');
+  champs.forEach(function (inp) {
+    var box = document.createElement('div');
+    box.style.cssText = 'position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.12);z-index:20;display:none;max-height:200px;overflow:auto;';
+    inp.parentElement.style.position = 'relative';
+    inp.parentElement.appendChild(box);
+    var tempo = null;
+    inp.addEventListener('input', function () {
+      clearTimeout(tempo);
+      var v = inp.value.trim();
+      if (v.length < 2) { box.style.display = 'none'; return; }
+      tempo = setTimeout(function () {
+        fetch('/api/municipalites/?q=' + encodeURIComponent(v)).then(function (r) { return r.json(); }).then(function (noms) {
+          box.innerHTML = '';
+          if (!noms.length) { box.style.display = 'none'; return; }
+          noms.forEach(function (n) {
+            var d = document.createElement('div');
+            d.textContent = n;
+            d.style.cssText = 'padding:.55rem .75rem;cursor:pointer;font-size:.92rem;';
+            d.addEventListener('mousedown', function (e) { e.preventDefault(); inp.value = n; box.style.display = 'none'; });
+            box.appendChild(d);
+          });
+          box.style.display = 'block';
+        }).catch(function () {});
+      }, 200);
+    });
+    inp.addEventListener('blur', function () { setTimeout(function () { box.style.display = 'none'; }, 150); });
+  });
+})();
+</script>

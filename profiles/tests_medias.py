@@ -12,6 +12,7 @@ from django.test import TestCase, override_settings
 from PIL import Image
 
 from . import medias
+from .fixtures_medias_test import upload_audio_valide, upload_video_valide
 from .models import QUESTIONS_QDJ, ReponseQDJ, UserProfile
 
 QID = QUESTIONS_QDJ[0]["id"]
@@ -19,11 +20,11 @@ URL = "/questions/repondre/"
 
 
 def video(nom="v.mp4"):
-    return SimpleUploadedFile(nom, b"video", content_type="video/mp4")
+    return upload_video_valide(nom=nom)
 
 
 def audio(nom="a.m4a"):
-    return SimpleUploadedFile(nom, b"audio", content_type="audio/mp4")
+    return upload_audio_valide(nom=nom)
 
 
 def image(taille=(1600, 900)):
@@ -63,12 +64,16 @@ class PremiereReponseTest(Base):
     def test_premiere_video_gardee(self):
         self.assertRedirects(self.poster(video=video()), "/questions/", fetch_redirect_response=False)
         with self.rep().video.open() as f:
-            self.assertEqual(f.read(), b"video")
+            octets = f.read()
+        self.assertGreater(len(octets), 64)
+        self.assertEqual(octets[4:8], b"ftyp")
 
     def test_premier_vocal_garde(self):
         self.poster(audio=audio())
         with self.rep().audio.open() as f:
-            self.assertEqual(f.read(), b"audio")
+            octets = f.read()
+        self.assertGreater(len(octets), 64)
+        self.assertEqual(octets[4:8], b"ftyp")
 
     def test_video_et_vocal_ensemble(self):
         self.poster(video=video(), audio=audio(), corps="Bonjour")

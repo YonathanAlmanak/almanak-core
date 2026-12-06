@@ -3,6 +3,8 @@
 Les questions circulent (Yonathan, 30/11/26) : trois par jour, les mêmes pour tout
 le village, puis c'est fini. Aucune table : la date suffit à savoir lesquelles.
 """
+import zlib
+
 from .models import QUESTIONS_QDJ
 
 EN_CIRCULATION = 3
@@ -22,9 +24,16 @@ COULEURS = {
 }
 
 
+_PALETTES = tuple(COULEURS.values())
+
+
 def affiche(question_id):
-    """Les variables CSS de l'affiche ; une question retirée garde une affiche neutre."""
-    fond, encre, a, b = COULEURS.get(question_id, COULEURS["medaille"])
+    """Les variables CSS de l'affiche ; une question citoyenne reçoit une palette stable."""
+    if question_id in COULEURS:
+        fond, encre, a, b = COULEURS[question_id]
+    else:
+        idx = zlib.crc32(str(question_id).encode("utf-8")) % len(_PALETTES)
+        fond, encre, a, b = _PALETTES[idx]
     return f"--fond:{fond};--encre:{encre};--a:{a};--b:{b}"
 
 

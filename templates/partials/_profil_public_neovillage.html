@@ -1,0 +1,138 @@
+<style>
+  .nv-pub-wrap { max-width: 640px; margin: 0 auto; display: grid; gap: 1.15rem; padding-bottom: 2.5rem; }
+  .nv-pub-retour {
+    display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between;
+    font-size: .86rem;
+  }
+  .nv-pub-retour a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .nv-pub-hero {
+    background: #1c2a1f; color: #f4f0e4; border-radius: 18px; padding: 1.35rem 1.25rem;
+    display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;
+  }
+  .nv-pub-avatar {
+    width: 78px; height: 78px; border-radius: 50%; object-fit: cover;
+    border: 2.5px solid var(--logo-or); flex-shrink: 0;
+  }
+  .nv-pub-avatar-lettre {
+    width: 78px; height: 78px; border-radius: 50%; flex-shrink: 0;
+    background: var(--logo-or); color: #1c2a1f;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Fraunces", Georgia, serif; font-size: 2rem; font-weight: 600;
+  }
+  .nv-pub-identite { min-width: 0; flex: 1; }
+  .nv-pub-nom {
+    margin: 0 0 .25rem; font-family: "Fraunces", Georgia, serif;
+    font-size: clamp(1.35rem, 5.6vw, 1.75rem); font-weight: 600; line-height: 1.18;
+  }
+  .nv-pub-lieu { margin: 0; font-size: .9rem; color: rgba(244,240,228,.88); display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; }
+  .nv-pub-lieu a { color: var(--logo-or); text-decoration: none; font-weight: 600; }
+  .nv-pub-parrain { margin: .35rem 0 0; font-size: .8rem; color: rgba(244,240,228,.75); }
+  .nv-pub-parrain a { color: var(--logo-or); text-decoration: none; font-weight: 600; }
+
+  .nv-pub-carte {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+    padding: 1.2rem; display: grid; gap: .8rem;
+  }
+  .nv-pub-carte h2 {
+    margin: 0; font-family: "Fraunces", Georgia, serif; font-size: 1.15rem; font-weight: 600; color: var(--ink);
+  }
+  .nv-pub-bio { margin: 0; font-size: .96rem; line-height: 1.65; color: var(--ink); white-space: pre-line; }
+
+  .nv-pub-videos { display: grid; gap: 1rem; }
+  .nv-pub-item {
+    border: 1px solid var(--line); border-radius: 12px; padding: .95rem;
+    background: var(--bg); display: grid; gap: .55rem;
+  }
+  .nv-pub-q { margin: 0; font-size: .8rem; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+  .nv-pub-video {
+    width: 100%; max-height: 460px; border-radius: 10px; background: #14110d; display: block;
+  }
+  .nv-pub-citation { margin: 0; font-family: "Fraunces", Georgia, serif; font-size: 1rem; line-height: 1.45; color: var(--ink); }
+  .nv-pub-actions-bas { display: flex; flex-wrap: wrap; gap: .65rem; }
+  .nv-pub-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 46px; padding: 0 1.2rem; border-radius: 999px;
+    font-weight: 600; font-size: .9rem; text-decoration: none;
+  }
+  .nv-pub-btn--micro { background: #b9472a; color: #fff; }
+  .nv-pub-btn--vert { background: var(--accent); color: #fff; }
+  .nv-pub-btn--contour { background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); }
+</style>
+
+<div class="nv-pub-wrap">
+  <div class="nv-pub-retour">
+    <a href="/carte/{% if profil.consent_carte %}?membre={{ pionnier.username|urlencode }}{% endif %}">← Carte du néovillage</a>
+    <a href="/questions/">Micro Ouvert →</a>
+  </div>
+
+  <section class="nv-pub-hero">
+    {% if profil.photo %}
+      <img class="nv-pub-avatar" src="{{ profil.photo.url }}" alt="{{ identite_publique }}">
+    {% elif vignette_avatar_public %}
+      <img class="nv-pub-avatar" src="{{ vignette_avatar_public }}" alt="{{ identite_publique }}">
+    {% else %}
+      <div class="nv-pub-avatar-lettre" aria-hidden="true">{{ profil.nom_artiste|default:pionnier.first_name|default:pionnier.username|first|upper }}</div>
+    {% endif %}
+    <div class="nv-pub-identite">
+      <h1 class="nv-pub-nom">{{ identite_publique }}</h1>
+      {% if profil.village %}
+      <p class="nv-pub-lieu">
+        <span>📍 {{ profil.village }}</span>
+        {% if profil.consent_carte %}
+        <a href="/carte/?membre={{ pionnier.username|urlencode }}">Voir sur la carte →</a>
+        {% endif %}
+      </p>
+      {% endif %}
+      {% if parrain and parrain.is_active %}
+      <p class="nv-pub-parrain">
+        Accueilli(e) dans le néovillage par <a href="/p/{{ parrain.username|urlencode }}/">{{ parrain.profile.nom_artiste|default:parrain.first_name|default:parrain.username }}</a>
+      </p>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if profil.bio_courte %}
+  <section class="nv-pub-carte" aria-labelledby="nv-pub-qui">
+    <h2 id="nv-pub-qui">Qui suis-je?</h2>
+    <p class="nv-pub-bio">{{ profil.bio_courte }}</p>
+  </section>
+  {% endif %}
+
+  <section class="nv-pub-carte" aria-labelledby="nv-pub-voix">
+    <h2 id="nv-pub-voix">Contributions Micro Ouvert</h2>
+    {% if reponses_publiques_nv %}
+    <div class="nv-pub-videos">
+      {% for rep in reponses_publiques_nv %}
+      <article class="nv-pub-item">
+        <p class="nv-pub-q">{{ rep.question_texte }}</p>
+        {% if rep.video %}
+          <video class="nv-pub-video" controls playsinline preload="metadata" src="{{ rep.video.url }}" {% if rep.thumbnail %}poster="{{ rep.thumbnail.url }}"{% endif %}></video>
+        {% elif rep.audio %}
+          <audio controls preload="metadata" src="{{ rep.audio.url }}" style="width:100%;"></audio>
+        {% endif %}
+        {% if rep.extrait %}
+          <p class="nv-pub-citation">« {{ rep.extrait }} »</p>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p style="margin:0;color:var(--ink-soft);font-size:.9rem;line-height:1.5;">
+      Aucune contribution publique affichée sur cette fiche pour le moment.
+    </p>
+    {% endif %}
+  </section>
+
+  <div class="nv-pub-actions-bas">
+    {% if est_moi %}
+      <a href="/profil/" class="nv-pub-btn nv-pub-btn--vert">Modifier ma fiche personnelle</a>
+      <a href="/questions/repondre/" class="nv-pub-btn nv-pub-btn--micro">Prendre le micro</a>
+    {% elif est_connecte %}
+      <a href="/questions/" class="nv-pub-btn nv-pub-btn--micro">Écouter le village</a>
+      <a href="/carte/" class="nv-pub-btn nv-pub-btn--contour">Explorer la carte</a>
+    {% else %}
+      <a href="/inscription/" class="nv-pub-btn nv-pub-btn--vert">Créer mon compte gratuit</a>
+      <a href="/questions/" class="nv-pub-btn nv-pub-btn--micro">Découvrir Micro Ouvert</a>
+    {% endif %}
+  </div>
+</div>

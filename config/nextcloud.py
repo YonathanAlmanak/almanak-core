@@ -237,9 +237,11 @@ class VouteAdapter:
                 return False
         return True
 
-    def _put(self, chemin_relatif, octets, mime, timeout):
+    def _put(self, chemin_relatif, contenu, mime, timeout):
         def envoyer():
-            return requests.put(self._url(chemin_relatif), data=octets, auth=self._auth,
+            if hasattr(contenu, "seek"):
+                contenu.seek(0)
+            return requests.put(self._url(chemin_relatif), data=contenu, auth=self._auth,
                                 headers={"Content-Type": mime}, timeout=timeout)
         resp = envoyer()
         if resp.status_code in (404, 409) and self._assurer_parents(chemin_relatif):
@@ -351,12 +353,12 @@ Une note = une idée. Chaque note a ses étiquettes en tête : type, tags, creat
             logger.warning("VouteAdapter.creer_dossier %s/%s : %s", self.nc_username, dossier, exc)
             return False
 
-    def deposer(self, chemin_relatif, contenu: bytes, content_type: str = "application/octet-stream") -> bool:
-        """Dépose un fichier binaire dans la voûte du pionnier."""
+    def deposer(self, chemin_relatif, contenu, content_type: str = "application/octet-stream") -> bool:
+        """Dépose un fichier binaire (bytes ou flux binaire streamé) dans la voûte du pionnier."""
         if not self.base_url:
             return False
         try:
-            resp = self._put(chemin_relatif, contenu, content_type, 60)
+            resp = self._put(chemin_relatif, contenu, content_type, (10, 120))
             if resp.status_code not in (200, 201, 204):
                 logger.warning("VouteAdapter.deposer %s/%s → HTTP %s",
                                self.nc_username, chemin_relatif, resp.status_code)

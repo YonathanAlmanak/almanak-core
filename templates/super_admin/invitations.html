@@ -1,0 +1,95 @@
+{% extends "super_admin/_cadre.html" %}
+
+{% block sa_extra_style %}
+<style>
+  .sa-form-inv { display: grid; gap: .7rem; grid-template-columns: 1fr; }
+  @media (min-width: 720px) { .sa-form-inv { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .sa-inv-liste { display: grid; gap: .6rem; margin-top: .9rem; }
+  .sa-inv-item {
+    border: 1px solid var(--line); border-radius: 12px; padding: .85rem 1rem;
+    background: var(--bg); display: grid; gap: .45rem;
+  }
+</style>
+{% endblock %}
+
+{% block sa_contenu %}
+<section class="sa-carte" aria-labelledby="sa-creer-inv">
+  <h2 id="sa-creer-inv">Créer une invitation dans le néovillage</h2>
+  <form method="post" action="/super-admin/invitations/" class="sa-form-inv">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="creer_invitation">
+    <div class="sa-champ">
+      <label for="id_inv_prenom">Prénom de la personne invitée *</label>
+      <input type="text" id="id_inv_prenom" name="prenom" class="sa-input" maxlength="60" required placeholder="Ex. : Camille">
+    </div>
+    <div class="sa-champ">
+      <label for="id_inv_nom">Nom complet (facultatif)</label>
+      <input type="text" id="id_inv_nom" name="nom_complet" class="sa-input" maxlength="120" placeholder="Facultatif">
+    </div>
+    <div class="sa-champ">
+      <label for="id_inv_village">Village d'attache (facultatif)</label>
+      <input type="text" id="id_inv_village" name="village" class="sa-input" maxlength="100" placeholder="Ex. : Sainte-Émélie">
+    </div>
+    <div class="sa-champ">
+      <label for="id_inv_courriel">Courriel (facultatif)</label>
+      <input type="email" id="id_inv_courriel" name="courriel" class="sa-input" maxlength="254" placeholder="personne@exemple.ca">
+    </div>
+    <div class="sa-champ">
+      <label for="id_inv_parrain">Identifiant du parrain (par défaut : @{{ user.username }})</label>
+      <input type="text" id="id_inv_parrain" name="parrain_username" class="sa-input" maxlength="150" placeholder="{{ user.username }}">
+    </div>
+    <div style="display:flex;align-items:end;">
+      <button type="submit" class="sa-btn sa-btn--vert" style="width:100%;">Créer l'invitation</button>
+    </div>
+  </form>
+</section>
+
+<section class="sa-carte" aria-labelledby="sa-liste-inv">
+  <div style="display:flex;flex-wrap:wrap;gap:.5rem;justify-content:space-between;align-items:center;">
+    <h2 id="sa-liste-inv" style="margin:0;">Invitations enregistrées ({{ invitations|length }})</h2>
+    <div style="display:flex;gap:.35rem;flex-wrap:wrap;">
+      <a href="/super-admin/invitations/" class="sa-pastille {% if filtre_etat == 'toutes' %}sa-pastille--actif{% else %}sa-pastille--neutre{% endif %}" style="text-decoration:none;">Toutes</a>
+      <a href="/super-admin/invitations/?etat=ouvertes" class="sa-pastille {% if filtre_etat == 'ouvertes' %}sa-pastille--actif{% else %}sa-pastille--neutre{% endif %}" style="text-decoration:none;">En attente</a>
+      <a href="/super-admin/invitations/?etat=utilisees" class="sa-pastille {% if filtre_etat == 'utilisees' %}sa-pastille--actif{% else %}sa-pastille--neutre{% endif %}" style="text-decoration:none;">Utilisées</a>
+    </div>
+  </div>
+
+  <div class="sa-inv-liste">
+    {% for item in invitations %}
+    <div class="sa-inv-item">
+      <div style="display:flex;flex-wrap:wrap;gap:.4rem;justify-content:space-between;align-items:center;">
+        <strong>{{ item.obj.prenom }}{% if item.obj.village %} · {{ item.obj.village }}{% endif %}</strong>
+        {% if item.obj.utilisee_par %}
+          <span class="sa-pastille sa-pastille--actif">Utilisée par @{{ item.obj.utilisee_par.username }}</span>
+        {% else %}
+          <span class="sa-pastille sa-pastille--attente_c1">En attente</span>
+        {% endif %}
+      </div>
+      <div style="font-size:.81rem;color:var(--ink-soft);">
+        Créée par <a href="/super-admin/membres/{{ item.obj.parrain.pk }}/" style="color:var(--accent);">@{{ item.obj.parrain.username }}</a> le {{ item.obj.created|date:"Y-m-d H:i" }}
+        {% if item.obj.courriel %} · ✉ {{ item.obj.courriel }}{% endif %}
+      </div>
+      {% if not item.obj.utilisee_par %}
+      <div style="display:flex;flex-wrap:wrap;gap:.5rem;justify-content:space-between;align-items:center;">
+        <code id="inv-lien-{{ item.obj.pk }}" style="font-size:.78rem;word-break:break-all;color:var(--ink-soft);">{{ item.lien_inscription }}</code>
+        <div style="display:flex;gap:.4rem;flex-wrap:wrap;">
+          <button type="button" class="sa-btn sa-btn--contour" style="min-height:36px;padding:0 .8rem;font-size:.8rem;" data-copier-cible="inv-lien-{{ item.obj.pk }}">Copier</button>
+          <form method="post" action="/super-admin/invitations/" style="display:inline-flex;gap:.35rem;align-items:center;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="revoquer_invitation">
+            <input type="hidden" name="invitation_id" value="{{ item.obj.pk }}">
+            <label style="font-size:.76rem;display:inline-flex;align-items:center;gap:.25rem;">
+              <input type="checkbox" name="confirmer_action" value="1" required> Confirmer
+            </label>
+            <button type="submit" class="sa-btn sa-btn--danger" style="min-height:36px;padding:0 .8rem;font-size:.8rem;">Révoquer</button>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+    {% empty %}
+    <p style="margin:.5rem 0 0;color:var(--ink-soft);font-size:.88rem;">Aucune invitation trouvée.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

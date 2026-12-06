@@ -1,0 +1,100 @@
+{% extends "auth/_carte.html" %}
+{% block title %}Créer un compte — {% if micro_ouvert_ui %}NeoVillage{% else %}Almanak{% endif %}{% endblock %}
+
+{% block carte %}
+{% if deja_connecte %}
+  <h1 class="login-title">Tu es déjà connecté(e)</h1>
+  <p class="login-text">
+    Ce navigateur est connecté au compte de <strong>{{ deja_connecte }}</strong>.
+    Pour accepter l'invitation de <strong>{{ parrain_nom }}</strong> sans toucher à ton compte, déconnecte-toi d'abord ou ouvre ce lien en navigation privée.
+  </p>
+  <form method="post" action="/deconnexion/">
+    {% csrf_token %}
+    <button type="submit" class="btn-submit">Me déconnecter</button>
+  </form>
+{% elif deja_utilisee %}
+  <h1 class="login-title">Cette invitation a déjà servi</h1>
+  <p class="login-text">
+    Ce lien d'invitation a déjà été utilisé pour créer un compte. Si c'est le tien, connecte-toi ; sinon, tu peux créer ton propre compte gratuit directement.
+  </p>
+  <a href="/connexion/" class="btn-submit" style="display:block;text-decoration:none;margin-bottom:.6rem;">Se connecter</a>
+  <a href="/inscription/" style="display:inline-block;margin-top:.5rem;color:var(--accent);font-size:.9rem;">Créer un compte gratuit →</a>
+{% else %}
+  {% if invitation %}
+  <div class="login-ok" role="status">
+    ✦ Invité(e) par <strong>{{ parrain_nom }}</strong>{% if parrain_village %} — {{ parrain_village }}{% endif %}
+  </div>
+  {% endif %}
+  <p class="login-tagline"><strong>Le village prend la parole.</strong> Crée ton compte gratuit dans NeoVillage pour te présenter et contribuer avec le néovillage.</p>
+
+  <div class="login-form">
+    {% if erreur %}
+    <div class="login-error" role="alert">{{ erreur }}</div>
+    {% endif %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if invitation %}<input type="hidden" name="invitation" value="{{ invitation.jeton }}">{% endif %}
+
+      <label>Prénom <span style="font-weight:400;opacity:.8">(affiché publiquement)</span>
+        <input type="text" name="prenom" value="{{ valeurs.prenom|default:'' }}" maxlength="60"
+               required autocomplete="given-name" placeholder="Ex. : Marie">
+      </label>
+
+      <label>Nom complet <span style="font-weight:400;opacity:.8">(facultatif)</span>
+        <input type="text" name="nom_complet" value="{{ valeurs.nom_complet|default:'' }}" maxlength="120"
+               autocomplete="name" placeholder="Ex. : Marie Tremblay">
+      </label>
+
+      <label>Village ou ville d'attache <span style="font-weight:400;opacity:.8">(facultatif)</span>
+        <input type="text" name="village" value="{{ valeurs.village|default:'' }}" maxlength="100"
+               autocomplete="address-level2" placeholder="Ex. : Sainte-Émélie-de-l'Énergie">
+      </label>
+
+      <label>Adresse courriel
+        <input type="email" name="courriel" value="{{ valeurs.courriel|default:'' }}" maxlength="254"
+               required autocomplete="email" autocapitalize="none" autocorrect="off" placeholder="toi@exemple.ca">
+      </label>
+
+      <label class="champ-mdp">Mot de passe <span style="font-weight:400;opacity:.8">(10 caractères minimum)</span>
+        <input type="password" name="password" required minlength="10" autocomplete="new-password"
+               placeholder="Au moins 10 caractères">
+        <button type="button" class="btn-voir" aria-pressed="false">Afficher</button>
+      </label>
+
+      <div style="margin:1rem 0 1.15rem;padding:.8rem .9rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:left;">
+        <label for="id_consentement_publication" style="display:flex;gap:.65rem;align-items:flex-start;margin:0;color:var(--ink);font-size:.88rem;line-height:1.45;cursor:pointer;">
+          <input type="checkbox" id="id_consentement_publication" name="consentement_publication" value="1"
+                 {% if valeurs.consentement_publication %}checked{% endif %}
+                 style="width:20px;height:20px;min-height:20px;margin:.1rem 0 0;flex-shrink:0;accent-color:var(--accent);">
+          <span>
+            <strong style="font-weight:600;">{{ consentement_texte }}</strong>
+            <small style="display:block;margin-top:.25rem;color:var(--ink-soft);font-size:.78rem;line-height:1.4;">
+              Facultatif pour créer ton compte ({{ consentement_version }}). Tu gardes le contrôle de chaque contribution et peux consulter ou retirer cette autorisation dans Réglages → Mes droits &amp; données.
+            </small>
+          </span>
+        </label>
+      </div>
+
+      <button type="submit" class="btn-submit" style="background:var(--accent);">Créer mon compte gratuit</button>
+    </form>
+  </div>
+
+  <p class="login-footer">
+    Déjà inscrit(e) ? <a href="/connexion/">Se connecter</a>
+  </p>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{{ block.super }}
+{% include "partials/_autocomplete_village.html" %}
+<script>
+var f = document.querySelector('.login-form form');
+if (f) {
+  f.addEventListener('submit', function () {
+    var b = this.querySelector('.btn-submit');
+    setTimeout(function () { b.disabled = true; b.textContent = 'Création…'; }, 0);
+  });
+}
+</script>
+{% endblock %}

@@ -158,7 +158,7 @@ tr.utilise td{color:#a8916f}
       <td>{{ b.prenom }}</td>
       <td><code>{{ b.temp_pass }}</code></td>
       <td><span class="badge badge-libre">Libre</span></td>
-      <td><span class="copier-lien" onclick="copier('{{ b.prenom }}','{{ b.code }}','{{ b.temp_pass }}')">Copier invitation</span></td>
+      <td><span class="copier-lien" data-copier-invitation data-prenom="{{ b.prenom }}" data-code="{{ b.code }}" data-temp="{{ b.temp_pass }}">Copier invitation</span></td>
     </tr>
   {% endfor %}
   </tbody>
@@ -195,7 +195,10 @@ function construireGroupe(conteneurId, positions) {
   positions.forEach(pos => {
     const col = document.createElement('div');
     col.className = 'bidoo-pos';
-    col.innerHTML = `<div class="bidoo-pos-num">${pos+1}</div>`;
+    const num = document.createElement('div');
+    num.className = 'bidoo-pos-num';
+    num.textContent = String(pos + 1);
+    col.appendChild(num);
     GLYPHES.forEach((g, val) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -237,13 +240,18 @@ function mettreAJourApercu() {
   document.getElementById('btn-emettre').disabled = !complet;
 }
 
-function copier(prenom, code, temp) {
+function copierInvitation(el) {
+  const { prenom = '', code = '', temp = '' } = el.dataset;
   const texte = `Bonjour ${prenom} !\n\nTon invitation à rejoindre l'Almanak Néovillage :\n\n• Page : https://almanak.neovillage.org/rejoindre/\n• Code Bidoo : ${code}\n• Mot de passe temporaire : ${temp}\n\nÀ bientôt dans le village !`;
   navigator.clipboard.writeText(texte).then(() => {
-    event.target.textContent = '✓ Copié !';
-    setTimeout(() => event.target.textContent = 'Copier invitation', 2000);
+    el.textContent = '✓ Copié !';
+    setTimeout(() => { el.textContent = 'Copier invitation'; }, 2000);
   });
 }
+
+document.querySelectorAll('[data-copier-invitation]').forEach(el => {
+  el.addEventListener('click', () => copierInvitation(el));
+});
 </script>
 </body>
 </html>

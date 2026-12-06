@@ -10,6 +10,7 @@ Chantier collaborateur (30/11/26) — invités sans Bidoo.
 - /revue/contributions/                  : la pile de l'éditeur, vers neovillage.org (Q728)
 - /api/contributions/                    : les contributions gardées, pour neovillage.org
 """
+import logging
 import os
 import re
 import secrets
@@ -25,10 +26,13 @@ from django.views.decorators.http import require_POST
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
+from . import images
 from .decorators import role_required
 from .voute_depots import copier_en_arriere_plan
 from .models import (FichierDepot, Invitation, MessageSalon, Notification, OffreCulturelle, Salon,
                      UserProfile)
+
+logger = logging.getLogger(__name__)
 
 
 def _nom(user):
@@ -36,24 +40,136 @@ def _nom(user):
     return (profile.nom_artiste if profile and profile.nom_artiste else "") or user.first_name or user.username
 
 
-# ── Invitation ────────────────────────────────────────────────────────────────
+# ── Invitation & chaîne de parrainage ─────────────────────────────────────────
 
-@role_required(UserProfile.MEMBER)
+
+def _noeud_utilisateur(user):
+    profile = getattr(user, "profile", None)
+    if profile is None:
+        profile = UserProfile.objects.filter(user=user).only("nom_artiste", "village").first()
+    nom = (profile.nom_artiste.strip() if profile and profile.nom_artiste else "") or (
+        user.first_name.strip() if user.first_name else user.username
+    )
+    village = (profile.village or "").strip() if profile else ""
+    return {"nom": nom, "village": village, "username": user.username, "inscrit": True}
+
+
+def construire_chaine_parrainage(racine_user, *, request=None, viewer=None, profondeur_max=3):
+    """Construit l'arbre de parrainage depuis ``racine_user`` (profondeur max 3, sans cycle).
+
+    Expose uniquement les informations publiques (prénom, village, statut, lien profil).
+    Les liens d'invitation en attente ne sont exposés qu'au créateur de l'invitation.
+    """
+    visites = {racine_user.pk}
+    est_viewer = viewer is not None and viewer.pk == racine_user.pk
+
+    def _enfants(user, niveau):
+        if niveau > profondeur_max:
+            return []
+        resultats = []
+        inscrits_vus = set()
+
+        # 1) Membres inscrits parrainés par `user` (source de vérité : UserProfile.parrain)
+        filleuls = (
+            UserProfile.objects.filter(parrain=user)
+            .select_related("user")
+            .order_by("user__date_joined", "pk")
+        )
+        for prof in filleuls:
+            uid = prof.user_id
+            if uid in visites or uid in inscrits_vus:
+                continue
+            inscrits_vus.add(uid)
+            visites.add(uid)
+            noeud = _noeud_utilisateur(prof.user)
+            noeud["niveau"] = niveau
+            noeud["enfants"] = _enfants(prof.user, niveau + 1)
+            resultats.append(noeud)
+
+        # 2) Invitations en attente (aucun doublon avec un utilisateur déjà inscrit)
+        en_attente = Invitation.objects.filter(parrain=user, utilisee_par__isnull=True).order_by("-created")
+        peut_voir_lien = viewer is not None and viewer.pk == user.pk
+        for inv in en_attente:
+            entree = {
+                "nom": inv.prenom,
+                "village": (inv.village or "").strip(),
+                "username": "",
+                "inscrit": False,
+                "niveau": niveau,
+                "inv_pk": inv.pk,
+                "created": inv.created,
+                "lien": inv.lien_inscription(request) if peut_voir_lien else "",
+                "enfants": [],
+            }
+            resultats.append(entree)
+        return resultats
+
+    racine = _noeud_utilisateur(racine_user)
+    racine["niveau"] = 0
+    racine["est_moi"] = est_viewer
+    racine["enfants"] = _enfants(racine_user, 1)
+    return racine
+
+
+@login_required
 def inviter(request):
+    from django.core.exceptions import ValidationError as _ValidationError
+    from django.core.validators import validate_email as _validate_email
+
     if request.method == "POST":
         prenom = request.POST.get("prenom", "").strip()[:60]
+        nom_complet = request.POST.get("nom_complet", "").strip()[:120]
+        village = request.POST.get("village", "").strip()[:100]
         courriel = request.POST.get("courriel", "").strip()[:254]
         if not prenom:
             flash.error(request, "Le prénom de la personne invitée est requis.")
         else:
-            inv = Invitation.objects.create(parrain=request.user, prenom=prenom, courriel=courriel)
-            flash.success(request, f"Lien créé pour {prenom}. Copie-le et envoie-le-lui toi-même.")
-            return redirect(f"/inviter/?nouveau={inv.pk}")
-    invitations = Invitation.objects.filter(parrain=request.user).select_related("utilisee_par")
+            courriel_valide = True
+            if courriel:
+                try:
+                    _validate_email(courriel)
+                except _ValidationError:
+                    courriel_valide = False
+                    flash.error(request, "Cette adresse courriel ne semble pas valide.")
+            if courriel_valide:
+                inv = Invitation.objects.create(
+                    parrain=request.user,
+                    prenom=prenom,
+                    nom_complet=nom_complet,
+                    village=village,
+                    courriel=courriel,
+                )
+                flash.success(
+                    request,
+                    f"Invitation créée pour {prenom} ✦ Partage-lui son lien personnel.",
+                )
+                return redirect(f"/inviter/?nouveau={inv.pk}")
+
+    invitations = list(
+        Invitation.objects.filter(parrain=request.user)
+        .select_related("utilisee_par", "utilisee_par__profile")
+    )
+    for inv in invitations:
+        inv.lien_courant = inv.lien_inscription(request)
+
     nouveau = request.GET.get("nouveau")
+    nouveau_pk = int(nouveau) if nouveau and nouveau.isdigit() else None
+    nouvelle_inv = next((i for i in invitations if i.pk == nouveau_pk), None)
+
+    profil_courant = UserProfile.objects.filter(user=request.user).select_related("parrain", "parrain__profile").first()
+    mon_parrain = (
+        _noeud_utilisateur(profil_courant.parrain)
+        if profil_courant and profil_courant.parrain and profil_courant.parrain_id != request.user.pk
+        else None
+    )
+    chaine = construire_chaine_parrainage(request.user, request=request, viewer=request.user, profondeur_max=3)
+
     return render(request, "inviter.html", {
         "invitations": invitations,
-        "nouveau": int(nouveau) if nouveau and nouveau.isdigit() else None,
+        "nouveau": nouveau_pk,
+        "nouvelle_inv": nouvelle_inv,
+        "mon_parrain": mon_parrain,
+        "chaine": chaine,
     })
 
 
@@ -207,10 +323,21 @@ def offre(request):
         o.statut_curation = OffreCulturelle.A_TRIER
         o.titre_suggere = ""
         image = request.FILES.get("image")
-        if image and image.content_type in ("image/jpeg", "image/png", "image/webp") \
-                and image.size <= 5 * 1024 * 1024:
-            o.image = image
-        o.save()
+        image_propre = None
+        if image:
+            image_propre, erreur = images.preparer_image(image, max_mo=5)
+            if erreur:
+                flash.error(request, erreur)
+                return redirect(f"/offre/?id={a_modifier.pk}" if a_modifier else "/offre/")
+        try:
+            if image_propre is not None:
+                images.remplacer_image_champ(o, "image", image_propre)
+            else:
+                o.save()
+        except Exception:
+            logger.exception("Erreur lors de la sauvegarde de l'offre")
+            flash.error(request, "Erreur lors de la sauvegarde de l'offre.")
+            return redirect(f"/offre/?id={a_modifier.pk}" if a_modifier else "/offre/")
         copier_en_arriere_plan(o.pk)
         if o.publie and not autonome:
             _avertir_parrain(profile, o)

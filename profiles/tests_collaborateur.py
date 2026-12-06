@@ -79,11 +79,13 @@ class InvitationTest(TestCase):
         self.assertTrue(len(inv.jeton) >= 20)
         self.assertIn(f"/rejoindre/collaborateur/{inv.jeton}/", inv.lien())
 
-    def test_un_collaborateur_ne_peut_pas_inviter(self):
+    def test_un_collaborateur_peut_aussi_inviter(self):
+        """Décision produit NeoVillage : chaque membre inscrit peut inviter à son tour."""
         _collaborateur("eliott", self.steve)
         self.client.login(username="eliott", password="motdepasse-123")
-        self.client.post("/inviter/", {"prenom": "X"})
-        self.assertFalse(Invitation.objects.filter(parrain__username="eliott").exists())
+        r = self.client.post("/inviter/", {"prenom": "Pierre", "village": "Sainte-Émélie"})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(Invitation.objects.filter(parrain__username="eliott", prenom="Pierre").exists())
 
     def test_page_inscription_affiche_le_parrain(self):
         inv = Invitation.objects.create(parrain=self.steve, prenom="Eliott")
@@ -155,12 +157,13 @@ class CloisonnementTest(TestCase):
 
     def test_pages_permises(self):
         for chemin in ("/profil/", "/questions/", "/messages/", "/parvis/", "/offre/",
-                       "/p/steve/", "/bienvenue-collaborateur/", "/reglages/?section=agence"):
+                       "/inviter/", "/p/steve/", "/bienvenue-collaborateur/",
+                       "/reglages/?section=agence"):
             r = self.client.get(chemin)
             self.assertEqual(r.status_code, 200, chemin)
 
     def test_pages_fermees_redirigent(self):
-        for chemin in ("/pionniers/", "/mixer/", "/voutes/", "/revue/", "/inviter/"):
+        for chemin in ("/pionniers/", "/mixer/", "/voutes/", "/revue/"):
             r = self.client.get(chemin)
             self.assertRedirects(r, "/profil/", fetch_redirect_response=False, msg_prefix=chemin)
 
@@ -197,14 +200,14 @@ class PorteInviterTest(TestCase):
     """Test du 30/11/26 : la page d'invitation était introuvable pour le superadmin."""
     LIEN = 'href="/inviter/"   class="nav-tab'
 
-    def test_le_menu_mene_a_inviter_sauf_pour_un_collaborateur(self):
+    def test_le_menu_mene_a_inviter_pour_tous_les_membres(self):
         steve = _membre("steve")
         _membre("yonathan", UserProfile.SUPERADMIN)
         _collaborateur("eliott", steve)
-        for nom, attendu in (("steve", True), ("yonathan", True), ("eliott", False)):
+        for nom in ("steve", "yonathan", "eliott"):
             self.client.login(username=nom, password="motdepasse-123")
             html = self.client.get("/messages/").content.decode()
-            self.assertEqual(self.LIEN in html, attendu, nom)
+            self.assertIn(self.LIEN, html, nom)
 
 
 class PromesseVouteTest(TestCase):

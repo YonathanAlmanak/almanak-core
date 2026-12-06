@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Micro ouvert, Almanak{% endblock %}
+{% block title %}{% if micro_ouvert_ui %}Micro Ouvert — NeoVillage{% else %}Micro ouvert, Almanak{% endif %}{% endblock %}
 
 {% block extra_head %}
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&display=swap" rel="stylesheet">
@@ -12,7 +12,7 @@
 .mo :focus-visible, .mo-vis :focus-visible { outline: 3px solid var(--logo-or); outline-offset: 3px; }
 
 /* Les têtes */
-.mo-tetes { display: flex; gap: 1rem; overflow-x: auto; scrollbar-width: none; margin: -.6rem -1rem 1.8rem; padding: .3rem 1rem; }
+.mo-tetes { display: flex; gap: 1rem; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: -.6rem -1rem 1.8rem; padding: .3rem 1rem; }
 .mo-tetes::-webkit-scrollbar { display: none; }
 .mo-tete { flex: 0 0 72px; min-width: 0; max-width: 72px; text-align: center; text-decoration: none; color: var(--ink); font-size: .76rem; }
 .mo-tete-rond { display: flex; align-items: center; justify-content: center; width: 68px; height: 68px; margin: 0 auto .35rem; padding: 3px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); position: relative; }
@@ -23,8 +23,27 @@
 .mo-tete-nom { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Titre */
+.mo-sur { margin: 0 0 .35rem; font-size: .8rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
 .mo-titre { margin: 0; font: 600 clamp(1.75rem, 5vw, 2.7rem)/1.08 var(--serif); letter-spacing: -.015em; text-wrap: balance; }
-.mo-sous { margin: .55rem 0 1.5rem; max-width: 62ch; color: var(--ink-soft); }
+.mo-sous { margin: .55rem 0 1.1rem; max-width: 62ch; color: var(--ink-soft); line-height: 1.55; }
+.mo-actions-haut { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: 0 0 1.4rem; }
+.mo-btn-poser {
+  display: inline-flex; align-items: center; gap: .45rem; min-height: 46px;
+  padding: 0 1.25rem; border-radius: 999px;
+  background: var(--accent); color: #fff;
+  font: 600 .93rem/1 "Work Sans", sans-serif; text-decoration: none;
+}
+.mo-btn-poser:hover { filter: brightness(1.06); }
+.mo-hint-video { font-size: .84rem; color: var(--ink-soft); }
+.mo-citoyennes { margin: 2.2rem 0 0; }
+.mo-citoyennes-entete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .6rem; margin-bottom: .9rem; }
+.mo-phrase-cle {
+  position: relative; align-self: flex-start; margin: 0 0 .55rem;
+  padding: .22rem .65rem; border-radius: 999px;
+  background: rgba(255,255,255,.18); color: var(--encre);
+  font-size: .75rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase;
+}
+.mo-auteur-q { position: relative; margin: .45rem 0 0; font-size: .8rem; opacity: .86; }
 
 /* Les affiches */
 .mo-affiches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
@@ -53,7 +72,7 @@
 .mo-mur { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4rem .9rem; }
 /* Le studio du Vox Pop : une question par onglet, les visages sur fond sombre */
 .mo-studio { padding: 2rem 1.8rem 2.2rem; border-radius: 16px; background: #1f1b16; color: #f2e6d2; }
-.mo-onglets { display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: none; margin: 0 -1.8rem 1.4rem; padding: 3px 1.8rem; }
+.mo-onglets { display: flex; gap: .5rem; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0 -1.8rem 1.4rem; padding: 3px 1.8rem; }
 .mo-onglets::-webkit-scrollbar { display: none; }
 .mo-onglet { flex: none; display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; padding: 0 1.1rem; border: 1px solid #6b5a45; border-radius: 999px; color: #f2e6d2; font-size: .9rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .mo-onglet span { font-weight: 400; }
@@ -92,12 +111,12 @@
 .mo-mini { display: flex; min-height: 132px; padding: .85rem; border-radius: 3px; background: var(--fond); color: var(--encre); text-decoration: none; font: 600 .92rem/1.2 var(--serif); }
 
 /* La visionneuse */
-.mo-vis { width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: #14110d; color: #fff; overflow: hidden; }
+.mo-vis { position: fixed; inset: 0; width: 100%; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: #14110d; color: #fff; overflow: hidden; }
 .mo-vis::backdrop { background: #14110d; }
-.mo-vis-file { height: 100%; overflow-y: auto; scroll-snap-type: y proximity; overscroll-behavior: contain; scrollbar-width: none; }
+.mo-vis-file { height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; scroll-snap-type: y proximity; overscroll-behavior: contain; scrollbar-width: none; }
 .mo-vis-file::-webkit-scrollbar { display: none; }
 .mo-page { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
-.mo-cadre { position: relative; display: flex; flex-direction: column; overflow: hidden; width: min(100%, calc(100vh * 9 / 16)); min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 4.6rem 1.4rem calc(1.4rem + env(safe-area-inset-bottom)); background: var(--fond); color: var(--encre); }
+.mo-cadre { position: relative; display: flex; flex-direction: column; overflow: hidden; width: min(100%, calc(100vh * 9 / 16)); min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: calc(4.6rem + env(safe-area-inset-top)) max(1.4rem, env(safe-area-inset-right)) calc(1.4rem + env(safe-area-inset-bottom)) max(1.4rem, env(safe-area-inset-left)); background: var(--fond); color: var(--encre); }
 .mo-cadre--video { --encre: #fff !important; --fond: #14110d !important; background: #000; color: #fff; }
 .mo-cadre--video::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgba(12,10,7,.55), transparent 22%, transparent 52%, rgba(12,10,7,.85)); }
 .mo-cadre > * { position: relative; z-index: 2; }
@@ -129,7 +148,7 @@
 .mo-page-fin .mo-vis-fermer { width: auto; padding: 0 1.4rem; border-radius: 999px; background: #fff; color: #14110d; font: 600 1rem/1 "Work Sans", sans-serif; }
 
 @media (max-width: 760px) {
-  .mo-affiches { display: flex; gap: .8rem; margin: 0 -1rem; padding: 0 1rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-left: 1rem; scrollbar-width: none; }
+  .mo-affiches { display: flex; gap: .8rem; margin: 0 -1rem; padding: 0 1rem; overflow-x: auto; -webkit-overflow-scrolling: touch; scroll-snap-type: x mandatory; scroll-padding-left: 1rem; scrollbar-width: none; }
   .mo-affiches::-webkit-scrollbar { display: none; }
   .mo-affiche, .mo-fin { flex: 0 0 min(84vw, 360px); scroll-snap-align: start; aspect-ratio: 4 / 5.4; }
   .mo-affiche-q { font-size: clamp(1.55rem, 7.2vw, 1.95rem); }
@@ -171,8 +190,19 @@
 {% endif %}
 
 {% if not filtre %}
+{% if micro_ouvert_ui %}
+<p class="mo-sur">Micro Ouvert · S'entraîner à l'intelligence collective.</p>
+<h1 class="mo-titre">Le village prend la parole.</h1>
+<p class="mo-sous">Un espace pour dialoguer, contribuer et construire ensemble en courtes vidéos d'environ une minute. Découvre les questions du jour ou propose la tienne au néovillage.</p>
+<div class="mo-actions-haut">
+  <a class="mo-btn-poser" href="{% if user.is_authenticated %}/questions/poser/{% else %}/connexion/?next=/questions/poser/{% endif %}">✦ Poser une question au village</a>
+  <a href="/carte/" style="font-size:.86rem;font-weight:600;color:var(--accent);text-decoration:none;">📍 Carte du néovillage →</a>
+  <span class="mo-hint-video">Vidéos courtes (~1 min)</span>
+</div>
+{% else %}
 <h1 class="mo-titre">Trois questions circulent au village</h1>
 <p class="mo-sous">Les mêmes pour tout le monde aujourd'hui. Réponds à celle qui te parle.</p>
+{% endif %}
 <div class="mo-affiches">
   {% for q in circulation %}
   <article class="mo-affiche" data-affiche style="{{ q.affiche }}">
@@ -181,30 +211,64 @@
     {% if q.visage %}
     <a class="mo-affiche-visage" data-visage href="/questions/?q={{ q.id }}" data-ouvrir="{{ q.visage.id }}" aria-label="Voir la réponse de {{ q.visage.nom }}">
       {% if q.visage.thumbnail %}<img src="{{ q.visage.thumbnail.url }}" alt="">
-      {% else %}<video src="{{ q.visage.video.url }}#t=0.1" preload="metadata" muted playsinline tabindex="-1"></video>{% endif %}
+      {% else %}<video src="{{ q.visage.video.url }}#t=0.1" preload="metadata" muted playsinline webkit-playsinline tabindex="-1"></video>{% endif %}
       <svg class="mo-tuile-jouer" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>
       <span class="mo-affiche-nom">{{ q.visage.nom }}</span>
       {% if q.autres_visages %}<span class="mo-foule" aria-hidden="true">{% for v in q.autres_visages %}{% if v.thumbnail %}<img src="{{ v.thumbnail.url }}" alt="">{% else %}<span>{{ v.nom|slice:":1"|upper }}</span>{% endif %}{% endfor %}</span>{% endif %}
     </a>
     {% endif %}
     <div class="mo-affiche-bas">
-      <a class="mo-repondre" href="/questions/repondre/?q={{ q.id }}">{% if q.repondu %}Modifier{% else %}Répondre{% endif %}</a>
+      <a class="mo-repondre" href="/questions/repondre/?q={{ q.id }}">{% if micro_ouvert_ui %}{% if q.repondu %}Modifier ma vidéo{% else %}Répondre en vidéo{% endif %}{% else %}{% if q.repondu %}Modifier{% else %}Répondre{% endif %}{% endif %}</a>
       {% if q.nb_reponses %}<a class="mo-voix-lien" href="/questions/?q={{ q.id }}">{{ q.nb_reponses }} voix</a>{% endif %}
     </div>
   </article>
   {% endfor %}
   <p class="mo-fin">C'est tout pour aujourd'hui. Le village t'attend dehors.</p>
 </div>
+
+{% if questions_village %}
+<section class="mo-citoyennes" aria-labelledby="titre-questions-village">
+  <div class="mo-citoyennes-entete">
+    <h2 class="mo-h2" id="titre-questions-village" style="margin:0;">Questions posées au village</h2>
+    <a class="mo-retour" href="{% if user.is_authenticated %}/questions/poser/{% else %}/connexion/?next=/questions/poser/{% endif %}">+ Poser une question au village</a>
+  </div>
+  <div class="mo-affiches">
+    {% for q in questions_village %}
+    <article class="mo-affiche" style="{{ q.affiche }}">
+      {% if not q.visage %}{% include "micro_ouvert/_motif.html" with id=q.id %}{% endif %}
+      {% if q.phrase_cle %}<span class="mo-phrase-cle">{{ q.phrase_cle }}</span>{% endif %}
+      <h3 class="mo-affiche-q">{{ q.texte }}</h3>
+      {% if q.auteur_nom %}<p class="mo-auteur-q">Proposée par {{ q.auteur_nom }}</p>{% endif %}
+      {% if q.visage %}
+      <a class="mo-affiche-visage" data-visage href="/questions/?q={{ q.id }}" data-ouvrir="{{ q.visage.id }}" aria-label="Voir la réponse de {{ q.visage.nom }}">
+        {% if q.visage.thumbnail %}<img src="{{ q.visage.thumbnail.url }}" alt="">
+        {% else %}<video src="{{ q.visage.video.url }}#t=0.1" preload="metadata" muted playsinline webkit-playsinline tabindex="-1"></video>{% endif %}
+        <svg class="mo-tuile-jouer" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>
+        <span class="mo-affiche-nom">{{ q.visage.nom }}</span>
+      </a>
+      {% endif %}
+      <div class="mo-affiche-bas">
+        <a class="mo-repondre" href="/questions/repondre/?q={{ q.id }}">{% if micro_ouvert_ui %}{% if q.repondu %}Modifier ma vidéo{% else %}Répondre en vidéo{% endif %}{% else %}{% if q.repondu %}Modifier{% else %}Répondre{% endif %}{% endif %}</a>
+        {% if q.nb_reponses %}<a class="mo-voix-lien" href="/questions/?q={{ q.id }}">{{ q.nb_reponses }} voix</a>{% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 {% endif %}
 
 <section class="mo-voix{% if filtre %} mo-voix--filtre{% elif reponses %} mo-studio{% endif %}">
   {% if filtre %}
   <div class="mo-filtre">
-    <h1 class="mo-titre">{% if question_active %}{{ question_active.texte }}{% elif nom_actif %}Les réponses de {{ nom_actif }}{% else %}Cette question n'existe plus{% endif %}</h1>
+    <div>
+      {% if question_active and question_active.phrase_cle %}<p class="mo-sur" style="margin-bottom:.3rem;">{{ question_active.phrase_cle }}</p>{% endif %}
+      <h1 class="mo-titre">{% if question_active %}{{ question_active.texte }}{% elif nom_actif %}Les réponses de {{ nom_actif }}{% else %}Cette question n'existe plus{% endif %}</h1>
+    </div>
     <a class="mo-retour" href="/questions/">Toutes les voix</a>
   </div>
   {% else %}
-  <h2 class="mo-h2">Les voix du village</h2>
+  <h2 class="mo-h2">{% if micro_ouvert_ui %}Les vidéos et voix du village{% else %}Les voix du village{% endif %}</h2>
   {% endif %}
 
   {% if reponses %}
@@ -220,7 +284,7 @@
       {% if rep.video %}
       <span class="mo-tuile mo-tuile--video" style="{{ rep.affiche }}">
         {% if rep.thumbnail %}<img class="mo-tuile-media" src="{{ rep.thumbnail.url }}" alt="" loading="lazy">
-        {% else %}<video class="mo-tuile-media" src="{{ rep.video.url }}#t=0.1" preload="metadata" muted playsinline tabindex="-1"></video>{% endif %}
+        {% else %}<video class="mo-tuile-media" src="{{ rep.video.url }}#t=0.1" preload="metadata" muted playsinline webkit-playsinline tabindex="-1"></video>{% endif %}
         <svg class="mo-tuile-jouer" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>
         {% if rep.phrase %}<span class="mo-tuile-phrase">{{ rep.phrase|truncatechars:90 }}</span>{% endif %}
       </span>
@@ -246,7 +310,7 @@
   </div>
   {% elif question_active %}
   <p class="mo-vide">Personne n'a encore répondu à cette question.</p>
-  <a class="mo-repondre" style="--encre:var(--accent);--fond:#fff" href="/questions/repondre/?q={{ question_active.id }}">Répondre</a>
+  <a class="mo-repondre" style="--encre:var(--accent);--fond:#fff" href="/questions/repondre/?q={{ question_active.id }}">{% if micro_ouvert_ui %}Répondre en vidéo{% else %}Répondre{% endif %}</a>
   {% elif filtre %}
   <p class="mo-vide">Aucune réponse à montrer ici pour l'instant.</p>
   {% else %}
@@ -276,7 +340,7 @@
     <article class="mo-page" data-page="{{ rep.id }}" data-question="{{ rep.question_id }}" data-user="{{ rep.user.username }}">
       <div class="mo-cadre{% if rep.video %} mo-cadre--video{% endif %}" style="{{ rep.affiche }}">
         {% if rep.video %}
-        <video src="{{ rep.video.url }}" {% if rep.thumbnail %}poster="{{ rep.thumbnail.url }}"{% endif %} preload="none" playsinline></video>
+        <video src="{{ rep.video.url }}" {% if rep.thumbnail %}poster="{{ rep.thumbnail.url }}"{% endif %} preload="none" playsinline webkit-playsinline></video>
         <button type="button" class="mo-jouer" data-lire aria-label="Lire ou mettre en pause la réponse de {{ rep.nom }}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg></button>
         {% elif not rep.audio and rep.phrase|length <= 70 and not rep.suite %}
         {% include "micro_ouvert/_motif.html" with id=rep.question_id %}
@@ -387,12 +451,16 @@
   vis.querySelectorAll('[data-lire]').forEach(function (b) {
     var cadre = b.closest('.mo-cadre');
     var media = cadre.querySelector('video, audio');
-    b.addEventListener('click', function () {
+    function basculer() {
       if (!media.paused) { media.pause(); return; }
       pauser(media);
       var p = media.play();
       if (p && p.catch) p.catch(function () {});
-    });
+    }
+    b.addEventListener('click', basculer);
+    if (media && media.tagName === 'VIDEO') {
+      media.addEventListener('click', basculer);
+    }
     function etat() {
       cadre.classList.toggle('mo-joue', !media.paused);
       if (b.classList.contains('mo-ecouter')) b.textContent = media.paused ? 'Écouter' : 'Pause';

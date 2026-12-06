@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Répondre, Micro ouvert, Almanak{% endblock %}
+{% block title %}{% if micro_ouvert_ui %}Répondre — Micro Ouvert · NeoVillage{% else %}Répondre, Micro ouvert, Almanak{% endif %}{% endblock %}
 
 {% block extra_head %}
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&display=swap" rel="stylesheet">
@@ -21,18 +21,31 @@
 .rp-choix button { min-height: 60px; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: 600 1rem/1.2 "Work Sans", sans-serif; cursor: pointer; }
 .rp-choix button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: #fff; }
 .rp-panneau { padding: 1.2rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.rp-gros { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 64px; padding: 0 1rem; border: 0; border-radius: 999px; background: #b9472a; color: #fff; font: 600 1.1rem/1.2 "Work Sans", sans-serif; cursor: pointer; text-align: center; }
+.rp-gros { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: .45rem; width: 100%; min-height: 62px; padding: .5rem 1rem; border: 0; border-radius: 999px; background: #b9472a; color: #fff; font: 600 1.05rem/1.25 "Work Sans", sans-serif; cursor: pointer; text-align: center; text-decoration: none; }
 .rp-gros.actif { background: #2a1b0b; }
-.rp-lien { box-sizing: border-box; display: flex; align-items: center; justify-content: center; min-height: 46px; margin-top: .4rem; color: var(--accent); font-weight: 600; text-decoration: underline; cursor: pointer; }
+.rp-gros--secondaire { background: var(--bg); color: var(--ink); border: 1.5px solid var(--line); min-height: 50px; font-size: .95rem; margin-top: .55rem; }
+.rp-lien { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 46px; margin-top: .35rem; padding: 0 .5rem; border: 0; background: none; color: var(--accent); font: 600 .93rem/1.3 "Work Sans", sans-serif; text-decoration: underline; cursor: pointer; text-align: center; }
 .rp-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
 .rp-cache:focus-visible + label { outline: 3px solid var(--logo-or); outline-offset: 3px; }
 .rp-aide { margin: .6rem 0 0; color: var(--ink-soft); font-size: .88rem; line-height: 1.45; text-align: center; }
-.rp-panneau video { display: block; width: auto; max-width: 100%; max-height: 420px; margin: 0 auto 1rem; border-radius: 8px; background: #14110d; }
+.rp-panneau video { display: block; width: 100%; max-width: 100%; max-height: 440px; margin: 0 auto 1rem; border-radius: 10px; background: #14110d; }
 .rp-panneau audio { display: block; width: 100%; margin: 0 0 1rem; }
+
+/* Studio d'enregistrement caméra direct (Safari iPhone, PWA standalone, Android & ordinateur) */
+.rp-studio-direct { margin: 0 0 .9rem; }
+.rp-viseur-cadre { position: relative; width: 100%; max-width: 360px; aspect-ratio: 3 / 4; max-height: 62vh; margin: 0 auto .85rem; overflow: hidden; border-radius: 12px; background: #14110d; }
+.rp-viseur-cadre video.rp-viseur { width: 100%; height: 100%; max-height: none; margin: 0; object-fit: cover; border-radius: 12px; }
+.rp-viseur--miroir { transform: scaleX(-1); }
+.rp-badge-rec { position: absolute; top: .7rem; left: .7rem; z-index: 2; display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .7rem; border-radius: 999px; background: rgba(20, 17, 13, .82); color: #fff; font: 600 .85rem/1 "Work Sans", sans-serif; font-variant-numeric: tabular-nums; }
+.rp-point-rec { width: 10px; height: 10px; border-radius: 50%; background: #e54835; animation: rp-clignote 1s ease-in-out infinite; }
+@keyframes rp-clignote { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+.rp-btn-tourner { position: absolute; top: .65rem; right: .65rem; z-index: 2; min-height: 40px; padding: 0 .8rem; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(20, 17, 13, .75); color: #fff; font: 600 .82rem/1 "Work Sans", sans-serif; cursor: pointer; }
+.rp-studio-actions { display: grid; gap: .35rem; }
+
 .rp-champ { display: block; margin-top: 1.2rem; }
 .rp-champ > span { display: block; margin-bottom: .35rem; font-weight: 600; font-size: .95rem; }
 .rp-champ small { font-weight: 400; color: var(--ink-soft); }
-.rp-texte { box-sizing: border-box; width: 100%; padding: .8rem .95rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; font-size: 1rem; line-height: 1.55; }
+.rp-texte { box-sizing: border-box; width: 100%; padding: .8rem .95rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; font-size: max(16px, 1rem); line-height: 1.55; }
 textarea.rp-texte { min-height: 170px; resize: vertical; }
 .rp-visible { margin: 1.4rem 0 0; padding: 1rem 1.1rem; border: 1px solid #e8d5a3; border-radius: 12px; background: var(--or-pale); }
 .rp-visible > p { margin: 0 0 .8rem; font-weight: 600; }
@@ -41,63 +54,116 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
 .rep-consent-ligne input { width: 22px; height: 22px; margin: 0; flex-shrink: 0; accent-color: var(--accent); }
 .rep-consent-ligne label { font-size: .95rem; line-height: 1.4; cursor: pointer; }
 .rep-consent-ligne small { display: block; margin-top: .15rem; color: var(--ink-soft); font-size: .85rem; }
-.rp-publier { box-sizing: border-box; width: 100%; min-height: 58px; margin-top: 1.2rem; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font: 600 1.08rem/1 "Work Sans", sans-serif; cursor: pointer; }
+.rp-publier { box-sizing: border-box; width: 100%; min-height: 58px; margin-top: 1.2rem; margin-bottom: env(safe-area-inset-bottom); border: 0; border-radius: 999px; background: var(--accent); color: #fff; font: 600 1.08rem/1 "Work Sans", sans-serif; cursor: pointer; }
 .rp-publier:disabled { opacity: .7; }
-/* À l'ordinateur, « capture » n'ouvre pas la caméra : on choisit un fichier. */
-@media (hover: hover) and (pointer: fine) { .rp-camera { display: none; } .rp-lien.rp-fichier { min-height: 64px; margin: 0; border-radius: 999px; background: #b9472a; color: #fff; font-size: 1.1rem; text-decoration: none; } }
+
+/* Décompte 3-2-1 avant enregistrement */
+.rp-decompte { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(20, 17, 13, .82); border-radius: 12px; }
+.rp-decompte-chiffre { font: 700 5rem/1 "Work Sans", sans-serif; color: #fff; opacity: 0; animation: rp-decompte-pulse .7s ease-out forwards; }
+@keyframes rp-decompte-pulse { 0% { opacity: 0; transform: scale(2.2); } 30% { opacity: 1; transform: scale(1); } 85% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.7); } }
+
+/* Sélecteur Vidéo / Vocal simplifié (UI NeoVillage) */
+.rp-choix-simple { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 1rem 0; }
+.rp-choix-simple button { min-height: 56px; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: 600 1rem/1.2 "Work Sans", sans-serif; cursor: pointer; }
+.rp-choix-simple button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: #fff; }
+
+/* Panneau vocal avec photo + visualiseur animé */
+.rp-vocal-photo { position: relative; width: 160px; height: 160px; margin: 0 auto 1rem; border-radius: 50%; overflow: hidden; border: 4px solid var(--accent); }
+.rp-vocal-photo img { width: 100%; height: 100%; object-fit: cover; }
+.rp-vocal-photo .rp-lettre-round { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: var(--accent); color: #fff; font: 600 4rem/1 var(--serif); }
+.rp-vocal-photo.rp-vocal-active { border-color: #b9472a; animation: rp-pulse-ring 1.5s ease-in-out infinite; }
+@keyframes rp-pulse-ring { 0%, 100% { box-shadow: 0 0 0 0 rgba(185, 71, 42, .4); } 50% { box-shadow: 0 0 0 14px rgba(185, 71, 42, 0); } }
+.rp-onde-vive { display: flex; align-items: center; justify-content: center; gap: 3px; height: 50px; margin: 0 auto .8rem; max-width: 220px; }
+.rp-onde-vive i { width: 4px; min-height: 4px; border-radius: 3px; background: var(--accent); transition: height .08s ease-out; }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="rp">
-  <a class="rp-retour" href="/questions/">Retour aux questions</a>
+  <a class="rp-retour" href="/questions/">{% if micro_ouvert_ui %}Retour à Micro Ouvert{% else %}Retour aux questions{% endif %}</a>
   <div class="rp-affiche" style="{{ question.affiche }}">
     {% include "micro_ouvert/_motif.html" with id=question.id %}
+    {% if question.phrase_cle %}<span style="position:relative;display:inline-block;margin:0 0 .5rem;padding:.2rem .65rem;border-radius:999px;background:rgba(255,255,255,.18);font-size:.75rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;">{{ question.phrase_cle }}</span>{% endif %}
     <h1>{{ question.texte }}</h1>
   </div>
   <details class="rp-autres">
     <summary>Choisir une autre question</summary>
-    <ul>{% for q in toutes_questions %}{% if q.id != question.id %}<li><a style="{{ q.affiche }}" href="/questions/repondre/?q={{ q.id }}">{{ q.texte }}</a></li>{% endif %}{% endfor %}</ul>
+    <ul>{% for q in toutes_questions %}{% if q.id != question.id %}<li><a style="{{ q.affiche }}" href="/questions/repondre/?q={{ q.id }}">{% if q.phrase_cle %}{{ q.phrase_cle }} — {% endif %}{{ q.texte }}</a></li>{% endif %}{% endfor %}</ul>
   </details>
 
   {% if erreur %}<div class="flash error" role="alert">{{ erreur }}</div>{% endif %}
   {% if existante %}<p class="rp-deja">Tu as déjà répondu. Ce que tu changes ici remplace ta réponse.</p>{% endif %}
 
   <form method="post" enctype="multipart/form-data" id="rep-form"
-        data-video-max="{{ video_max_mo }}" data-audio-max="{{ audio_max_mo }}" data-mode="{{ mode }}">
+        data-video-max="{{ video_max_mo }}" data-audio-max="{{ audio_max_mo }}" data-mode="{{ mode }}"
+        data-video-exclusif="{% if micro_ouvert_ui %}1{% else %}0{% endif %}">
     {% csrf_token %}
     <input type="hidden" name="question_id" value="{{ question.id }}">
 
+    {% if micro_ouvert_ui %}
+    <div class="rp-choix-simple" role="group" aria-label="Comment veux-tu répondre ?">
+      <button type="button" data-mode="video" aria-pressed="true">Vidéo</button>
+      <button type="button" data-mode="vocal" aria-pressed="false">Vocal</button>
+    </div>
+    {% else %}
     <div class="rp-choix" role="group" aria-label="Comment veux-tu répondre ?">
       <button type="button" data-mode="video" aria-pressed="false">Vidéo</button>
       <button type="button" data-mode="vocal" aria-pressed="false">Vocal</button>
       <button type="button" data-mode="texte" aria-pressed="false">Texte</button>
     </div>
+    {% endif %}
 
-    <section class="rp-panneau" data-panneau="video" aria-label="Vidéo">
-      <video id="video-apercu" controls playsinline preload="metadata" {% if existante.video %}src="{{ existante.video.url }}" {% if existante.thumbnail %}poster="{{ existante.thumbnail.url }}"{% endif %}{% else %}hidden{% endif %}></video>
-      <div class="rp-camera">
-        <input class="rp-cache" type="file" id="video-camera" accept="video/*" capture="user">
-        <label class="rp-gros" for="video-camera">Me filmer</label>
+    <section class="rp-panneau" data-panneau="video" aria-label="Vidéo"{% if micro_ouvert_ui %} style="margin-top:1rem;"{% endif %}>
+      <!-- 1. Studio caméra direct dans la page (getUserMedia + MediaRecorder : iPhone Safari, PWA & ordinateur) -->
+      <div class="rp-studio-direct" id="studio-direct" hidden>
+        <div class="rp-viseur-cadre">
+          <video id="camera-direct" class="rp-viseur rp-viseur--miroir" playsinline webkit-playsinline muted autoplay></video>
+          <div class="rp-decompte" id="decompte-overlay" hidden><span class="rp-decompte-chiffre" id="decompte-chiffre"></span></div>
+          <span class="rp-badge-rec" id="badge-rec" hidden><i class="rp-point-rec" aria-hidden="true"></i> <span id="chrono-video">0:00</span> / 1:00</span>
+          <button type="button" class="rp-btn-tourner" id="btn-tourner-camera" aria-label="Changer de caméra">↺ Caméra</button>
+        </div>
+        <div class="rp-studio-actions">
+          <button type="button" class="rp-gros" id="btn-enregistrer-video">⏺ Démarrer l'enregistrement</button>
+          <button type="button" class="rp-lien" id="btn-fermer-camera">Annuler et fermer la caméra</button>
+        </div>
       </div>
+
+      <!-- 2. Aperçu de la vidéo enregistrée ou sélectionnée -->
+      <video id="video-apercu" controls playsinline webkit-playsinline preload="metadata" {% if existante.video %}src="{{ existante.video.url }}" {% if existante.thumbnail %}poster="{{ existante.thumbnail.url }}"{% endif %}{% else %}hidden{% endif %}></video>
+
+      <!-- 3. Action principale : enregistrement caméra direct (avec repli automatique caméra système si bloqué) -->
+      <button type="button" class="rp-gros" id="btn-camera-direct">⏺ {% if micro_ouvert_ui %}Me filmer (environ 1 min){% else %}Me filmer{% endif %}</button>
+
+      <div class="rp-camera" id="bloc-camera-native" hidden>
+        <input class="rp-cache" type="file" id="video-camera" accept="video/*" capture="user">
+        <label class="rp-gros rp-gros--secondaire" id="label-camera-native" for="video-camera">📷 Ouvrir l'appareil photo du téléphone</label>
+      </div>
+
+      <!-- 4. Option secondaire facultative : importer un fichier existant -->
       <input class="rp-cache" type="file" name="video" id="video-fichier" accept="video/mp4,video/webm,video/quicktime">
-      <label class="rp-lien rp-fichier" for="video-fichier">Choisir une vidéo</label>
+      <label class="rp-lien rp-fichier" for="video-fichier">{% if micro_ouvert_ui %}Ou importer une vidéo déjà filmée{% else %}Choisir une vidéo{% endif %}</label>
       <input type="file" name="vignette" id="vignette-fichier" accept="image/jpeg" hidden>
-      <p class="rp-aide" id="video-texte">Une minute, c'est déjà beaucoup. Pas besoin d'un studio.</p>
+      <p class="rp-aide" id="video-texte">{% if micro_ouvert_ui %}Format privilégié : environ 1 minute, filmé directement ici au téléphone.{% else %}Une minute, c'est déjà beaucoup. Pas besoin d'un studio.{% endif %}</p>
     </section>
 
-    <section class="rp-panneau" data-panneau="vocal" aria-label="Vocal">
+    <section class="rp-panneau" data-panneau="vocal" aria-label="Vocal"{% if micro_ouvert_ui %} style="margin-top:1rem;"{% endif %}>
+      <div class="rp-vocal-photo" id="vocal-photo">
+        {% if user_profile.photo %}<img src="{{ user_profile.photo.url }}" alt="">{% else %}<span class="rp-lettre-round">{{ user_profile.nom_artiste|default:user.username|slice:":1"|upper }}</span>{% endif %}
+      </div>
+      <div class="rp-onde-vive" id="onde-vive" aria-hidden="true">{% for _ in "........................" %}<i></i>{% endfor %}</div>
       <audio id="rec-apercu" controls preload="metadata" {% if existante.audio %}src="{{ existante.audio.url }}"{% else %}hidden{% endif %}></audio>
-      <button type="button" class="rp-gros" id="rec-btn">Enregistrer</button>
+      <button type="button" class="rp-gros" id="rec-btn">{% if micro_ouvert_ui %}Enregistrer ma voix{% else %}Enregistrer{% endif %}</button>
       <input class="rp-cache" type="file" name="audio" id="audio-fichier" accept="audio/*">
       <label class="rp-lien" for="audio-fichier">Choisir un fichier audio</label>
-      <p class="rp-aide" id="rec-texte" aria-live="off">Cinq minutes au plus.</p>
+      <p class="rp-aide" id="rec-texte" aria-live="off">{% if micro_ouvert_ui %}Ta voix, ta photo. Cinq minutes au plus.{% else %}Cinq minutes au plus.{% endif %}</p>
     </section>
 
+    {% if not micro_ouvert_ui %}
     <section class="rp-panneau" data-panneau="texte" aria-label="Texte">
       <label class="rp-champ" style="margin-top:0"><span>Ta réponse</span>
         <textarea id="corps" name="corps" class="rp-texte" maxlength="1200">{% if saisie %}{{ saisie.corps }}{% elif existante %}{{ existante.corps }}{% endif %}</textarea></label>
     </section>
+    {% endif %}
 
     <label class="rp-champ"><span>Ta phrase-clé <small>(facultatif) elle paraît sur ta carte</small></span>
       <input type="text" id="citation" name="citation" class="rp-texte" maxlength="280" value="{% if saisie %}{{ saisie.citation }}{% elif existante %}{{ existante.citation }}{% endif %}"></label>
@@ -106,24 +172,24 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
       <p id="rep-visible">Qui verra ta réponse ?</p>
         <div class="rep-consent-ligne">
           <input type="checkbox" id="consent-profil" name="consent_profil" value="1"
-            {% if saisie %}{% if saisie.consent_profil %}checked{% endif %}{% elif not existante or existante.consent_profil %}checked{% endif %}>
+            {% if saisie %}{% if saisie.consent_profil %}checked{% endif %}{% elif existante %}{% if existante.consent_profil %}checked{% endif %}{% elif micro_ouvert_ui %}{% if consentement_pub_actif %}checked{% endif %}{% else %}checked{% endif %}>
           <label for="consent-profil">
             Visible sur mon profil public
-            <small>Ta réponse paraîtra sur ton Portrait, dans Questions et au Micro ouvert. Décochée, elle reste visible par toi seulement, sauf si tu coches la case suivante.</small>
+            <small>{% if micro_ouvert_ui %}Ta vidéo paraîtra sur ta page publique et dans Micro Ouvert. Décochée, elle reste visible par toi seulement.{% else %}Ta réponse paraîtra sur ton Portrait, dans Questions et au Micro ouvert. Décochée, elle reste visible par toi seulement, sauf si tu coches la case suivante.{% endif %}</small>
           </label>
         </div>
         <div class="rep-consent-ligne">
           <input type="checkbox" id="consent-accueil" name="consent_accueil" value="1"
             {% if saisie %}{% if saisie.consent_accueil %}checked{% endif %}{% elif existante and existante.consent_accueil %}checked{% endif %}>
           <label for="consent-accueil">
-            Visible sur l'accueil Néovillage
+            {% if micro_ouvert_ui %}Visible sur l'accueil de neovillage.org{% else %}Visible sur l'accueil Néovillage{% endif %}
             <small>Ta réponse pourrait figurer dans la question de la semaine sur neovillage.org, avec ton nom et ton village.</small>
           </label>
         </div>
     </div>
 
     <div class="flash error" id="rep-erreur" role="alert" hidden></div>
-    <button type="submit" class="rp-publier" id="rep-publier">Publier ma réponse</button>
+    <button type="submit" class="rp-publier" id="rep-publier">{% if micro_ouvert_ui %}Publier ma vidéo{% else %}Publier ma réponse{% endif %}</button>
   </form>
 </div>
 {% endblock %}
@@ -139,28 +205,93 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
 
   // Un seul panneau à la fois ; changer de panneau n'efface rien.
   function montrer(mode) {
+    if (mode !== 'video') fermerStudioCamera();
     form.querySelectorAll('[data-panneau]').forEach(p => { p.hidden = p.dataset.panneau !== mode; });
-    form.querySelectorAll('.rp-choix button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    form.querySelectorAll('.rp-choix button, .rp-choix-simple button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    if (videoExclusif) {
+      bouton.textContent = mode === 'vocal'
+        ? (cProfil.checked || cAccueil.checked ? 'Publier mon vocal' : 'Garder mon vocal pour moi')
+        : (cProfil.checked || cAccueil.checked ? 'Publier ma vidéo' : 'Garder ma vidéo pour moi');
+    }
   }
-  form.querySelectorAll('.rp-choix button').forEach(b => b.addEventListener('click', () => montrer(b.dataset.mode)));
-  montrer(form.dataset.mode);
+  form.querySelectorAll('.rp-choix button, .rp-choix-simple button').forEach(b => b.addEventListener('click', () => montrer(b.dataset.mode)));
 
   // Dire clairement qui verra la réponse
   const cProfil = $('consent-profil'), cAccueil = $('consent-accueil');
+  const videoExclusif = form.dataset.videoExclusif === '1';
   function direVisible() {
-    $('rep-visible').textContent = cProfil.checked && cAccueil.checked ? 'Visible dans Almanak et sur neovillage.org'
-      : cProfil.checked ? 'Visible dans Almanak et sur ton Portrait'
+    $('rep-visible').textContent = cProfil.checked && cAccueil.checked
+      ? (videoExclusif ? 'Visible dans NeoVillage et sur neovillage.org' : 'Visible dans Almanak et sur neovillage.org')
+      : cProfil.checked
+      ? (videoExclusif ? 'Visible dans NeoVillage et sur ta page publique' : 'Visible dans Almanak et sur ton Portrait')
       : cAccueil.checked ? "Visible sur l'accueil de neovillage.org seulement" : 'Visible par toi seulement';
-    bouton.textContent = cProfil.checked || cAccueil.checked ? 'Publier ma réponse' : 'Garder pour moi';
+    bouton.textContent = cProfil.checked || cAccueil.checked
+      ? (videoExclusif ? 'Publier ma vidéo' : 'Publier ma réponse')
+      : (videoExclusif ? 'Garder ma vidéo pour moi' : 'Garder pour moi');
   }
   [cProfil, cAccueil].forEach(c => c.addEventListener('change', direVisible));
   direVisible();
 
-  // ── Vidéo : filmer ou choisir ; un seul des deux champs porte le nom envoyé ──
+  // ── Vidéo : enregistrement caméra direct (getUserMedia + MediaRecorder) + repli natif + import ──
   const camera = $('video-camera'), galerie = $('video-fichier'), vignette = $('vignette-fichier');
   const apercu = $('video-apercu'), texte = $('video-texte'), texteInitial = texte.textContent;
   const apercuInitial = apercu.getAttribute('src');
+  const btnCameraDirect = $('btn-camera-direct'), libelleCameraInitial = btnCameraDirect.textContent;
+  const blocCameraNative = $('bloc-camera-native'), labelCameraNative = $('label-camera-native');
+  const studioDirect = $('studio-direct'), cameraDirect = $('camera-direct');
+  const btnEnregistrerVideo = $('btn-enregistrer-video'), btnTournerCamera = $('btn-tourner-camera');
+  const btnFermerCamera = $('btn-fermer-camera'), badgeRec = $('badge-rec'), chronoVideo = $('chrono-video');
+
+  const MAX_VIDEO_SEC = 90;
+  const peutFilmerDirect = Boolean(
+    window.isSecureContext !== false &&
+    navigator.mediaDevices &&
+    typeof navigator.mediaDevices.getUserMedia === 'function' &&
+    typeof window.MediaRecorder !== 'undefined'
+  );
+
   let tour = 0, vignettePrete = Promise.resolve(), envoi = false, urlVideo = null;
+  let fluxVideo = null, recVideo = null, morceauxVideo = [], secVideo = 0, minuterieVideo = null;
+  let cameraSens = 'user', demandeCamera = false, apresVideo = null;
+  let fichierVideoMemoire = null, vignetteFileMemoire = null;
+  let videoOnstopExecute = false, videoGardeStop = null, videoFinaliserStop = null;
+
+  // Sur un très ancien navigateur sans MediaRecorder, basculer directement sur la capture native
+  if (!peutFilmerDirect) {
+    btnCameraDirect.hidden = true;
+    blocCameraNative.hidden = false;
+    labelCameraNative.classList.remove('rp-gros--secondaire');
+    labelCameraNative.textContent = libelleCameraInitial;
+  }
+
+  function assignerFichierChamp(inputEl, fileObj) {
+    if (!inputEl || !fileObj || typeof DataTransfer === 'undefined') return false;
+    try {
+      const dt = new DataTransfer();
+      dt.items.add(fileObj);
+      inputEl.files = dt.files;
+      return inputEl.files && inputEl.files.length > 0;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function capturerVignetteDepuisElementVideo(elVideo) {
+    return new Promise(fini => {
+      try {
+        const w = elVideo.videoWidth || 0, h = elVideo.videoHeight || 0;
+        if (!w || !h) { fini(null); return; }
+        const k = Math.min(1, 720 / Math.max(w, h));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w * k));
+        c.height = Math.max(1, Math.round(h * k));
+        c.getContext('2d').drawImage(elVideo, 0, 0, c.width, c.height);
+        c.toBlob(fini, 'image/jpeg', 0.82);
+      } catch (e) {
+        fini(null);
+      }
+    });
+  }
 
   function tirerVignette(fichier) {
     return new Promise(fini => {
@@ -173,116 +304,494 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
         v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); fini(b);
       };
       const garde = setTimeout(() => fermer(null), 8000);
-      v.muted = true; v.playsInline = true; v.preload = 'auto';
+      v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
       v.onerror = () => fermer(null);
       v.onloadeddata = () => { v.currentTime = Math.min(0.8, (isFinite(v.duration) ? v.duration : 1) / 3); };
-      v.onseeked = () => {
-        try {
-          const k = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
-          const c = document.createElement('canvas');
-          c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
-          c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-          c.toBlob(fermer, 'image/jpeg', .8);
-        } catch (e) { fermer(null); }
-      };
+      v.onseeked = () => capturerVignetteDepuisElementVideo(v).then(fermer);
       v.src = url; v.load();
     });
   }
 
-  function choisirVideo(champ, autre) {
-    const f = champ.files[0], monTour = ++tour;
-    autre.value = ''; autre.removeAttribute('name'); champ.name = 'video';
-    vignette.value = ''; direErreur(''); vignettePrete = Promise.resolve();
-    if (urlVideo) { URL.revokeObjectURL(urlVideo); urlVideo = null; }
-    const refus = f && f.size > maxVideo * 1048576;
-    if (!f || refus) {
-      champ.value = ''; texte.textContent = texteInitial;
-      if (apercuInitial) { apercu.src = apercuInitial; apercu.hidden = false; } else { apercu.removeAttribute('src'); apercu.hidden = true; }
-      if (refus) direErreur('Ta vidéo pèse ' + enMo(f) + ' Mo ; le maximum est ' + maxVideo + ' Mo. Essaie une vidéo plus courte.');
-      return;
+  function couperFluxCamera() {
+    clearInterval(minuterieVideo);
+    minuterieVideo = null;
+    if (fluxVideo) {
+      fluxVideo.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+      fluxVideo = null;
     }
-    texte.textContent = 'Ta vidéo est prête (' + enMo(f) + ' Mo). Regarde-la, puis publie.';
-    apercu.removeAttribute('poster'); apercu.src = urlVideo = URL.createObjectURL(f); apercu.hidden = false;
-    vignettePrete = tirerVignette(f).then(b => {
+    if (cameraDirect) {
+      cameraDirect.pause();
+      cameraDirect.srcObject = null;
+    }
+    badgeRec.hidden = true;
+    btnTournerCamera.hidden = false;
+    btnEnregistrerVideo.classList.remove('actif');
+    btnEnregistrerVideo.textContent = "⏺ Démarrer l'enregistrement";
+  }
+
+  function fermerStudioCamera() {
+    if (recVideo && recVideo.state === 'recording') {
+      recVideo.onstop = null;
+      try { recVideo.stop(); } catch (e) {}
+    }
+    recVideo = null;
+    couperFluxCamera();
+    studioDirect.hidden = true;
+    if (peutFilmerDirect) btnCameraDirect.hidden = false;
+  }
+
+  async function demanderFluxCamera(sens) {
+    const essais = [
+      { video: { facingMode: { ideal: sens }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true },
+      { video: { facingMode: sens }, audio: true },
+      { video: true, audio: true }
+    ];
+    let derniereErr = null;
+    for (const contrainte of essais) {
+      try {
+        return await navigator.mediaDevices.getUserMedia(contrainte);
+      } catch (err) {
+        derniereErr = err;
+        if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError' || err.name === 'SecurityError')) {
+          break;
+        }
+      }
+    }
+    throw derniereErr || new Error('camera_indisponible');
+  }
+
+  async function ouvrirStudioCamera(sensDemande) {
+    if (demandeCamera) return;
+    demandeCamera = true;
+    direErreur('');
+    const sensCible = sensDemande || cameraSens;
+    try {
+      const nouveauFlux = await demanderFluxCamera(sensCible);
+      couperFluxCamera();
+      cameraSens = sensCible;
+      fluxVideo = nouveauFlux;
+      cameraDirect.muted = true;
+      cameraDirect.defaultMuted = true;
+      cameraDirect.classList.toggle('rp-viseur--miroir', cameraSens === 'user');
+      cameraDirect.srcObject = fluxVideo;
+      await cameraDirect.play().catch(() => {});
+      apercu.hidden = true;
+      btnCameraDirect.hidden = true;
+      studioDirect.hidden = false;
+      texte.textContent = "Place-toi face à la lumière, puis appuie sur « Démarrer l'enregistrement » (~1 min).";
+    } catch (err) {
+      couperFluxCamera();
+      studioDirect.hidden = true;
+      btnCameraDirect.hidden = false;
+      blocCameraNative.hidden = false;
+      const nomErr = (err && err.name) || '';
+      if (nomErr === 'NotAllowedError' || nomErr === 'PermissionDeniedError') {
+        direErreur("L'accès à la caméra ou au micro est bloqué par ton navigateur. Autorise-le dans les réglages de Safari/iPhone ou utilise le bouton « Ouvrir l'appareil photo du téléphone » ci-dessous.");
+      } else {
+        direErreur("Impossible d'ouvrir la caméra directement ici. Tu peux utiliser « Ouvrir l'appareil photo du téléphone » ou importer une vidéo.");
+      }
+    } finally {
+      demandeCamera = false;
+    }
+  }
+
+  function choisirMimeRecorder() {
+    const candidats = [
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      'video/mp4;codecs=avc1,mp4a.40.2',
+      'video/mp4',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm'
+    ];
+    if (typeof MediaRecorder.isTypeSupported !== 'function') return '';
+    return candidats.find(t => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } }) || '';
+  }
+
+  function finaliserFichierVideo(fichier, promesseVignette, monTour, dureeConnueSec) {
+    if (urlVideo) { URL.revokeObjectURL(urlVideo); urlVideo = null; }
+    const refus = !fichier || fichier.size > maxVideo * 1048576;
+    if (refus) {
+      fichierVideoMemoire = null; vignetteFileMemoire = null;
+      galerie.value = ''; camera.value = ''; vignette.value = '';
+      texte.textContent = texteInitial;
+      if (apercuInitial) { apercu.src = apercuInitial; apercu.hidden = false; }
+      else { apercu.removeAttribute('src'); apercu.hidden = true; }
+      if (fichier) direErreur('Ta vidéo pèse ' + enMo(fichier) + ' Mo ; le maximum est ' + maxVideo + ' Mo. Essaie une vidéo plus courte.');
+      return false;
+    }
+    fichierVideoMemoire = fichier;
+    vignetteFileMemoire = null;
+    vignette.value = '';
+
+    const fmtDur = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    if (dureeConnueSec && dureeConnueSec > 0) {
+      texte.textContent = 'Vidéo prête (' + fmtDur(dureeConnueSec) + ' · ' + enMo(fichier) + ' Mo). Regarde-la si tu veux, puis publie.';
+    } else {
+      texte.textContent = 'Ta vidéo est prête (' + enMo(fichier) + ' Mo). Regarde-la, puis publie.';
+    }
+
+    apercu.removeAttribute('poster');
+    apercu.src = urlVideo = URL.createObjectURL(fichier);
+    apercu.hidden = false;
+    apercu.onloadedmetadata = () => {
+      if (!isFinite(apercu.duration) || apercu.duration <= 0) return;
+      const s = Math.round(apercu.duration);
+      texte.textContent = s <= 90
+        ? ('Vidéo prête (' + fmtDur(s) + ' · ' + enMo(fichier) + ' Mo) — format idéal (~1 min).')
+        : ('Vidéo prête (' + fmtDur(s) + ' · ' + enMo(fichier) + ' Mo) — astuce : ~1 minute se regarde encore mieux sur mobile.');
+    };
+
+    if (peutFilmerDirect) {
+      btnCameraDirect.hidden = false;
+      btnCameraDirect.textContent = '↺ Recommencer ma vidéo';
+    }
+
+    vignettePrete = Promise.resolve(promesseVignette).then(b => {
       if (!b || monTour !== tour) return;
-      const dt = new DataTransfer();
-      dt.items.add(new File([b], 'vignette.jpg', { type: 'image/jpeg' }));
-      vignette.files = dt.files;
+      const vf = new File([b], 'vignette.jpg', { type: 'image/jpeg' });
+      vignetteFileMemoire = vf;
+      assignerFichierChamp(vignette, vf);
+    });
+    return true;
+  }
+
+  // ── Décompte 3-2-1 avant enregistrement ──
+  const decompteOverlay = $('decompte-overlay'), decompteChiffre = $('decompte-chiffre');
+  let decompteEnCours = false;
+  function lancerDecompte() {
+    return new Promise(fini => {
+      if (!decompteOverlay) { fini(); return; }
+      decompteEnCours = true;
+      decompteOverlay.hidden = false;
+      const etapes = ['3', '2', '1'];
+      let i = 0;
+      function suivant() {
+        if (i >= etapes.length) { decompteOverlay.hidden = true; decompteEnCours = false; fini(); return; }
+        decompteChiffre.textContent = etapes[i];
+        decompteChiffre.style.animation = 'none';
+        void decompteChiffre.offsetWidth;
+        decompteChiffre.style.animation = '';
+        i++;
+        setTimeout(suivant, 750);
+      }
+      suivant();
     });
   }
-  camera.addEventListener('change', () => choisirVideo(camera, galerie));
-  galerie.addEventListener('change', () => choisirVideo(galerie, camera));
+  function annulerDecompte() { decompteEnCours = false; if (decompteOverlay) decompteOverlay.hidden = true; }
 
-  // ── Vocal ──
-  const recBtn = $('rec-btn'), recTexte = $('rec-texte'), son = $('rec-apercu'), audio = $('audio-fichier');
-  const recInitial = recTexte.textContent, sonInitial = son.getAttribute('src'), MAX_SEC = 300;
-  let rec = null, flux, morceaux, sec, minuterie, apresVocal = null, demande = false;
-  if (!window.MediaRecorder || !navigator.mediaDevices) recBtn.hidden = true;
-
-  function montrerSon(f) {
-    if (f) { son.src = URL.createObjectURL(f); son.hidden = false; }
-    else if (sonInitial) { son.src = sonInitial; son.hidden = false; }
-    else { son.removeAttribute('src'); son.hidden = true; }
-  }
-  audio.addEventListener('change', () => { direErreur(''); montrerSon(audio.files[0]); });
-
-  recBtn.addEventListener('click', async () => {
-    if (rec && rec.state === 'recording') { rec.stop(); return; }
-    if (demande) return;
-    demande = true; direErreur('');
-    try { flux = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch (e) { direErreur('Le micro ne répond pas. Vérifie la permission de ton navigateur, ou choisis un fichier audio.'); return; }
-    finally { demande = false; }
-    morceaux = []; sec = 0;
-    // MP4/AAC d'abord : c'est ce que tous les téléphones savent relire.
-    const choix = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
-      .find(t => MediaRecorder.isTypeSupported(t));
-    rec = choix ? new MediaRecorder(flux, { mimeType: choix }) : new MediaRecorder(flux);
-    const type = (rec.mimeType || choix || 'audio/webm').split(';')[0];
-    rec.ondataavailable = e => { if (e.data.size > 0) morceaux.push(e.data); };
-    rec.onstop = () => {
-      clearInterval(minuterie);
-      flux.getTracks().forEach(t => t.stop());
-      recBtn.classList.remove('actif'); recTexte.textContent = recInitial;
-      const blob = new Blob(morceaux, { type: type });
-      if (!blob.size) {
-        apresVocal = null; recBtn.textContent = 'Enregistrer';
-        direErreur("Rien n'a été enregistré. Vérifie ton micro, puis recommence.");
+  function demarrerEnregistrementVideo() {
+    if (!fluxVideo) { ouvrirStudioCamera(cameraSens); return; }
+    direErreur('');
+    morceauxVideo = [];
+    secVideo = 0;
+    const mimePrefere = choisirMimeRecorder();
+    const opts = { videoBitsPerSecond: 2500000 };
+    if (mimePrefere) opts.mimeType = mimePrefere;
+    try {
+      recVideo = new MediaRecorder(fluxVideo, opts);
+    } catch (e1) {
+      try { recVideo = new MediaRecorder(fluxVideo); }
+      catch (e2) {
+        fermerStudioCamera();
+        blocCameraNative.hidden = false;
+        direErreur("Ton navigateur n'a pas pu lancer l'enregistrement direct. Utilise « Ouvrir l'appareil photo du téléphone » ci-dessous.");
         return;
       }
-      const ext = type.includes('webm') ? 'webm' : type.includes('ogg') ? 'ogg' : 'm4a';
-      const dt = new DataTransfer(); dt.items.add(new File([blob], 'vocal.' + ext, { type: type }));
-      audio.files = dt.files; montrerSon(audio.files[0]);
-      recBtn.textContent = 'Recommencer';
-      if (apresVocal) { const f = apresVocal; apresVocal = null; f(); }
-    };
-    rec.start(200);
-    recBtn.classList.add('actif'); recBtn.textContent = 'Arrêter';
-    recTexte.textContent = '0:00';
-    minuterie = setInterval(() => {
-      sec++;
-      recTexte.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
-      if (sec >= MAX_SEC) rec.stop();
+    }
+
+    const mimeReel = (recVideo.mimeType || mimePrefere || 'video/mp4').split(';')[0].toLowerCase();
+    let promesseVignetteDirecte = null;
+    recVideo.ondataavailable = e => { if (e.data && e.data.size > 0) morceauxVideo.push(e.data); };
+
+    videoOnstopExecute = false;
+    function finaliserStop() {
+      if (videoOnstopExecute) return;
+      videoOnstopExecute = true;
+      clearTimeout(videoGardeStop);
+      const dureePrise = Math.max(1, secVideo);
+      const monTour = ++tour;
+      couperFluxCamera();
+      studioDirect.hidden = true;
+
+      const ext = mimeReel.includes('webm') ? 'webm' : 'mp4';
+      const typePropre = ext === 'webm' ? 'video/webm' : 'video/mp4';
+      const blob = new Blob(morceauxVideo, { type: typePropre });
+      recVideo = null;
+
+      if (!blob.size) {
+        apresVideo = null;
+        if (peutFilmerDirect) btnCameraDirect.hidden = false;
+        direErreur("Rien n'a été enregistré. Vérifie la permission caméra/micro, puis recommence.");
+        return;
+      }
+
+      const fichierDirect = new File([blob], 'micro-ouvert.' + ext, { type: typePropre });
+      camera.value = ''; camera.removeAttribute('name');
+      galerie.name = 'video';
+      assignerFichierChamp(galerie, fichierDirect);
+
+      const pVig = promesseVignetteDirecte
+        ? promesseVignetteDirecte.then(b => b || tirerVignette(fichierDirect))
+        : tirerVignette(fichierDirect);
+
+      const ok = finaliserFichierVideo(fichierDirect, pVig, monTour, dureePrise);
+      if (ok && apresVideo) { const suite = apresVideo; apresVideo = null; suite(); }
+      else { apresVideo = null; }
+    }
+
+    videoFinaliserStop = finaliserStop;
+    recVideo.onstop = finaliserStop;
+
+    // Envoi de segments toutes les secondes : fiable sur iOS Safari, PWA standalone et Chrome/Android
+    recVideo.start(1000);
+    btnTournerCamera.hidden = true;
+    badgeRec.hidden = false;
+    chronoVideo.textContent = '0:00';
+    btnEnregistrerVideo.classList.add('actif');
+    btnEnregistrerVideo.textContent = "⏹ Terminer l'enregistrement";
+    texte.textContent = 'Enregistrement en cours… Parle simplement, comme à un voisin.';
+
+    minuterieVideo = setInterval(() => {
+      secVideo++;
+      chronoVideo.textContent = Math.floor(secVideo / 60) + ':' + String(secVideo % 60).padStart(2, '0');
+      if (secVideo >= MAX_VIDEO_SEC) {
+        arreterEnregistrementVideo();
+      }
     }, 1000);
+
+    // Capture une vignette nette depuis le flux direct dès la 1re seconde
+    setTimeout(() => {
+      if (recVideo && recVideo.state === 'recording' && cameraDirect.videoWidth > 0) {
+        promesseVignetteDirecte = capturerVignetteDepuisElementVideo(cameraDirect);
+      }
+    }, 700);
+  }
+
+  let arretEnCours = false;
+  function arreterEnregistrementVideo() {
+    if (arretEnCours) return;
+    if (!recVideo || recVideo.state !== 'recording') return;
+    arretEnCours = true;
+    btnEnregistrerVideo.disabled = true;
+    btnEnregistrerVideo.textContent = 'Finalisation…';
+    try {
+      if (typeof recVideo.requestData === 'function') recVideo.requestData();
+    } catch (e) {}
+    videoGardeStop = setTimeout(() => {
+      if (recVideo) { try { recVideo.onstop = null; } catch (e) {} }
+      if (videoFinaliserStop) videoFinaliserStop();
+      arretEnCours = false;
+      btnEnregistrerVideo.disabled = false;
+    }, 3000);
+    try { recVideo.stop(); } catch (e) { clearTimeout(videoGardeStop); fermerStudioCamera(); arretEnCours = false; btnEnregistrerVideo.disabled = false; }
+    setTimeout(() => { arretEnCours = false; btnEnregistrerVideo.disabled = false; }, 4000);
+  }
+
+  btnCameraDirect.addEventListener('click', () => ouvrirStudioCamera(cameraSens));
+  btnEnregistrerVideo.addEventListener('click', async () => {
+    if (recVideo && recVideo.state === 'recording') { arreterEnregistrementVideo(); return; }
+    if (decompteEnCours) { annulerDecompte(); return; }
+    btnEnregistrerVideo.disabled = true;
+    btnEnregistrerVideo.textContent = 'Prépare-toi…';
+    await lancerDecompte();
+    btnEnregistrerVideo.disabled = false;
+    if (!fluxVideo) return;
+    demarrerEnregistrementVideo();
+  });
+  btnTournerCamera.addEventListener('click', () => {
+    if (recVideo && recVideo.state === 'recording') return;
+    ouvrirStudioCamera(cameraSens === 'user' ? 'environment' : 'user');
+  });
+  btnFermerCamera.addEventListener('click', () => {
+    fermerStudioCamera();
+    if (apercu.getAttribute('src')) apercu.hidden = false;
+    texte.textContent = texteInitial;
   });
 
-  // ── Publier ──
+  function choisirVideoFichier(champ, autre) {
+    fermerStudioCamera();
+    const f = champ.files[0], monTour = ++tour;
+    autre.value = ''; autre.removeAttribute('name'); champ.name = 'video';
+    direErreur('');
+    if (!f) {
+      fichierVideoMemoire = null; vignetteFileMemoire = null;
+      vignette.value = ''; texte.textContent = texteInitial;
+      if (apercuInitial) { apercu.src = apercuInitial; apercu.hidden = false; }
+      else { apercu.removeAttribute('src'); apercu.hidden = true; }
+      return;
+    }
+    finaliserFichierVideo(f, tirerVignette(f), monTour, 0);
+  }
+  camera.addEventListener('change', () => choisirVideoFichier(camera, galerie));
+  galerie.addEventListener('change', () => choisirVideoFichier(galerie, camera));
+
+  // Coupe proprement la caméra si l'utilisateur quitte la page sans enregistrer
+  window.addEventListener('pagehide', () => {
+    if (!recVideo || recVideo.state !== 'recording') fermerStudioCamera();
+  });
+
+  // ── Vocal avec visualiseur audio animé ──
+  const recBtn = $('rec-btn'), recTexte = $('rec-texte'), son = $('rec-apercu'), audio = $('audio-fichier');
+  const ondeVive = $('onde-vive'), vocalPhoto = $('vocal-photo');
+  const ondeBarres = ondeVive ? Array.from(ondeVive.querySelectorAll('i')) : [];
+  let rec = null, flux, morceaux, sec, minuterie, apresVocal = null, demande = false;
+  let ctxAudio = null, analyser = null, animOnde = null;
+
+  function animerOnde() {
+    if (!analyser || !ondeBarres.length) return;
+    const donnees = new Uint8Array(analyser.frequencyBinCount);
+    function boucle() {
+      analyser.getByteFrequencyData(donnees);
+      const pas = Math.max(1, Math.floor(donnees.length / ondeBarres.length));
+      for (let i = 0; i < ondeBarres.length; i++) {
+        const val = donnees[i * pas] || 0;
+        ondeBarres[i].style.height = Math.max(4, val / 255 * 46) + 'px';
+      }
+      animOnde = requestAnimationFrame(boucle);
+    }
+    boucle();
+  }
+  function arreterOnde() {
+    if (animOnde) { cancelAnimationFrame(animOnde); animOnde = null; }
+    ondeBarres.forEach(b => { b.style.height = ''; });
+    if (vocalPhoto) vocalPhoto.classList.remove('rp-vocal-active');
+  }
+
+  if (recBtn && recTexte && son && audio) {
+    const recInitial = recTexte.textContent, sonInitial = son.getAttribute('src'), MAX_SEC = 300;
+    if (!window.MediaRecorder || !navigator.mediaDevices) recBtn.hidden = true;
+
+    function montrerSon(f) {
+      if (f) { son.src = URL.createObjectURL(f); son.hidden = false; }
+      else if (sonInitial) { son.src = sonInitial; son.hidden = false; }
+      else { son.removeAttribute('src'); son.hidden = true; }
+    }
+    audio.addEventListener('change', () => { direErreur(''); montrerSon(audio.files[0]); });
+
+    recBtn.addEventListener('click', async () => {
+      if (rec && rec.state === 'recording') { rec.stop(); return; }
+      if (demande) return;
+      demande = true; direErreur('');
+      try { flux = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch (e) { direErreur('Le micro ne répond pas. Vérifie la permission de ton navigateur, ou choisis un fichier audio.'); return; }
+      finally { demande = false; }
+
+      // Web Audio API : analyser le flux pour le visualiseur
+      try {
+        ctxAudio = ctxAudio || new (window.AudioContext || window.webkitAudioContext)();
+        const source = ctxAudio.createMediaStreamSource(flux);
+        analyser = ctxAudio.createAnalyser();
+        analyser.fftSize = 64;
+        analyser.smoothingTimeConstant = 0.75;
+        source.connect(analyser);
+      } catch (e) { analyser = null; }
+
+      morceaux = []; sec = 0;
+      const choix = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
+        .find(t => MediaRecorder.isTypeSupported(t));
+      rec = choix ? new MediaRecorder(flux, { mimeType: choix }) : new MediaRecorder(flux);
+      const type = (rec.mimeType || choix || 'audio/webm').split(';')[0];
+      rec.ondataavailable = e => { if (e.data.size > 0) morceaux.push(e.data); };
+      rec.onstop = () => {
+        clearInterval(minuterie);
+        arreterOnde();
+        flux.getTracks().forEach(t => t.stop());
+        recBtn.classList.remove('actif'); recTexte.textContent = recInitial;
+        const blob = new Blob(morceaux, { type: type });
+        if (!blob.size) {
+          apresVocal = null; recBtn.textContent = videoExclusif ? 'Enregistrer ma voix' : 'Enregistrer';
+          direErreur("Rien n'a été enregistré. Vérifie ton micro, puis recommence.");
+          return;
+        }
+        const ext = type.includes('webm') ? 'webm' : type.includes('ogg') ? 'ogg' : 'm4a';
+        const dt = new DataTransfer(); dt.items.add(new File([blob], 'vocal.' + ext, { type: type }));
+        audio.files = dt.files; montrerSon(audio.files[0]);
+        recBtn.textContent = 'Recommencer';
+        if (apresVocal) { const f = apresVocal; apresVocal = null; f(); }
+      };
+      rec.start(200);
+      if (vocalPhoto) vocalPhoto.classList.add('rp-vocal-active');
+      animerOnde();
+      recBtn.classList.add('actif'); recBtn.textContent = 'Arrêter';
+      recTexte.textContent = '0:00';
+      minuterie = setInterval(() => {
+        sec++;
+        recTexte.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+        if (sec >= MAX_SEC) rec.stop();
+      }, 1000);
+    });
+
+    // Visualiseur de lecture audio (lecture d'un fichier existant)
+    son.addEventListener('play', () => {
+      try {
+        ctxAudio = ctxAudio || new (window.AudioContext || window.webkitAudioContext)();
+        if (!son._sourceNode) {
+          son._sourceNode = ctxAudio.createMediaElementSource(son);
+          const a = ctxAudio.createAnalyser(); a.fftSize = 64; a.smoothingTimeConstant = 0.75;
+          son._sourceNode.connect(a); a.connect(ctxAudio.destination);
+          son._analyser = a;
+        }
+        analyser = son._analyser;
+        if (vocalPhoto) vocalPhoto.classList.add('rp-vocal-active');
+        animerOnde();
+      } catch (e) {}
+    });
+    son.addEventListener('pause', arreterOnde);
+    son.addEventListener('ended', arreterOnde);
+  }
+
+  montrer(form.dataset.mode);
+
+  // ── Publier (prend aussi en charge le repli FormData si un navigateur iOS bloque input.files = DataTransfer) ──
+  async function soumettreAvecMemoire() {
+    const fd = new FormData(form);
+    if (fichierVideoMemoire) fd.set('video', fichierVideoMemoire, fichierVideoMemoire.name);
+    if (vignetteFileMemoire) fd.set('vignette', vignetteFileMemoire, vignetteFileMemoire.name);
+    try {
+      const resp = await fetch(form.getAttribute('action') || window.location.href, {
+        method: 'POST',
+        body: fd,
+        credentials: 'same-origin',
+      });
+      if (resp.redirected && resp.url) {
+        window.location.assign(resp.url);
+        return;
+      }
+      const html = await resp.text();
+      document.open(); document.write(html); document.close();
+    } catch (e) {
+      envoi = false; bouton.disabled = false; direVisible();
+      direErreur("Erreur réseau lors de l'envoi de ta vidéo. Vérifie ta connexion, puis réessaie.");
+    }
+  }
+
   form.addEventListener('submit', e => {
     e.preventDefault();
     if (envoi) return;
     direErreur('');
     const partir = () => {
-      const a = audio.files[0];
+      const a = audio ? audio.files[0] : null;
       if (a && a.size > maxAudio * 1048576) {
         montrer('vocal');
         direErreur('Ton vocal pèse ' + enMo(a) + ' Mo ; le maximum est ' + maxAudio + ' Mo.');
         return;
       }
+      fermerStudioCamera();
       envoi = true; bouton.disabled = true; bouton.textContent = 'Envoi en cours…';
-      vignettePrete.catch(() => {}).then(() => form.submit());
+      vignettePrete.catch(() => {}).then(() => {
+        const champActif = (camera.name === 'video') ? camera : galerie;
+        const aFichierDom = champActif && champActif.files && champActif.files.length > 0;
+        if (fichierVideoMemoire && !aFichierDom) {
+          soumettreAvecMemoire();
+        } else {
+          form.submit();
+        }
+      });
     };
-    // Publier pendant l'enregistrement : on ferme le vocal d'abord, il part avec la réponse.
-    if (rec && rec.state === 'recording') { apresVocal = partir; rec.stop(); } else partir();
+    if (recVideo && recVideo.state === 'recording') { apresVideo = partir; arreterEnregistrementVideo(); }
+    else if (rec && rec.state === 'recording') { apresVocal = partir; rec.stop(); }
+    else partir();
   });
 
   // Retour en arrière du navigateur : le bouton redevient utilisable

@@ -150,8 +150,22 @@ _DONNEES = Path('/opt/almanak/data')
 DEPOTS_ROOT = Path(os.environ.get('DEPOTS_ROOT', str(
     _DONNEES / 'depots' if _DONNEES.exists() else BASE_DIR / 'depots')))
 
+# Médias Micro Ouvert : hors de /media/ (public) et hors des releases (durable).
+MICRO_OUVERT_ROOT = Path(os.environ.get('MICRO_OUVERT_ROOT', str(
+    _DONNEES / 'micro_ouvert' if _DONNEES.exists() else BASE_DIR / 'micro_ouvert')))
+if 'test' in _sys.argv and 'MICRO_OUVERT_ROOT' not in os.environ:
+    import tempfile as _tempfile
+    MICRO_OUVERT_ROOT = Path(_tempfile.mkdtemp(prefix='almanak_test_micro_ouvert_'))
+# Diffusion Nginx interne (ex. '/_interne_micro_ouvert/' sur OVH une fois le bloc internal activé).
+MICRO_OUVERT_ACCEL_PREFIX = os.environ.get('MICRO_OUVERT_ACCEL_PREFIX', '')
+# Repli transitoire vers MEDIA_ROOT/qdj/ (désactivé par défaut pour éviter toute dépendance à /media/).
+MICRO_OUVERT_FALLBACK_MEDIA = os.environ.get('MICRO_OUVERT_FALLBACK_MEDIA', '0') == '1'
+
 # Copies vers les voûtes (profiles/voute_depots.py) : coupées pendant les tests.
 VOUTES_ACTIVES = 'test' not in _sys.argv
 
 # Copie des réponses vers la voûte : hors de la requête, sauf pendant les tests.
 VOUTE_EN_ARRIERE_PLAN = 'test' not in _sys.argv
+
+# Interface simplifiée Micro Ouvert / NeoVillage (isolée du site principal par défaut).
+MICRO_OUVERT_UI_SIMPLIFIEE = os.environ.get('MICRO_OUVERT_UI_SIMPLIFIEE', '0') == '1'

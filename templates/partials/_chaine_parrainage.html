@@ -1,0 +1,26 @@
+<ul class="ch-liste">
+  {% for n in enfants %}
+  <li class="ch-noeud">
+    <div class="ch-ligne{% if not n.inscrit %} ch-ligne--attente{% endif %}">
+      <div class="ch-qui">
+        {% if n.inscrit %}
+          <a href="/p/{{ n.username|urlencode }}/" class="ch-nom">{{ n.nom }}</a>{% if n.village %}<span class="ch-village"> — {{ n.village }}</span>{% endif %}
+          <span class="ch-statut ch-statut--ok">inscrit(e)</span>
+        {% else %}
+          <strong class="ch-nom">{{ n.nom }}</strong>{% if n.village %}<span class="ch-village"> — {{ n.village }}</span>{% endif %}
+          <span class="ch-statut ch-statut--wait">invitation en attente</span>
+        {% endif %}
+      </div>
+      {% if not n.inscrit and n.lien %}
+      <div class="ch-actions">
+        <button type="button" class="iv-partager" data-partager-url="{{ n.lien }}" data-partager-nom="{{ n.nom }}" hidden>Partager</button>
+        <button type="button" class="iv-copier" data-copier-url="{{ n.lien }}">Copier le lien</button>
+      </div>
+      {% endif %}
+    </div>
+    {% if n.enfants %}
+      {% include "partials/_chaine_parrainage.html" with enfants=n.enfants %}
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>

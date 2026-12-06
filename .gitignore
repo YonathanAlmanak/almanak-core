@@ -7,5 +7,6 @@ db.sqlite3
 staticfiles/
 media/
 depots/
+micro_ouvert/
 *.log
 .DS_Store

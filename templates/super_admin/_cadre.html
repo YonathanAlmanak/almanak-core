@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Super Admin ({{ env_actif.nom }}) — NeoVillage{% endblock %}
+
+{% block extra_head %}
+<style>
+  .sa-wrap { max-width: 960px; margin: 0 auto; display: grid; gap: 1.1rem; padding-bottom: 2.5rem; }
+  .sa-env {
+    border-radius: 14px; padding: .95rem 1.15rem;
+    display: grid; gap: .3rem; border: 2px solid transparent;
+  }
+  .sa-env--staging { background: #fff7e0; border-color: #d9931a; color: #5c3b00; }
+  .sa-env--prod { background: #fdeaea; border-color: #b92a2a; color: #6e1212; }
+  .sa-env--local { background: #e6f3ec; border-color: #2f6b47; color: #193e28; }
+  .sa-env-ligne { display: flex; flex-wrap: wrap; gap: .5rem .8rem; align-items: center; justify-content: space-between; }
+  .sa-env-badge {
+    display: inline-flex; align-items: center; gap: .4rem;
+    font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    padding: .28rem .75rem; border-radius: 999px; background: rgba(0,0,0,.09);
+  }
+  .sa-env-meta { font-size: .78rem; font-family: ui-monospace, monospace; opacity: .88; }
+  .sa-env-msg { margin: 0; font-size: .84rem; line-height: 1.45; }
+
+  .sa-entete { display: flex; flex-wrap: wrap; gap: .6rem; align-items: baseline; justify-content: space-between; }
+  .sa-titre { margin: 0; font-family: "Fraunces", Georgia, serif; font-size: clamp(1.35rem, 5vw, 1.75rem); font-weight: 600; }
+  .sa-sous { margin: 0; font-size: .86rem; color: var(--ink-soft); }
+
+  .sa-onglets {
+    display: flex; gap: .45rem; overflow-x: auto; padding-bottom: .15rem;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .sa-onglets::-webkit-scrollbar { display: none; }
+  .sa-onglet {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem;
+    border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface);
+    color: var(--ink); font-size: .88rem; font-weight: 600; text-decoration: none; white-space: nowrap;
+  }
+  .sa-onglet--actif { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .sa-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+  @media (min-width: 720px) { .sa-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  .sa-kpi {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: .65rem .75rem; text-align: center;
+  }
+  .sa-kpi strong { display: block; font-family: "Fraunces", Georgia, serif; font-size: 1.25rem; color: var(--ink); line-height: 1.1; }
+  .sa-kpi span { font-size: .73rem; color: var(--ink-soft); display: block; margin-top: .18rem; }
+
+  .sa-lien-unique {
+    background: #1c2a1f; color: #f4f0e4; border-radius: 14px; padding: 1.05rem 1.15rem;
+    border: 2px solid var(--logo-or); display: grid; gap: .5rem;
+  }
+  .sa-lien-unique h2 { margin: 0; font-size: .98rem; color: var(--logo-or); font-family: "Fraunces", Georgia, serif; }
+  .sa-lien-unique p { margin: 0; font-size: .83rem; color: rgba(244,240,228,.88); line-height: 1.45; }
+  .sa-lien-boite {
+    display: flex; gap: .5rem; flex-wrap: wrap; align-items: center;
+    background: rgba(0,0,0,.28); border-radius: 10px; padding: .55rem .75rem;
+  }
+  .sa-lien-boite code {
+    flex: 1; min-width: 180px; font-size: .82rem; word-break: break-all; color: #fff;
+  }
+  .sa-btn-copier {
+    min-height: 40px; padding: 0 .95rem; border-radius: 999px; border: 0;
+    background: var(--logo-or); color: #1c2a1f; font-weight: 700; font-size: .83rem; cursor: pointer;
+  }
+
+  .sa-carte {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+    padding: 1.1rem;
+  }
+  .sa-carte h2 {
+    margin: 0 0 .8rem; font-family: "Fraunces", Georgia, serif; font-size: 1.12rem; font-weight: 600;
+  }
+
+  .sa-pastille {
+    display: inline-flex; align-items: center; padding: .2rem .6rem; border-radius: 999px;
+    font-size: .74rem; font-weight: 600; line-height: 1.2;
+  }
+  .sa-pastille--actif { background: #e3f3e8; color: #1d5a32; }
+  .sa-pastille--attente_c1, .sa-pastille--attente_expire, .sa-pastille--sans_mdp { background: #fdf1d6; color: #7a5200; }
+  .sa-pastille--suspendu { background: #fbe5e5; color: #8b1e1e; }
+  .sa-pastille--neutre { background: var(--bg); color: var(--ink-soft); border: 1px solid var(--line); }
+
+  .sa-champ { display: grid; gap: .28rem; }
+  .sa-champ label { font-size: .83rem; font-weight: 600; color: var(--ink); }
+  .sa-input, .sa-select {
+    width: 100%; min-height: 44px; padding: .5rem .75rem; border-radius: 10px;
+    border: 1.5px solid var(--line); background: var(--bg); color: var(--ink);
+    font: inherit; font-size: 16px;
+  }
+  .sa-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 44px; padding: 0 1.1rem; border-radius: 999px; border: 0;
+    font: 600 .88rem/1 "Work Sans", sans-serif; cursor: pointer; text-decoration: none;
+  }
+  .sa-btn--vert { background: var(--accent); color: #fff; }
+  .sa-btn--contour { background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); }
+  .sa-btn--ambre { background: #b86f14; color: #fff; }
+  .sa-btn--danger { background: #a82828; color: #fff; }
+</style>
+{% block sa_extra_style %}{% endblock %}
+{% endblock %}
+
+{% block content %}
+<div class="sa-wrap">
+  <section class="sa-env {{ env_actif.classe_css }}" role="region" aria-label="Environnement actif">
+    <div class="sa-env-ligne">
+      <span class="sa-env-badge">● {{ env_actif.etiquette }}</span>
+      <span class="sa-env-meta">Hôte : {{ env_actif.hote }} · Base : {{ env_actif.base }}</span>
+    </div>
+    <p class="sa-env-msg">{{ env_actif.message_isolation }}</p>
+  </section>
+
+  <div class="sa-entete">
+    <div>
+      <h1 class="sa-titre">Super Admin · NeoVillage</h1>
+      <p class="sa-sous">Gestion souveraine des comptes, invitations, consentements et audit.</p>
+    </div>
+  </div>
+
+  {% if lien_unique %}
+  <section class="sa-lien-unique" role="status">
+    <h2>🔑 {{ lien_unique.titre }}</h2>
+    <p>{{ lien_unique.avertissement }}</p>
+    <div class="sa-lien-boite">
+      <code id="sa-url-unique">{{ lien_unique.url }}</code>
+      <button type="button" class="sa-btn-copier" data-copier-cible="sa-url-unique">Copier le lien</button>
+    </div>
+  </section>
+  {% endif %}
+
+  <div class="sa-kpis" aria-label="Indicateurs des comptes">
+    <div class="sa-kpi"><strong>{{ kpis.total }}</strong><span>Comptes</span></div>
+    <div class="sa-kpi"><strong>{{ kpis.actifs }}</strong><span>Actifs</span></div>
+    <div class="sa-kpi"><strong>{{ kpis.attente_c1 }}</strong><span>Attente C1</span></div>
+    <div class="sa-kpi"><strong>{{ kpis.suspendus }}</strong><span>Suspendus</span></div>
+    <div class="sa-kpi"><strong>{{ kpis.invitations_ouvertes }}</strong><span>Invitations</span></div>
+    <div class="sa-kpi"><strong>{{ kpis.carte_active }}</strong><span>Sur la carte</span></div>
+  </div>
+
+  <nav class="sa-onglets" aria-label="Sections Super Admin">
+    <a href="/super-admin/" class="sa-onglet {% if onglet_sa == 'comptes' %}sa-onglet--actif{% endif %}">Comptes &amp; membres</a>
+    <a href="/super-admin/invitations/" class="sa-onglet {% if onglet_sa == 'invitations' %}sa-onglet--actif{% endif %}">Invitations</a>
+    <a href="/super-admin/journal/" class="sa-onglet {% if onglet_sa == 'journal' %}sa-onglet--actif{% endif %}">Historique d'audit</a>
+    <a href="/carte/" class="sa-onglet">Carte NeoVillage →</a>
+  </nav>
+
+  {% block sa_contenu %}{% endblock %}
+</div>
+
+<script>
+(function () {
+  document.querySelectorAll('[data-copier-cible]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var el = document.getElementById(btn.getAttribute('data-copier-cible'));
+      if (!el || !navigator.clipboard) return;
+      navigator.clipboard.writeText(el.textContent.trim()).then(function () {
+        var txt = btn.textContent;
+        btn.textContent = 'Copié ✓';
+        setTimeout(function () { btn.textContent = txt; }, 2000);
+      });
+    });
+  });
+})();
+</script>
+{% endblock %}

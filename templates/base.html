@@ -2,7 +2,15 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#2E4A33">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Micro Ouvert">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/apple-touch-icon.png">
   <title>{% block title %}Almanak{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,6 +25,8 @@
       --or-pale: #fdf6e3;
     }
     *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    a, button, input, textarea, select, label { touch-action: manipulation; }
     body {
       margin: 0;
       background: var(--bg);
@@ -26,6 +36,8 @@
       line-height: 1.5;
       position: relative;
       min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: clip;
     }
 
     /* ── Filigrane + grain ── */
@@ -100,8 +112,8 @@
       display: flex;
       align-items: center;
       gap: 0;
-      height: 56px;
-      padding: 0 1.5rem;
+      min-height: calc(56px + env(safe-area-inset-top));
+      padding: env(safe-area-inset-top) max(1.5rem, env(safe-area-inset-right)) 0 max(1.5rem, env(safe-area-inset-left));
     }
     .nav-logo {
       display: flex;
@@ -199,7 +211,7 @@
     .site-content {
       max-width: 940px;
       margin: 0 auto;
-      padding: 2rem 1rem 4rem;
+      padding: 2rem max(1rem, env(safe-area-inset-right)) calc(4rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
     }
 
     /* ── Messages flash ── */
@@ -207,12 +219,26 @@
     .flash { padding: .6rem 1rem; border-radius: 8px; font-size: .88rem; }
     .flash.success { background: var(--accent-soft); color: var(--accent); border: 1px solid #b6d4ba; }
     .flash.error { background: #f9ece0; color: #b96f22; border: 1px solid #e8c99a; }
-    /* Téléphone : le menu passe sur sa propre ligne et glisse, la page ne déborde plus */
+    /* Téléphone & Safari iOS : safe areas, cible tactile >= 44 px, anti-zoom clavier */
     @media (max-width: 760px) {
-      .site-header { flex-wrap: wrap; height: auto; min-height: 0; }
-      .nav-tabs { order: 3; flex: 1 0 100%; width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; margin: 0; }
-      .nav-tab { white-space: nowrap; padding-top: .7rem; padding-bottom: .7rem; }
-      .nav-right { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+      .site-header {
+        flex-wrap: wrap;
+        height: auto;
+        min-height: calc(52px + env(safe-area-inset-top));
+        padding: env(safe-area-inset-top) max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
+      }
+      .nav-logo { margin-right: .75rem; min-height: 44px; }
+      .nav-tabs {
+        order: 3; flex: 1 0 100%; width: 100%; min-width: 0;
+        overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0;
+      }
+      .nav-tabs::-webkit-scrollbar { display: none; }
+      .nav-tab { white-space: nowrap; min-height: 44px; padding: .65rem .85rem; }
+      .nav-tabs--nv { justify-content: space-between; }
+      .nav-tabs--nv .nav-tab { padding: .65rem .35rem; font-size: .82rem; }
+      .nav-right { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; min-width: 0; gap: .6rem; }
+      .nav-cloche, .btn-link { min-height: 44px; display: inline-flex; align-items: center; }
+      input, textarea, select { font-size: 16px; }
     }
   </style>
   {% block extra_head %}{% endblock %}
@@ -220,6 +246,9 @@
 <body>
 
 <header class="site-header">
+  {% if micro_ouvert_ui %}
+  <a href="/questions/" class="nav-logo">NeoVillage</a>
+  {% else %}
   <a href="{% block nav_logo_href %}/{% endblock %}" class="nav-logo">
     <svg viewBox="0 0 100 100" aria-hidden="true">
       <circle class="lg-trait" cx="50" cy="50" r="47" transform="rotate(-90 50 50)"/>
@@ -233,10 +262,17 @@
     </svg>
     Almanak
   </a>
+  {% endif %}
 
   {% block nav_tabs %}
   {% if user.is_authenticated %}
-  <nav class="nav-tabs" aria-label="Navigation principale">
+  <nav class="nav-tabs{% if micro_ouvert_ui %} nav-tabs--nv{% endif %}" aria-label="Navigation principale">
+    {% if micro_ouvert_ui %}
+    <a href="/profil/"    class="nav-tab {% if request.resolver_match.url_name == 'profil'    %}active{% endif %}">Mon Almanak</a>
+    <a href="/questions/" class="nav-tab {% if request.resolver_match.url_name == 'questions' or request.resolver_match.url_name == 'repondre_qdj' or request.resolver_match.url_name == 'poser_question_village' %}active{% endif %}">Micro Ouvert</a>
+    <a href="/inviter/"   class="nav-tab {% if request.resolver_match.url_name == 'inviter'   %}active{% endif %}">Invités</a>
+    <a href="/reglages/"  class="nav-tab {% if request.resolver_match.url_name == 'reglages' or request.resolver_match.url_name == 'mes_droits' %}active{% endif %}">Réglages</a>
+    {% else %}
     <a href="/profil/"    class="nav-tab {% if request.resolver_match.url_name == 'profil'    %}active{% endif %}">Mon Almanak</a>
     {% if not user_profile.is_collaborateur %}
     <a href="/pionniers/" class="nav-tab {% if request.resolver_match.url_name == 'pionniers' %}active{% endif %}">Pionniers</a>
@@ -244,13 +280,12 @@
     <a href="/questions/" class="nav-tab {% if request.resolver_match.url_name == 'questions' or request.resolver_match.url_name == 'repondre_qdj' %}active{% endif %}">Questions</a>
     <a href="/parvis/"    class="nav-tab {% if request.resolver_match.url_name == 'parvis' or request.resolver_match.url_name == 'salon' %}active{% endif %}">Le Parvis</a>
     <a href="/messages/"  class="nav-tab {% if request.resolver_match.url_name == 'messages' or request.resolver_match.url_name == 'conversation'  %}active{% endif %}">Messages</a>
-    {% if not user_profile.is_collaborateur %}
     <a href="/inviter/"   class="nav-tab {% if request.resolver_match.url_name == 'inviter' %}active{% endif %}">Inviter</a>
-    {% endif %}
     {% if user_profile.is_editeur %}
     <a href="/revue/"     class="nav-tab {% if request.resolver_match.url_name == 'revue' or request.resolver_match.url_name == 'revue_tri' or request.resolver_match.url_name == 'revue_contributions' %}active{% endif %}">Revue</a>
     {% endif %}
     <a href="/reglages/"  class="nav-tab {% if request.resolver_match.url_name == 'reglages'  %}active{% endif %}">Réglages</a>
+    {% endif %}
   </nav>
   {% endif %}
   {% endblock %}
@@ -264,16 +299,22 @@
       <span class="nav-badge">{{ nb_notifications }}</span>
       {% endif %}
     </a>
-    {% if user_profile.role == 'superadmin' %}
-    <span class="badge-pionnier badge-superadmin">Superadmin</span>
-    {% elif user_profile.role == 'admin' %}
-    <span class="badge-pionnier badge-admin">Admin</span>
-    {% elif user_profile.role == 'collaborateur' %}
-    <span class="badge-pionnier badge-collaborateur">Collaborateur</span>
+    {% if micro_ouvert_ui %}
+      {% if user.is_superuser or user_profile.is_superadmin %}
+      <a href="/super-admin/" class="nav-superadmin-lien" style="display:inline-flex;align-items:center;min-height:34px;padding:0 .75rem;border-radius:999px;background:#1c2a1f;color:var(--logo-or);border:1.5px solid var(--logo-or);font-size:.76rem;font-weight:700;text-decoration:none;white-space:nowrap;">Super Admin</a>
+      {% endif %}
     {% else %}
-    <span class="badge-pionnier">Pionnier Néovillage</span>
+      {% if user_profile.role == 'superadmin' %}
+      <span class="badge-pionnier badge-superadmin">Superadmin</span>
+      {% elif user_profile.role == 'admin' %}
+      <span class="badge-pionnier badge-admin">Admin</span>
+      {% elif user_profile.role == 'collaborateur' %}
+      <span class="badge-pionnier badge-collaborateur">Collaborateur</span>
+      {% else %}
+      <span class="badge-pionnier">Pionnier Néovillage</span>
+      {% endif %}
+      {% if user_profile.is_editeur %}<span class="badge-pionnier badge-editeur">Éditeur</span>{% endif %}
     {% endif %}
-    {% if user_profile.is_editeur %}<span class="badge-pionnier badge-editeur">Éditeur</span>{% endif %}
     <form method="post" action="/deconnexion/" style="display:inline">
       {% csrf_token %}
       <button type="submit" class="btn-link">Déconnexion</button>
@@ -281,7 +322,8 @@
   </div>
   {% else %}
   <div class="nav-right">
-    <a href="/connexion/" class="btn-link">Connexion</a>
+    {% if micro_ouvert_ui %}<a href="/inscription/" class="btn-link" style="color:var(--accent);font-weight:600;">S'inscrire</a>{% endif %}
+    <a href="/connexion/{% if request.path != '/connexion/' %}?next={{ request.get_full_path|urlencode }}{% endif %}" class="btn-link">Connexion</a>
   </div>
   {% endif %}
   {% endblock %}
@@ -299,5 +341,18 @@
 </main>
 
   {% block extra_scripts %}{% endblock %}
+  <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
+        .then(function (reg) {
+          document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') reg.update().catch(function () {});
+          });
+        })
+        .catch(function () {});
+    });
+  }
+  </script>
 </body>
 </html>

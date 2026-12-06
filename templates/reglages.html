@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Réglages — Almanak{% endblock %}
+{% block title %}Réglages — {% if micro_ouvert_ui %}NeoVillage{% else %}Almanak{% endif %}{% endblock %}
 
 {% block extra_head %}
 <style>
@@ -178,11 +178,16 @@
 
   <!-- Navigation latérale -->
   <nav class="reglages-nav" aria-label="Sections des réglages">
-    {% if not user_profile.is_collaborateur %}<a href="/reglages/?section=ma_voute" class="reglages-nav-item {% if section_active == 'ma_voute' %}active{% endif %}">Ma voûte</a>{% endif %}
-    <a href="/reglages/?section=agence" class="reglages-nav-item {% if section_active == 'agence' %}active{% endif %}">Profil d'artiste</a>
-    {% if not user_profile.is_collaborateur %}<a href="/reglages/?section=widgets" class="reglages-nav-item {% if section_active == 'widgets' %}active{% endif %}">Mes widgets</a>{% endif %}
+    {% if not micro_ouvert_ui %}
+      {% if not user_profile.is_collaborateur %}<a href="/reglages/?section=ma_voute" class="reglages-nav-item {% if section_active == 'ma_voute' %}active{% endif %}">Ma voûte</a>{% endif %}
+      <a href="/reglages/?section=agence" class="reglages-nav-item {% if section_active == 'agence' %}active{% endif %}">Profil d'artiste</a>
+      {% if not user_profile.is_collaborateur %}<a href="/reglages/?section=widgets" class="reglages-nav-item {% if section_active == 'widgets' %}active{% endif %}">Mes widgets</a>{% endif %}
+    {% endif %}
     <a href="/reglages/?section=motdepasse" class="reglages-nav-item {% if section_active == 'motdepasse' %}active{% endif %}">Mot de passe</a>
-    <a href="/mes-droits/" class="reglages-nav-item" style="color:var(--ink-soft);font-size:.82rem;">Mes droits →</a>
+    <a href="/mes-droits/" class="reglages-nav-item" style="color:var(--ink-soft);font-size:.82rem;">{% if micro_ouvert_ui %}Mes droits &amp; données{% else %}Mes droits →{% endif %}</a>
+    {% if user.is_superuser or user_profile.is_superadmin %}
+    <a href="/super-admin/" class="reglages-nav-item" style="color:var(--accent);font-weight:600;">⚙ Super Admin →</a>
+    {% endif %}
   </nav>
 
   <!-- Panneau Ma voûte -->

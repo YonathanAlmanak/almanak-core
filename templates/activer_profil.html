@@ -1,0 +1,170 @@
+{% extends "auth/_carte.html" %}
+{% block title %}Activer mon profil — {% if micro_ouvert_ui %}NeoVillage{% else %}Almanak{% endif %}{% endblock %}
+
+{% block carte %}
+{% if deja_connecte %}
+  <h1 class="login-title">Un autre compte est connecté</h1>
+  <p class="login-text">
+    Ce navigateur est connecté au compte de <strong>{{ deja_connecte }}</strong>.
+    Pour activer le profil de <strong>{{ prenom_cible }}</strong> sans mêler les sessions, déconnecte-toi d'abord ou ouvre ce lien en navigation privée.
+  </p>
+  <form method="post" action="/deconnexion/">
+    {% csrf_token %}
+    <button type="submit" class="btn-submit">Me déconnecter</button>
+  </form>
+{% elif deja_utilise %}
+  <h1 class="login-title">Ce lien d'activation a déjà servi</h1>
+  <p class="login-text">
+    Ce lien à usage unique a déjà été utilisé pour activer ce profil. Tu peux maintenant te connecter avec le mot de passe que tu as choisi.
+  </p>
+  <a href="/connexion/" class="btn-submit" style="display:block;text-decoration:none;">Se connecter</a>
+{% elif expire %}
+  <h1 class="login-title">Ce lien d'activation est expiré</h1>
+  <p class="login-text">
+    Pour ta sécurité, chaque lien individuel d'activation est limité dans le temps. Demande un nouveau lien à l'équipe de NeoVillage.
+  </p>
+  <a href="/connexion/" class="btn-submit" style="display:block;text-decoration:none;">Retour à la connexion</a>
+{% else %}
+  <div class="login-ok" role="status">
+    ✦ Profil préparé pour <strong>{{ prenom_cible }}</strong>{% if village_cible %} — {{ village_cible }}{% endif %}
+    {% if est_demo %}<br><small style="opacity:.85;">(Compte de démonstration technique C1)</small>{% endif %}
+  </div>
+
+  <p class="login-tagline" style="text-align:left;margin-bottom:.9rem;">
+    <strong>Le village prend la parole.</strong> Choisis ton mot de passe personnel et décide librement si tu souhaites publier tes contributions sur ta page publique NeoVillage.
+  </p>
+
+  {% if contributions_privees %}
+  <div style="margin:0 0 1.1rem;padding:.85rem .95rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);text-align:left;">
+    <div style="font-size:.82rem;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.03em;margin-bottom:.45rem;">
+      🔒 {{ contributions_privees|length }} vidéo{% if contributions_privees|length > 1 %}s{% endif %} conservée{% if contributions_privees|length > 1 %}s{% endif %} en privé
+    </div>
+    <p style="margin:0 0 .6rem;font-size:.8rem;color:var(--ink-soft);line-height:1.45;">
+      Conformément à notre politique de confidentialité, tes contributions enregistrées précédemment sont actuellement <strong>privées</strong> : personne d'autre ne peut les voir tant que tu ne donnes pas ton accord explicite ci-dessous.
+    </p>
+    <ul style="margin:0;padding-left:1.05rem;font-size:.83rem;color:var(--ink);line-height:1.45;display:grid;gap:.4rem;">
+      {% for rep in contributions_privees %}
+      <li>
+        <strong>{{ rep.question_texte }}</strong>{% if rep.duree_texte %} <span style="color:var(--ink-soft);">({{ rep.duree_texte }})</span>{% endif %}
+        {% if rep.citation %}<div style="color:var(--ink-soft);font-style:italic;">« {{ rep.citation }} »</div>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <div class="login-form">
+    {% if erreur %}
+    <div class="login-error" role="alert">{{ erreur }}</div>
+    {% endif %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+
+      <label>Prénom <span style="font-weight:400;opacity:.8">(affiché publiquement)</span>
+        <input type="text" name="prenom" value="{{ valeurs.prenom|default:'' }}" maxlength="60"
+               required autocomplete="given-name">
+      </label>
+
+      <label>Nom complet <span style="font-weight:400;opacity:.8">(facultatif, reste privé)</span>
+        <input type="text" name="nom_complet" value="{{ valeurs.nom_complet|default:'' }}" maxlength="120"
+               autocomplete="name" placeholder="Facultatif">
+      </label>
+
+      <label>Village ou ville d'attache
+        <input type="text" name="village" value="{{ valeurs.village|default:'' }}" maxlength="100"
+               autocomplete="address-level2" placeholder="Ex. : Sainte-Émélie-de-l'Énergie">
+      </label>
+
+      <label>Adresse courriel <span style="font-weight:400;opacity:.8">(facultatif, recommandée)</span>
+        <input type="email" name="courriel" value="{{ valeurs.courriel|default:'' }}" maxlength="254"
+               autocomplete="email" autocapitalize="none" autocorrect="off" placeholder="toi@exemple.ca">
+      </label>
+
+      <label>Qui suis-je? <span style="font-weight:400;opacity:.8">(facultatif, 600 car. max)</span>
+        <textarea name="qui_suis_je" maxlength="600" rows="3"
+                  style="width:100%;padding:.65rem .8rem;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:max(16px,.95rem);line-height:1.45;resize:vertical;"
+                  placeholder="Quelques mots pour te présenter au néovillage…">{{ valeurs.qui_suis_je|default:'' }}</textarea>
+      </label>
+
+      <label class="champ-mdp">Choisis ton mot de passe <span style="font-weight:400;opacity:.8">(10 caractères min.)</span>
+        <input type="password" name="password" required minlength="10" autocomplete="new-password"
+               placeholder="Au moins 10 caractères">
+        <button type="button" class="btn-voir" aria-pressed="false">Afficher</button>
+      </label>
+
+      <label class="champ-mdp">Confirme ton mot de passe
+        <input type="password" name="password_confirm" required minlength="10" autocomplete="new-password"
+               placeholder="Répète ton mot de passe">
+      </label>
+
+      <div style="margin:1.05rem 0 1.2rem;padding:.85rem .95rem;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);text-align:left;display:grid;gap:.8rem;">
+        <div style="font-size:.82rem;font-weight:700;color:var(--ink);">
+          Conditions de publication sur ta page publique ({{ consentement_version }})
+        </div>
+
+        <label for="id_consentement_publication" style="display:flex;gap:.65rem;align-items:flex-start;margin:0;color:var(--ink);font-size:.87rem;line-height:1.45;cursor:pointer;">
+          <input type="checkbox" id="id_consentement_publication" name="consentement_publication" value="1"
+                 {% if valeurs.consentement_publication %}checked{% endif %}
+                 style="width:20px;height:20px;min-height:20px;margin:.1rem 0 0;flex-shrink:0;accent-color:var(--accent);">
+          <span>
+            <strong style="font-weight:600;">{{ consentement_texte }}</strong>
+            <small style="display:block;margin-top:.22rem;color:var(--ink-soft);font-size:.77rem;line-height:1.4;">
+              Facultatif pour activer ton compte. Un accord antérieur sur l'accueil ne remplace pas ce consentement. Tu peux consulter ou retirer cette autorisation à tout moment dans Réglages → Mes droits &amp; données.
+            </small>
+          </span>
+        </label>
+
+        {% if contributions_privees %}
+        <label for="id_publier_videos_importees" style="display:flex;gap:.65rem;align-items:flex-start;margin:0;padding-top:.65rem;border-top:1px solid var(--line);color:var(--ink);font-size:.86rem;line-height:1.45;cursor:pointer;">
+          <input type="checkbox" id="id_publier_videos_importees" name="publier_videos_importees" value="1"
+                 {% if valeurs.publier_videos_importees %}checked{% endif %}
+                 style="width:20px;height:20px;min-height:20px;margin:.1rem 0 0;flex-shrink:0;accent-color:var(--accent);">
+          <span>
+            <strong style="font-weight:600;">Rendre visible{% if contributions_privees|length > 1 %}s{% endif %} ma/mes {{ contributions_privees|length }} vidéo{% if contributions_privees|length > 1 %}s{% endif %} existante{% if contributions_privees|length > 1 %}s{% endif %} sur mon profil public et dans Micro Ouvert</strong>
+            <small style="display:block;margin-top:.2rem;color:var(--ink-soft);font-size:.77rem;line-height:1.4;">
+              Nécessite la case de consentement ci-dessus. Si tu laisses cette case décochée, tes vidéos restent privées (visibles par toi seulement).
+            </small>
+          </span>
+        </label>
+        {% endif %}
+        <label for="id_consent_carte" style="display:flex;gap:.65rem;align-items:flex-start;margin:0;padding-top:.65rem;border-top:1px solid var(--line);color:var(--ink);font-size:.86rem;line-height:1.45;cursor:pointer;">
+          <input type="checkbox" id="id_consent_carte" name="consent_carte" value="1"
+                 {% if valeurs.consent_carte %}checked{% endif %}
+                 style="width:20px;height:20px;min-height:20px;margin:.1rem 0 0;flex-shrink:0;accent-color:var(--accent);">
+          <span>
+            <strong style="font-weight:600;">Afficher ma fiche publique à l'échelle de mon village sur la carte interactive NeoVillage</strong>
+            <small style="display:block;margin-top:.2rem;color:var(--ink-soft);font-size:.77rem;line-height:1.4;">
+              Facultatif — Seul le centre de ton village est utilisé, jamais une adresse personnelle.
+            </small>
+          </span>
+        </label>
+      </div>
+
+      <button type="submit" class="btn-submit" style="background:var(--accent);">Activer mon profil</button>
+    </form>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{{ block.super }}
+{% include "partials/_autocomplete_village.html" %}
+<script>
+(function () {
+  var cPub = document.getElementById('id_consentement_publication');
+  var cVid = document.getElementById('id_publier_videos_importees');
+  if (cPub && cVid) {
+    cPub.addEventListener('change', function () {
+      if (!cPub.checked) cVid.checked = false;
+    });
+  }
+  var f = document.querySelector('.login-form form');
+  if (f) {
+    f.addEventListener('submit', function () {
+      var b = this.querySelector('.btn-submit');
+      setTimeout(function () { b.disabled = true; b.textContent = 'Activation…'; }, 0);
+    });
+  }
+})();
+</script>
+{% endblock %}

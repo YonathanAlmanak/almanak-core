@@ -65,3 +65,60 @@ class SalonAdmin(admin.ModelAdmin):
 class MessageSalonAdmin(admin.ModelAdmin):
     list_display = ("salon", "auteur", "created")
     list_filter = ("salon",)
+
+
+from .models import (  # noqa: E402
+    ConsentementPublication,
+    JetonActivationProfil,
+    JournalActionAdmin,
+    QuestionVillage,
+)
+
+
+@admin.register(ConsentementPublication)
+class ConsentementPublicationAdmin(admin.ModelAdmin):
+    list_display = ("user", "identite_membre", "accorde", "version", "source", "created")
+    list_filter = ("accorde", "version", "source")
+    search_fields = ("user__username", "user__email", "identite_membre")
+    readonly_fields = ("user", "identite_membre", "accorde", "version", "texte_consentement", "source", "created")
+
+
+@admin.register(QuestionVillage)
+class QuestionVillageAdmin(admin.ModelAdmin):
+    list_display = ("slug", "phrase_cle", "texte", "auteur", "source_phrase_cle", "publie", "created")
+    list_filter = ("publie", "source_phrase_cle")
+    search_fields = ("slug", "texte", "phrase_cle", "auteur__username")
+
+
+@admin.register(JetonActivationProfil)
+class JetonActivationProfilAdmin(admin.ModelAdmin):
+    list_display = ("user", "source_participant_cle", "statut_correspondance", "expire_le", "utilise_le", "created")
+    list_filter = ("statut_correspondance", "utilise_le")
+    search_fields = ("user__username", "user__first_name", "source_participant_cle", "notes_validation")
+    readonly_fields = ("jeton_hash", "created", "utilise_le")
+
+
+@admin.register(JournalActionAdmin)
+class JournalActionAdminDjango(admin.ModelAdmin):
+    list_display = ("created", "environnement", "acteur_username", "action", "cible_username", "resume")
+    list_filter = ("environnement", "action")
+    search_fields = ("acteur_username", "cible_username", "resume")
+    readonly_fields = (
+        "acteur",
+        "acteur_username",
+        "cible_user",
+        "cible_username",
+        "action",
+        "environnement",
+        "hote",
+        "resume",
+        "details",
+        "created",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+

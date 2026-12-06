@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#2E4A33">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Micro Ouvert">
+  <title>Hors connexion — Micro Ouvert</title>
+  <style>
+    :root {
+      --ink: #232620;
+      --ink-soft: #5b5c4f;
+      --bg: #efece0;
+      --surface: #f9f7ee;
+      --line: #d9d2ba;
+      --accent: #2E4A33;
+      --or: #E1A43B;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(1.5rem + env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Work Sans", system-ui, sans-serif;
+    }
+    .carte {
+      width: 100%;
+      max-width: 390px;
+      padding: 2rem 1.5rem;
+      border: 1px solid var(--line);
+      border-top: 3px solid var(--or);
+      border-radius: 16px;
+      background: var(--surface);
+      text-align: center;
+    }
+    img { width: 64px; height: 64px; border-radius: 14px; margin-bottom: 1rem; }
+    h1 { margin: 0 0 .6rem; font-size: 1.4rem; line-height: 1.2; color: var(--accent); }
+    p { margin: 0 0 1.5rem; color: var(--ink-soft); font-size: .95rem; line-height: 1.55; }
+    button {
+      width: 100%;
+      min-height: 48px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font: 600 1rem/1 inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+  </style>
+</head>
+<body>
+  <main class="carte">
+    <img src="/apple-touch-icon.png" alt="Micro Ouvert">
+    <h1>Tu es hors connexion</h1>
+    <p>Micro Ouvert a besoin du réseau pour afficher les voix du village et envoyer tes réponses en toute sécurité.</p>
+    <button type="button" onclick="window.location.reload()">Réessayer</button>
+  </main>
+</body>
+</html>

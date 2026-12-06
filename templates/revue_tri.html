@@ -59,6 +59,8 @@
 
 <form id="jeton" style="display:none">{% csrf_token %}</form>
 {{ cartes|json_script:"cartes-data" }}
+{{ semaine|json_script:"semaine-data" }}
+{{ rubrique|json_script:"rubrique-data" }}
 {% endblock %}
 
 {% block extra_scripts %}
@@ -66,35 +68,71 @@
 (function () {
   var cartes = JSON.parse(document.getElementById("cartes-data").textContent);
   var total = {{ total }};
-  var semaine = "{{ semaine }}";
-  var rubrique = "{{ rubrique }}";
+  var semaine = JSON.parse(document.getElementById("semaine-data").textContent);
+  var rubrique = JSON.parse(document.getElementById("rubrique-data").textContent);
   var csrf = document.querySelector("#jeton [name=csrfmiddlewaretoken]").value;
   var pile = document.getElementById("pile");
   var historique = [];   // décisions de la séance, pour « annuler »
   var occupe = false;
 
-  function esc(s) { var d = document.createElement("div"); d.textContent = s || ""; return d.innerHTML; }
+  function urlSure(u) {
+    if (typeof u !== "string" || !u || /[\x00-\x20]/.test(u)) return "";
+    try {
+      var parsed = new URL(u);
+      return (parsed.protocol === "http:" || parsed.protocol === "https:") ? parsed.href : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function creerNoeud(tag, cls, texte) {
+    var el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (texte !== undefined) el.textContent = texte;
+    return el;
+  }
 
   function fabriquer(c, dessous) {
-    var el = document.createElement("article");
-    el.className = "tr-carte" + (dessous ? " dessous" : "");
-    el.innerHTML =
-      '<span class="tr-tampon oui">GARDER</span><span class="tr-tampon non">ÉCARTER</span><span class="tr-tampon dep">DÉPÊCHE</span>' +
-      '<div class="tr-groupe">' + esc(c.groupe) + '</div>' +
-      '<h2>' + esc(c.titre) + '</h2>' +
-      '<div class="tr-meta">' + esc(c.emetteur) + (c.village && c.village !== c.emetteur ? ' · ' + esc(c.village) : '') +
-        (c.date ? ' · ' + esc(c.date) : '') + ' · ' + esc(c.source) + '</div>' +
-      (c.extrait ? '<p class="tr-extrait">' + esc(c.extrait) + '</p>' : '<p class="tr-extrait"></p>') +
-      '<a class="tr-original" href="' + esc(c.url) + '" target="_blank" rel="noopener">Lire l\'original ↗</a>';
+    var el = creerNoeud("article", "tr-carte" + (dessous ? " dessous" : ""));
+    el.appendChild(creerNoeud("span", "tr-tampon oui", "GARDER"));
+    el.appendChild(creerNoeud("span", "tr-tampon non", "ÉCARTER"));
+    el.appendChild(creerNoeud("span", "tr-tampon dep", "DÉPÊCHE"));
+    el.appendChild(creerNoeud("div", "tr-groupe", c.groupe || ""));
+    el.appendChild(creerNoeud("h2", "", c.titre || ""));
+    var meta = (c.emetteur || "") +
+      (c.village && c.village !== c.emetteur ? " · " + c.village : "") +
+      (c.date ? " · " + c.date : "") +
+      " · " + (c.source || "");
+    el.appendChild(creerNoeud("div", "tr-meta", meta));
+    el.appendChild(creerNoeud("p", "tr-extrait", c.extrait || ""));
+    var href = urlSure(c.url);
+    if (href) {
+      var a = creerNoeud("a", "tr-original", "Lire l'original ↗");
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      el.appendChild(a);
+    }
     return el;
   }
 
   function afficher() {
-    pile.innerHTML = "";
+    pile.textContent = "";
     if (!cartes.length) {
-      pile.innerHTML = '<div class="tr-fin">' + (total > 0
-        ? 'Lot terminé. <a href="/revue/tri/?rubrique=' + rubrique + '">Charger la suite</a>'
-        : 'Tout est trié. <a href="/revue/?rubrique=' + rubrique + '">Écrire les résumés de la semaine →</a>') + '</div>';
+      var fin = creerNoeud("div", "tr-fin");
+      var q = encodeURIComponent(rubrique);
+      if (total > 0) {
+        fin.appendChild(document.createTextNode("Lot terminé. "));
+        var aSuite = creerNoeud("a", "", "Charger la suite");
+        aSuite.href = "/revue/tri/?rubrique=" + q;
+        fin.appendChild(aSuite);
+      } else {
+        fin.appendChild(document.createTextNode("Tout est trié. "));
+        var aRevue = creerNoeud("a", "", "Écrire les résumés de la semaine →");
+        aRevue.href = "/revue/?rubrique=" + q;
+        fin.appendChild(aRevue);
+      }
+      pile.appendChild(fin);
       return;
     }
     if (cartes[1]) pile.appendChild(fabriquer(cartes[1], true));

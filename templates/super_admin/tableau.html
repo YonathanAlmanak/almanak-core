@@ -1,0 +1,75 @@
+{% extends "super_admin/_cadre.html" %}
+
+{% block sa_extra_style %}
+<style>
+  .sa-recherche { display: grid; gap: .65rem; grid-template-columns: 1fr; }
+  @media (min-width: 680px) { .sa-recherche { grid-template-columns: 1fr 210px auto; align-items: end; } }
+  .sa-liste-membres { display: grid; gap: .65rem; margin-top: .95rem; }
+  .sa-membre {
+    display: grid; gap: .55rem; padding: .9rem 1rem; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--bg);
+    text-decoration: none; color: inherit;
+  }
+  .sa-membre:hover { border-color: var(--accent); }
+  .sa-membre-haut { display: flex; flex-wrap: wrap; gap: .45rem; justify-content: space-between; align-items: center; }
+  .sa-membre-nom { font-family: "Fraunces", Georgia, serif; font-size: 1.04rem; font-weight: 600; color: var(--ink); }
+  .sa-membre-id { font-size: .8rem; color: var(--ink-soft); font-family: ui-monospace, monospace; }
+  .sa-membre-badges { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+  .sa-membre-bas { display: flex; flex-wrap: wrap; gap: .45rem .9rem; font-size: .8rem; color: var(--ink-soft); justify-content: space-between; }
+</style>
+{% endblock %}
+
+{% block sa_contenu %}
+<section class="sa-carte" aria-labelledby="sa-comptes-titre">
+  <h2 id="sa-comptes-titre">Comptes Micro Ouvert ({{ nb_resultats }})</h2>
+  <form method="get" action="/super-admin/" class="sa-recherche">
+    <div class="sa-champ">
+      <label for="id_q">Rechercher par nom, identifiant, courriel ou village</label>
+      <input type="search" id="id_q" name="q" class="sa-input" value="{{ q }}" placeholder="Ex. : Jonathan, @demo, courriel, Sainte-Émélie…">
+    </div>
+    <div class="sa-champ">
+      <label for="id_statut">Filtrer par statut</label>
+      <select id="id_statut" name="statut" class="sa-select">
+        <option value="tous" {% if filtre_statut == 'tous' %}selected{% endif %}>Tous les comptes</option>
+        <option value="actifs" {% if filtre_statut == 'actifs' %}selected{% endif %}>Actifs</option>
+        <option value="attente_c1" {% if filtre_statut == 'attente_c1' %}selected{% endif %}>En attente C1</option>
+        <option value="suspendus" {% if filtre_statut == 'suspendus' %}selected{% endif %}>Suspendus</option>
+        <option value="carte" {% if filtre_statut == 'carte' %}selected{% endif %}>Présents sur la carte</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:.45rem;">
+      <button type="submit" class="sa-btn sa-btn--vert" style="width:100%;">Filtrer</button>
+      {% if q or filtre_statut != 'tous' %}
+      <a href="/super-admin/" class="sa-btn sa-btn--contour">Réinitialiser</a>
+      {% endif %}
+    </div>
+  </form>
+
+  <div class="sa-liste-membres">
+    {% for m in lignes %}
+    <a href="/super-admin/membres/{{ m.user.pk }}/" class="sa-membre">
+      <div class="sa-membre-haut">
+        <div>
+          <span class="sa-membre-nom">{{ m.identite }}</span>
+          <span class="sa-membre-id">@{{ m.user.username }}</span>
+        </div>
+        <div class="sa-membre-badges">
+          <span class="sa-pastille sa-pastille--{{ m.code_statut }}">{{ m.libelle_statut }}</span>
+          <span class="sa-pastille sa-pastille--neutre">{{ m.role }}</span>
+        </div>
+      </div>
+      <div class="sa-membre-bas">
+        <span>{% if m.user.email %}✉ {{ m.user.email }}{% else %}Sans courriel{% endif %}</span>
+        <span>
+          {% if m.consent_pub_actif %}✓ Consentement pub{% else %}🔒 Sans consentement pub{% endif %}
+          · {% if m.consent_carte_actif %}📍 Carte oui{% else %}Carte non{% endif %}
+          · {{ m.nb_contributions }} contribution{% if m.nb_contributions != 1 %}s{% endif %} ({{ m.nb_videos_publiques }} vidéo{% if m.nb_videos_publiques != 1 %}s{% endif %} pub.)
+        </span>
+      </div>
+    </a>
+    {% empty %}
+    <p style="margin:.8rem 0 0;color:var(--ink-soft);font-size:.9rem;">Aucun compte ne correspond à cette recherche.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
