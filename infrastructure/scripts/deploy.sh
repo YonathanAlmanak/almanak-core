@@ -1,7 +1,9 @@
 #!/bin/bash
 # Déploiement sur /opt/almanak — à lancer en tant que root
+# Usage : bash deploy.sh [branche]  (défaut : branche par défaut du dépôt)
 set -e
 
+BRANCH="${1:-}"
 ENV_FILE="/etc/almanak/almanak.env"
 APP_DIR="/opt/almanak"
 VENV="$APP_DIR/venv"
@@ -19,7 +21,11 @@ else
 fi
 
 echo "==> Clonage dans $RELEASE"
-git clone --depth 1 "$REPO" "$RELEASE"
+if [ -n "$BRANCH" ]; then
+  git clone --depth 1 --branch "$BRANCH" "$REPO" "$RELEASE"
+else
+  git clone --depth 1 "$REPO" "$RELEASE"
+fi
 
 echo "==> Dossier media persistant"
 MEDIA_DIR="$APP_DIR/data/media"
