@@ -35,6 +35,10 @@ chown -R almanak:almanak "$MEDIA_DIR"
 mkdir -p "$APP_DIR/data/depots"
 chown -R almanak:almanak "$APP_DIR/data/depots"
 chmod 750 "$APP_DIR/data/depots"
+# Médias privés du Micro Ouvert : servis seulement par Django, jamais par nginx
+mkdir -p "$APP_DIR/data/micro_ouvert"
+chown -R almanak:almanak "$APP_DIR/data/micro_ouvert"
+chmod 750 "$APP_DIR/data/micro_ouvert"
 ln -sfn "$MEDIA_DIR" "$RELEASE/media"
 
 echo "==> Installation des dépendances"
