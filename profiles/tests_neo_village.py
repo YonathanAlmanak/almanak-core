@@ -375,7 +375,7 @@ class InterfaceSimplifieeEtIsolationTest(TestCase):
         r_profil = self.client.get("/profil/")
         self.assertEqual(r_profil.status_code, 200)
         # En-tête NeoVillage sans logo SVG Almanak
-        self.assertContains(r_profil, '<a href="/questions/" class="nav-logo">NeoVillage</a>')
+        self.assertContains(r_profil, '<a href="/questions/" class="nav-logo nav-logo--nv">Néovillage</a>')
         self.assertNotContains(r_profil, "Neo Village")
         self.assertNotContains(r_profil, 'class="lg-trait"')
         # Exactement les 4 entrées de navigation attendues

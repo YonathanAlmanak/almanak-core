@@ -6,7 +6,7 @@
 {% block extra_head %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IM+Fell+English+SC&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
     --ink: #232620;
@@ -70,6 +70,14 @@
     font-size: 1.5rem;
     color: var(--ink);
     letter-spacing: .02em;
+  }
+
+  /* Néovillage : même police que l'accueil de neovillage.org */
+  .login-brand-name--nv {
+    font-family: "IM Fell English SC", Georgia, serif;
+    font-weight: 400;
+    font-size: 2rem;
+    letter-spacing: .04em;
   }
 
   .login-tagline {
@@ -189,7 +197,7 @@
         <circle class="lg-or"    cx="50"    cy="70.5"  r="9.75" transform="rotate(-90 50 70.5)"/>
       </svg>
       {% endif %}
-      <span class="login-brand-name">{% if micro_ouvert_ui %}NeoVillage{% else %}Almanak{% endif %}</span>
+      <span class="login-brand-name{% if micro_ouvert_ui %} login-brand-name--nv{% endif %}">{% if micro_ouvert_ui %}Néovillage{% else %}Almanak{% endif %}</span>
     </a>
 
     {% block carte %}{% endblock %}
