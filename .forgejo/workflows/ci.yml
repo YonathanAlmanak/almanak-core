@@ -24,8 +24,18 @@ jobs:
           .outils/bin/pip install --quiet uv
           .outils/bin/uv venv --quiet --python 3.12 .venv
           .outils/bin/uv pip install --quiet --python .venv/bin/python -r requirements.txt pgserver
+      - name: ffmpeg et ffprobe (vérification des vidéos et vocaux du Micro Ouvert)
+        # Le runner n'a pas ffmpeg ; sans lui, les médias sont refusés (échec fermé) et
+        # les tests du Micro Ouvert échouent. On prend une version statique, hors du runner.
+        run: |
+          if ! command -v ffprobe >/dev/null; then
+            python3 -c "import urllib.request; urllib.request.urlretrieve('https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz', '/tmp/ffmpeg.tar.xz')"
+            mkdir -p .outils/ffmpeg
+            tar -xJf /tmp/ffmpeg.tar.xz -C .outils/ffmpeg --strip-components=1 --wildcards '*/ffmpeg' '*/ffprobe'
+          fi
       - name: Tests (Django, PostgreSQL 16 temporaire)
         run: |
+          export PATH="$PWD/.outils/ffmpeg:$PATH"
           PGDATA="$(mktemp -d)"
           .venv/bin/python -c "import pgserver, sys; pgserver.get_server(sys.argv[1], cleanup_mode=None)" "$PGDATA"
           export DB_HOST="$PGDATA" DB_NAME=postgres DB_USER=postgres DB_PASSWORD=
