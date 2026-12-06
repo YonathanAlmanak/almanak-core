@@ -821,23 +821,24 @@ class ExperienceVideoExclusiveTest(TestCase):
         self.assertContains(r_mur, "Le café partagé au marché.")
         self.assertContains(r_mur, "Les rivières.")
 
-        # Sur /questions/repondre/ : seule la vidéo est proposée (aucune option vocal/texte)
+        # Sur /questions/repondre/ : la vidéo d'abord, le vocal en second choix
+        # (sélecteur Vidéo/Vocal ajouté le 2026-12-06, dd0b2f3) ; jamais de texte seul.
         r_form = self.client.get("/questions/repondre/?q=medaille")
         self.assertEqual(r_form.status_code, 200)
         self.assertContains(r_form, "Me filmer (environ 1 min)")
         self.assertContains(r_form, 'capture="user"')
-        for masque in ('data-panneau="vocal"', 'data-panneau="texte"', 'id="rec-btn"',
-                       'name="audio"', 'name="corps"', 'class="rp-choix"'):
+        self.assertContains(r_form, 'data-panneau="vocal"')
+        for masque in ('data-panneau="texte"', 'name="corps"'):
             self.assertNotContains(r_form, masque)
 
-        # Envoi texte seul sans vidéo refusé proprement en mode vidéo exclusif
+        # Envoi texte seul, sans vidéo ni vocal : refusé proprement
         r_sans_video = self.client.post("/questions/repondre/", {
             "question_id": "medaille",
             "corps": "Texte seul",
             "consent_profil": "1",
         })
         self.assertEqual(r_sans_video.status_code, 200)
-        self.assertContains(r_sans_video, "courte vidéo")
+        self.assertContains(r_sans_video, "Filme une vidéo ou enregistre ta voix")
         self.assertFalse(ReponseQDJ.objects.filter(user=self.membre, question_id="medaille").exists())
 
         # Publication d'une vraie vidéo MP4 et lecture Range 206

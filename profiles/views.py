@@ -1613,37 +1613,57 @@ def api_micro_reagir(request):
 
 
 def api_micro_ouvert_accueil(request):
-    """Réponses publiques pour l'accueil Néovillage — CORS ouvert, cache 5 min."""
+    """Réponses publiques pour l'accueil Néovillage — CORS ouvert, cache 5 min.
+
+    Source unique : remplace les données statiques de visages.js.
+    Retourne aussi la liste des questions pour les onglets du Micro Ouvert.
+    """
+    from profiles.models import QUESTIONS_QDJ
+
     vedette = QuestionVedette.objects.filter(active=True).first()
     reponses = (
         ReponseQDJ.objects
         .filter(publie=True, consent_accueil=True)
         .select_related('user__profile')
-        .order_by('-created')[:30]
+        .order_by('-created')[:50]
     )
     data = []
     for rep in reponses:
         p = rep.user.profile
+        nom = p.nom_artiste or rep.user.first_name or rep.user.username
         item = {
+            'id': f"{rep.user.username}-{rep.question_id}",
             'username': rep.user.username,
-            'nom': p.nom_artiste or rep.user.first_name or rep.user.username,
+            'nom': nom,
             'village': p.village,
+            'signature': f"{nom}, de {p.village}" if p.village else nom,
             'question': rep.question_texte,
             'question_id': rep.question_id,
             'citation': rep.extrait(),
+            'texte': rep.corps,
             'type': rep.type_reponse(),
             'lien_profil': f'https://almanak.neovillage.org/p/{rep.user.username}/',
+            'lat': p.lat,
+            'lon': p.lon,
         }
         if rep.audio:
             item['audio_url'] = request.build_absolute_uri(rep.audio.url)
         if rep.video:
             item['video_url'] = request.build_absolute_uri(rep.video.url)
+        if rep.thumbnail:
+            item['thumbnail_url'] = request.build_absolute_uri(rep.thumbnail.url)
         if p.photo:
             item['photo_url'] = request.build_absolute_uri(p.photo.url)
         data.append(item)
 
+    questions = [
+        {'id': q['id'], 'texte': q['texte']}
+        for q in QUESTIONS_QDJ
+    ]
+
     resp = JsonResponse({
         'question_vedette': vedette.question_texte if vedette else None,
+        'questions': questions,
         'reponses': data,
     }, json_dumps_params={'ensure_ascii': False})
     resp['Access-Control-Allow-Origin'] = '*'
@@ -2421,19 +2441,21 @@ def api_portraits(request):
     )
     portraits = []
     for p in profils:
-        if not p.photo:
-            continue
-        portraits.append({
+        item = {
             'id': p.user.username,
             'nom': p.nom_artiste or p.user.first_name or p.user.username,
             'village': p.village,
             'citation': p.bio_courte,
-            'lien': request.build_absolute_uri(f'/p/{p.user.username}/'),
-            'photo': request.build_absolute_uri(p.photo.url),
+            'lien': f'https://almanak.neovillage.org/p/{p.user.username}/',
+            'photo': request.build_absolute_uri(p.photo.url) if p.photo else None,
+            'role': p.role,
+            # Lu par l'accueil et /portraits/ de neovillage.org (badge collaborateur).
             'statut': 'collaborateur' if p.is_collaborateur() else 'pionnier',
+            # Position seulement avec le consentement à la carte (bêta NeoVillage).
             'lat': p.lat if p.consent_carte else None,
             'lon': p.lon if p.consent_carte else None,
-        })
+        }
+        portraits.append(item)
     resp = JsonResponse({'portraits': portraits}, json_dumps_params={'ensure_ascii': False})
     resp['Access-Control-Allow-Origin'] = '*'
     resp['Cache-Control'] = 'no-cache, no-store, must-revalidate'
