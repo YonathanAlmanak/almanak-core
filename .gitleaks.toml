@@ -1,0 +1,12 @@
+# Contrôle des secrets sur la forge (gitleaks).
+# On garde toutes les règles par défaut ; on exclut seulement les faux positifs connus :
+# les mots de passe bidons des tests et la variable du jeton dans le flux de copie vers GitHub.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Faux positifs : mots de passe de test, variable de jeton CI"
+paths = [
+  '''(^|/)tests?(_\w+)?\.py$''',
+  '''(^|/)\.forgejo/workflows/ci\.yml$''',
+]

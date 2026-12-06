@@ -14,8 +14,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Environnement Python
+        # Le runner n'a pas le paquet python3-venv (ensurepip absent) : on crée
+        # l'environnement sans pip, puis on installe pip à part. Si Alain installe
+        # python3.13-venv sur le runner, la première commande suffit.
         run: |
-          python3 -m venv .venv
+          python3 -m venv .venv || {
+            rm -rf .venv
+            python3 -m venv --without-pip .venv
+            python3 -c "import urllib.request; urllib.request.urlretrieve('https://bootstrap.pypa.io/get-pip.py', '/tmp/get-pip.py')"
+            .venv/bin/python /tmp/get-pip.py --quiet
+          }
           .venv/bin/pip install --quiet -r requirements.txt pgserver
       - name: Tests (Django, PostgreSQL 16 temporaire)
         run: |
