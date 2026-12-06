@@ -74,6 +74,9 @@ CACHES = {
         'OPTIONS': {'CLIENT_CLASS': 'django_redis.client.DefaultClient'},
     }
 }
+# Tests sur la forge : pas de Redis sur le runner, cache en mémoire.
+if os.environ.get('CACHE_LOCMEM') == '1':
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 
 # cached_db : rapide (Redis) et durable — un redémarrage de Redis ne déconnecte plus personne
 SESSION_ENGINE = 'django.contrib.sessions.backends.cached_db'

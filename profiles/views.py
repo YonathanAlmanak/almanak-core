@@ -1943,6 +1943,8 @@ def api_portraits(request):
             'lien': f'https://almanak.neovillage.org/p/{p.user.username}/',
             'photo': request.build_absolute_uri(p.photo.url) if p.photo else None,
             'role': p.role,
+            # Lu par l'accueil et /portraits/ de neovillage.org (badge collaborateur).
+            'statut': 'collaborateur' if p.is_collaborateur() else 'pionnier',
             'lat': p.lat,
             'lon': p.lon,
         }

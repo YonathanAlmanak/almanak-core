@@ -1,0 +1,51 @@
+name: Tests et copie vers GitHub
+# Règle du 06/12/26 (Q775, Q777) : la forge est la source de vérité du code.
+# GitHub n'en est qu'une copie, faite seulement quand les tests passent.
+# Le serveur OVH déploie depuis GitHub (deploy.sh) : seul du code testé peut aller en ligne.
+#
+# Runner auto-hébergé de la forge des Serveurs du peuple (étiquette « debian-host »,
+# le même que pour Artek et le Kanban souverain). PostgreSQL 16 est fourni par le
+# paquet Python « pgserver » ; le cache Redis est remplacé par un cache en mémoire.
+on: [push, pull_request]
+
+jobs:
+  tests:
+    runs-on: debian-host
+    steps:
+      - uses: actions/checkout@v4
+      - name: Environnement Python
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -r requirements.txt pgserver
+      - name: Tests (Django, PostgreSQL 16 temporaire)
+        run: |
+          PGDATA="$(mktemp -d)"
+          .venv/bin/python -c "import pgserver, sys; pgserver.get_server(sys.argv[1], cleanup_mode=None)" "$PGDATA"
+          export DB_HOST="$PGDATA" DB_NAME=postgres DB_USER=postgres DB_PASSWORD=
+          export CACHE_LOCMEM=1 SECRET_KEY="ci-only-not-a-secret"
+          .venv/bin/python manage.py makemigrations --check --dry-run
+          .venv/bin/python manage.py test --noinput
+
+  secrets:
+    runs-on: debian-host
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aucun secret dans le code (gitleaks)
+        run: gitleaks detect --source . --no-git --no-banner --redact
+
+  copie-github:
+    # Seulement sur main, seulement si les tests et le contrôle des secrets sont verts.
+    needs: [tests, secrets]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: debian-host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Copier main vers GitHub
+        env:
+          # Jeton GitHub (droit « Contents : écriture » sur almanak-core seulement),
+          # ajouté par Yonathan dans les secrets du dépôt sur la forge. Claude ne le voit jamais.
+          GITHUB_MIROIR: ${{ secrets.GITHUB_MIROIR }}
+        run: |
+          git push "https://x-access-token:${GITHUB_MIROIR}@github.com/YonathanAlmanak/almanak-core.git" HEAD:refs/heads/main
