@@ -269,9 +269,9 @@
   {% if user.is_authenticated %}
   <nav class="nav-tabs{% if micro_ouvert_ui %} nav-tabs--nv{% endif %}" aria-label="Navigation principale">
     {% if micro_ouvert_ui %}
-    <a href="/profil/"    class="nav-tab {% if request.resolver_match.url_name == 'profil'    %}active{% endif %}">Mon Almanak</a>
     <a href="/questions/" class="nav-tab {% if request.resolver_match.url_name == 'questions' or request.resolver_match.url_name == 'repondre_qdj' or request.resolver_match.url_name == 'poser_question_village' %}active{% endif %}">Micro Ouvert</a>
     <a href="/inviter/"   class="nav-tab {% if request.resolver_match.url_name == 'inviter'   %}active{% endif %}">Invités</a>
+    <a href="/profil/"    class="nav-tab {% if request.resolver_match.url_name == 'profil'    %}active{% endif %}">Mon Almanak</a>
     <a href="/reglages/"  class="nav-tab {% if request.resolver_match.url_name == 'reglages' or request.resolver_match.url_name == 'mes_droits' %}active{% endif %}">Réglages</a>
     {% else %}
     <a href="/profil/"    class="nav-tab {% if request.resolver_match.url_name == 'profil'    %}active{% endif %}">Mon Almanak</a>

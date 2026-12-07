@@ -1318,7 +1318,8 @@ def questions(request):
                          .values_list('reponse_id', 'type'))
 
     # Les visages d'abord (Yonathan, 01/12/26), puis le plus récent.
-    reponses = list(qs.annotate(sans_visage=Case(When(video='', then=1), default=0))
+    # Un vocal compte comme un visage : il porte une voix (Yonathan, 06/12/26).
+    reponses = list(qs.annotate(sans_visage=Case(When(video='', audio='', then=1), default=0))
                     .order_by('sans_visage', '-created')[:60])
     for rep in reponses:
         rep.nom = _nom_public(rep.user)
@@ -1359,7 +1360,8 @@ def questions(request):
     mes_reponses = set(ReponseQDJ.objects.filter(user=moi)
                        .values_list('question_id', flat=True)) if moi else set()
 
-    # Une question montre ses visages dès qu'une vidéo est acceptée ici ; sinon, son dessin.
+    # Une question montre ses visages dès qu'une vidéo ou un vocal est accepté ici ; sinon, son dessin.
+    # Le plus récent en grand : on voit sa propre voix sur le dessus en revenant (06/12/26).
     # Le cadenas tient aussi en haut de page : jamais une réponse gardée pour soi.
     circulation = en_circulation(timezone.localdate())
     questions_citoyennes, catalogue_complet = _catalogue_questions()
@@ -1367,8 +1369,10 @@ def questions(request):
     visages = {}
     for rep in (ReponseQDJ.objects.filter(publie=True, consent_profil=True, user__is_active=True,
                                           question_id__in=ids_avec_visages)
-                .exclude(video='').select_related('user__profile').order_by('-created')[:90]):
+                .exclude(video='', audio='').select_related('user__profile').order_by('-created')[:90]):
         rep.nom = _nom_public(rep.user)
+        profil = getattr(rep.user, 'profile', None)
+        rep.photo = profil.photo.url if profil and profil.photo else ''
         visages.setdefault(rep.question_id, []).append(rep)
 
     # Comme au Vox Pop : un onglet par question qui a plusieurs voix.

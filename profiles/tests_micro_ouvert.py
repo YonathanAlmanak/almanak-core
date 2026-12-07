@@ -142,6 +142,18 @@ class VisagesTest(Base):
         self.assertIsNone(self.affiche(self.jour[1])["visage"])
         self.assertContains(self.client.get("/questions/"), "data-visage", count=1)
 
+    def test_le_vocal_prend_aussi_la_place_du_dessin(self):
+        # Yonathan, 06/12/26 : « j'ai répondu en vocal et c'est toujours la carte qui est sur le dessus ».
+        hier = timezone.now() - timedelta(days=1)
+        self.filmer(self.joey, self.jour[0], created=hier)
+        vocal = self.rep(self.moi, self.ids.index(self.jour[0]), audio="qdj/audio/v.m4a")
+        self.assertEqual(self.affiche(self.jour[0])["visage"], vocal)
+
+    def test_vocal_garde_pour_soi_jamais_en_haut(self):
+        self.rep(self.moi, self.ids.index(self.jour[0]), audio="qdj/audio/v.m4a", consent_profil=False)
+        self.client.force_login(self.moi)
+        self.assertIsNone(self.affiche(self.jour[0])["visage"])
+
     def test_video_gardee_pour_soi_jamais_en_haut(self):
         self.filmer(self.moi, self.jour[0], consent_profil=False)
         self.client.force_login(self.moi)

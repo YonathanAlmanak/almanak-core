@@ -57,6 +57,8 @@
 .mo-affiche-visage::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, rgba(12,10,7,.8)); }
 .mo-affiche-nom { position: absolute; z-index: 1; left: 1.3rem; max-width: 45%; bottom: 1rem; font-size: .88rem; font-weight: 600; }
 .mo-affiche-visage:focus-visible { outline-offset: -4px; }
+.mo-affiche-lettre { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 600 5rem/1 var(--serif); opacity: .85; }
+.mo-affiche-visage .mo-affiche-onde { position: absolute; z-index: 1; left: 1.3rem; right: 1.3rem; bottom: 2.6rem; height: 30px; margin: 0; }
 .mo-foule { position: absolute; z-index: 1; right: 1rem; bottom: .7rem; display: flex; }
 .mo-foule img, .mo-foule span { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-left: -10px; border: 2px solid var(--fond); border-radius: 50%; object-fit: cover; background: var(--encre); color: var(--fond); font: 600 .85rem/1 var(--serif); }
 .mo-affiche-q { position: relative; margin: 0; font: 600 clamp(1.3rem, 2.45vw, 1.65rem)/1.13 var(--serif); letter-spacing: -.01em; text-wrap: balance; }
@@ -210,11 +212,13 @@
     <h2 class="mo-affiche-q">{{ q.texte }}</h2>
     {% if q.visage %}
     <a class="mo-affiche-visage" data-visage href="/questions/?q={{ q.id }}" data-ouvrir="{{ q.visage.id }}" aria-label="Voir la réponse de {{ q.visage.nom }}">
-      {% if q.visage.thumbnail %}<img src="{{ q.visage.thumbnail.url }}" alt="">
+      {% if q.visage.video %}{% if q.visage.thumbnail %}<img src="{{ q.visage.thumbnail.url }}" alt="">
       {% else %}<video src="{{ q.visage.video.url }}#t=0.1" preload="metadata" muted playsinline webkit-playsinline tabindex="-1"></video>{% endif %}
+      {% else %}{% if q.visage.photo %}<img src="{{ q.visage.photo }}" alt="">{% else %}<span class="mo-affiche-lettre" aria-hidden="true">{{ q.visage.nom|slice:":1"|upper }}</span>{% endif %}
+      <span class="mo-onde mo-affiche-onde" aria-hidden="true">{% for _ in "......................" %}<i></i>{% endfor %}</span>{% endif %}
       <svg class="mo-tuile-jouer" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>
       <span class="mo-affiche-nom">{{ q.visage.nom }}</span>
-      {% if q.autres_visages %}<span class="mo-foule" aria-hidden="true">{% for v in q.autres_visages %}{% if v.thumbnail %}<img src="{{ v.thumbnail.url }}" alt="">{% else %}<span>{{ v.nom|slice:":1"|upper }}</span>{% endif %}{% endfor %}</span>{% endif %}
+      {% if q.autres_visages %}<span class="mo-foule" aria-hidden="true">{% for v in q.autres_visages %}{% if v.thumbnail %}<img src="{{ v.thumbnail.url }}" alt="">{% elif v.photo %}<img src="{{ v.photo }}" alt="">{% else %}<span>{{ v.nom|slice:":1"|upper }}</span>{% endif %}{% endfor %}</span>{% endif %}
     </a>
     {% endif %}
     <div class="mo-affiche-bas">
@@ -241,8 +245,10 @@
       {% if q.auteur_nom %}<p class="mo-auteur-q">Proposée par {{ q.auteur_nom }}</p>{% endif %}
       {% if q.visage %}
       <a class="mo-affiche-visage" data-visage href="/questions/?q={{ q.id }}" data-ouvrir="{{ q.visage.id }}" aria-label="Voir la réponse de {{ q.visage.nom }}">
-        {% if q.visage.thumbnail %}<img src="{{ q.visage.thumbnail.url }}" alt="">
+        {% if q.visage.video %}{% if q.visage.thumbnail %}<img src="{{ q.visage.thumbnail.url }}" alt="">
         {% else %}<video src="{{ q.visage.video.url }}#t=0.1" preload="metadata" muted playsinline webkit-playsinline tabindex="-1"></video>{% endif %}
+        {% else %}{% if q.visage.photo %}<img src="{{ q.visage.photo }}" alt="">{% else %}<span class="mo-affiche-lettre" aria-hidden="true">{{ q.visage.nom|slice:":1"|upper }}</span>{% endif %}
+        <span class="mo-onde mo-affiche-onde" aria-hidden="true">{% for _ in "......................" %}<i></i>{% endfor %}</span>{% endif %}
         <svg class="mo-tuile-jouer" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>
         <span class="mo-affiche-nom">{{ q.visage.nom }}</span>
       </a>

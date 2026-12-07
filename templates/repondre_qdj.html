@@ -56,6 +56,9 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
 .rep-consent-ligne small { display: block; margin-top: .15rem; color: var(--ink-soft); font-size: .85rem; }
 .rp-publier { box-sizing: border-box; width: 100%; min-height: 58px; margin-top: 1.2rem; margin-bottom: env(safe-area-inset-bottom); border: 0; border-radius: 999px; background: var(--accent); color: #fff; font: 600 1.08rem/1 "Work Sans", sans-serif; cursor: pointer; }
 .rp-publier:disabled { opacity: .7; }
+.rp-publier--pret { animation: rp-pret 1.2s ease-out 2; }
+@keyframes rp-pret { 0% { box-shadow: 0 0 0 0 rgba(0,0,0,.35); } 100% { box-shadow: 0 0 0 14px rgba(0,0,0,0); } }
+@media (prefers-reduced-motion: reduce) { .rp-publier--pret { animation: none; } }
 
 /* Décompte 3-2-1 avant enregistrement */
 .rp-decompte { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(20, 17, 13, .82); border-radius: 12px; }
@@ -201,6 +204,11 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
   const form = $('rep-form'), erreur = $('rep-erreur'), bouton = $('rep-publier');
   const maxVideo = Number(form.dataset.videoMax), maxAudio = Number(form.dataset.audioMax);
   function direErreur(m) { erreur.textContent = m; erreur.hidden = !m; if (m) erreur.scrollIntoView({ block: 'center' }); }
+  // Une prise terminée : le bouton Publier vient à toi, sans chercher plus bas.
+  function versPublier() {
+    bouton.classList.add('rp-publier--pret');
+    setTimeout(() => bouton.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
+  }
   function enMo(f) { return (f.size / 1048576).toFixed(f.size < 10485760 ? 1 : 0).replace('.', ','); }
 
   // Un seul panneau à la fois ; changer de panneau n'efface rien.
@@ -447,6 +455,7 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
       btnCameraDirect.textContent = '↺ Recommencer ma vidéo';
     }
 
+    versPublier();
     vignettePrete = Promise.resolve(promesseVignette).then(b => {
       if (!b || monTour !== tour) return;
       const vf = new File([b], 'vignette.jpg', { type: 'image/jpeg' });
@@ -458,16 +467,17 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
 
   // ── Décompte 3-2-1 avant enregistrement ──
   const decompteOverlay = $('decompte-overlay'), decompteChiffre = $('decompte-chiffre');
-  let decompteEnCours = false;
+  let decompteEnCours = false, decompteFini = false;
   function lancerDecompte() {
     return new Promise(fini => {
       if (!decompteOverlay) { fini(); return; }
-      decompteEnCours = true;
+      decompteEnCours = true; decompteFini = false;
       decompteOverlay.hidden = false;
       const etapes = ['3', '2', '1'];
       let i = 0;
       function suivant() {
-        if (i >= etapes.length) { decompteOverlay.hidden = true; decompteEnCours = false; fini(); return; }
+        if (!decompteEnCours) { fini(); return; }
+        if (i >= etapes.length) { decompteOverlay.hidden = true; decompteEnCours = false; decompteFini = true; fini(); return; }
         decompteChiffre.textContent = etapes[i];
         decompteChiffre.style.animation = 'none';
         void decompteChiffre.offsetWidth;
@@ -588,17 +598,25 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
     setTimeout(() => { arretEnCours = false; btnEnregistrerVideo.disabled = false; }, 4000);
   }
 
-  btnCameraDirect.addEventListener('click', () => ouvrirStudioCamera(cameraSens));
-  btnEnregistrerVideo.addEventListener('click', async () => {
+  // Un seul geste pour filmer : la caméra s'ouvre et le décompte part tout de suite (06/12/26).
+  btnCameraDirect.addEventListener('click', async () => {
+    await ouvrirStudioCamera(cameraSens);
+    if (fluxVideo && !studioDirect.hidden) lancerPrise();
+  });
+  btnEnregistrerVideo.addEventListener('click', () => {
     if (recVideo && recVideo.state === 'recording') { arreterEnregistrementVideo(); return; }
     if (decompteEnCours) { annulerDecompte(); return; }
+    lancerPrise();
+  });
+  async function lancerPrise() {
+    if (decompteEnCours || (recVideo && recVideo.state === 'recording')) return;
     btnEnregistrerVideo.disabled = true;
     btnEnregistrerVideo.textContent = 'Prépare-toi…';
     await lancerDecompte();
     btnEnregistrerVideo.disabled = false;
-    if (!fluxVideo) return;
+    if (!fluxVideo || !decompteFini) return;
     demarrerEnregistrementVideo();
-  });
+  }
   btnTournerCamera.addEventListener('click', () => {
     if (recVideo && recVideo.state === 'recording') return;
     ouvrirStudioCamera(cameraSens === 'user' ? 'environment' : 'user');
@@ -709,6 +727,7 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
         audio.files = dt.files; montrerSon(audio.files[0]);
         recBtn.textContent = 'Recommencer';
         if (apresVocal) { const f = apresVocal; apresVocal = null; f(); }
+        else versPublier();
       };
       rec.start(200);
       if (vocalPhoto) vocalPhoto.classList.add('rp-vocal-active');
