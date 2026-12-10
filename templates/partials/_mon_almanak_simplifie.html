@@ -81,6 +81,17 @@
   .nv-tuile-q { font-size: .78rem; color: var(--ink-soft); line-height: 1.3; }
   .nv-tuile-extrait { font-family: "Fraunces", Georgia, serif; font-size: .95rem; line-height: 1.35; margin: 0; }
   .nv-tuile-prive { font-size: .75rem; color: var(--ink-soft); }
+  .nv-tuile-sync { font-size: .75rem; font-weight: 600; color: #2e4a33; }
+  .nv-tuile-attente { font-size: .75rem; color: #8a4a2b; }
+  .nv-flux-bandeau {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .9rem;
+    margin: 0 0 1rem; padding: .75rem .95rem; border-radius: 10px;
+    background: var(--bg); border: 1px solid var(--line);
+    font-size: .84rem; line-height: 1.45; color: var(--ink);
+  }
+  .nv-flux-bandeau--ok { border-color: rgba(46,74,51,.35); background: rgba(46,74,51,.06); }
+  .nv-flux-lien { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .nv-flux-lien:hover { text-decoration: underline; }
   .nv-vide { margin: 0 0 .9rem; color: var(--ink-soft); font-size: .92rem; line-height: 1.5; }
 </style>
 
@@ -172,6 +183,15 @@
       <h2 id="titre-mes-voix">Mes contributions</h2>
       <a class="nv-cta-micro" href="/questions/repondre/">Prendre le micro</a>
     </div>
+    <div class="nv-flux-bandeau{% if est_accredite %} nv-flux-bandeau--ok{% endif %}">
+      {% if est_accredite %}
+      <span><strong>✦ Contributeur accrédité</strong> — tes réponses cochées « Accueil neovillage.org » y paraissent en continu ({{ nb_sur_neovillage|default:0 }} active{{ nb_sur_neovillage|default:0|pluralize }}).</span>
+      <a class="nv-flux-lien" href="{{ lien_neovillage_micro|default:'https://neovillage.org/accueil/#visages' }}" target="_blank" rel="noopener">Voir sur neovillage.org ↗</a>
+      {% else %}
+      <span><strong>🌱 Nouveau membre</strong> — tes réponses paraissent sur ta page publique ; dès ton 1er garant (pionnier), elles paraissent aussi en continu sur neovillage.org.</span>
+      <a class="nv-flux-lien" href="/questions/">Explorer Micro Ouvert →</a>
+      {% endif %}
+    </div>
     {% if mes_contributions %}
     <div class="nv-grille">
       {% for rep in mes_contributions %}
@@ -186,16 +206,24 @@
         {% elif rep.audio %}
           <span class="nv-tuile-badge">🎙 Vocal</span>
         {% else %}
-          <span class="nv-tuile-badge">✦ Parole</span>
+          <span class="nv-tuile-badge">✍ Texte</span>
         {% endif %}
         <span class="nv-tuile-q">{{ rep.question_texte }}</span>
         {% if rep.extrait %}<p class="nv-tuile-extrait">« {{ rep.extrait|truncatechars:100 }} »</p>{% endif %}
-        {% if not rep.consent_profil %}<span class="nv-tuile-prive">🔒 Visible par toi seulement</span>{% endif %}
+        {% if rep.consent_accueil and est_accredite %}
+          <span class="nv-tuile-sync">🌐 En continu sur neovillage.org</span>
+        {% elif rep.consent_accueil %}
+          <span class="nv-tuile-attente">⏳ En attente d'accréditation (neovillage.org)</span>
+        {% elif not rep.consent_profil %}
+          <span class="nv-tuile-prive">🔒 Visible par toi seulement</span>
+        {% else %}
+          <span class="nv-tuile-prive">👁 Sur ta page publique</span>
+        {% endif %}
       </a>
       {% endfor %}
     </div>
     {% else %}
-    <p class="nv-vide">Partage une courte vidéo ou un message vocal dans Micro Ouvert pour te faire découvrir par le village.</p>
+    <p class="nv-vide">Partage une courte vidéo, un message vocal ou un texte dans Micro Ouvert pour te faire découvrir par le village.</p>
     <a class="nv-cta-micro" href="/questions/">Découvrir Micro Ouvert →</a>
     {% endif %}
   </section>

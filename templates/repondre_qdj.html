@@ -99,22 +99,15 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
 
   <form method="post" enctype="multipart/form-data" id="rep-form"
         data-video-max="{{ video_max_mo }}" data-audio-max="{{ audio_max_mo }}" data-mode="{{ mode }}"
-        data-video-exclusif="{% if micro_ouvert_ui %}1{% else %}0{% endif %}">
+        data-video-exclusif="0" data-ui-simplifiee="{% if micro_ouvert_ui %}1{% else %}0{% endif %}">
     {% csrf_token %}
     <input type="hidden" name="question_id" value="{{ question.id }}">
 
-    {% if micro_ouvert_ui %}
-    <div class="rp-choix-simple" role="group" aria-label="Comment veux-tu répondre ?">
-      <button type="button" data-mode="video" aria-pressed="true">Vidéo</button>
-      <button type="button" data-mode="vocal" aria-pressed="false">Vocal</button>
-    </div>
-    {% else %}
     <div class="rp-choix" role="group" aria-label="Comment veux-tu répondre ?">
       <button type="button" data-mode="video" aria-pressed="false">Vidéo</button>
       <button type="button" data-mode="vocal" aria-pressed="false">Vocal</button>
       <button type="button" data-mode="texte" aria-pressed="false">Texte</button>
     </div>
-    {% endif %}
 
     <section class="rp-panneau" data-panneau="video" aria-label="Vidéo"{% if micro_ouvert_ui %} style="margin-top:1rem;"{% endif %}>
       <!-- 1. Studio caméra direct dans la page (getUserMedia + MediaRecorder : iPhone Safari, PWA & ordinateur) -->
@@ -161,12 +154,11 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
       <p class="rp-aide" id="rec-texte" aria-live="off">{% if micro_ouvert_ui %}Ta voix, ta photo. Cinq minutes au plus.{% else %}Cinq minutes au plus.{% endif %}</p>
     </section>
 
-    {% if not micro_ouvert_ui %}
-    <section class="rp-panneau" data-panneau="texte" aria-label="Texte">
-      <label class="rp-champ" style="margin-top:0"><span>Ta réponse</span>
-        <textarea id="corps" name="corps" class="rp-texte" maxlength="1200">{% if saisie %}{{ saisie.corps }}{% elif existante %}{{ existante.corps }}{% endif %}</textarea></label>
+    <section class="rp-panneau" data-panneau="texte" aria-label="Texte"{% if micro_ouvert_ui %} style="margin-top:1rem;"{% endif %}>
+      <label class="rp-champ" style="margin-top:0"><span>Ta réponse écrite <small>(jusqu'à 1 200 caractères)</small></span>
+        <textarea id="corps" name="corps" class="rp-texte" maxlength="1200" placeholder="Quelques lignes simples et vraies, comme si tu parlais à un voisin…">{% if saisie %}{{ saisie.corps }}{% elif existante %}{{ existante.corps }}{% endif %}</textarea></label>
+      <p class="rp-aide" style="text-align:left">Tu peux répondre par écrit seul, ou accompagner ta vidéo ou ton vocal d'un texte.</p>
     </section>
-    {% endif %}
 
     <label class="rp-champ"><span>Ta phrase-clé <small>(facultatif) elle paraît sur ta carte</small></span>
       <input type="text" id="citation" name="citation" class="rp-texte" maxlength="280" value="{% if saisie %}{{ saisie.citation }}{% elif existante %}{{ existante.citation }}{% endif %}"></label>
@@ -178,7 +170,7 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
             {% if saisie %}{% if saisie.consent_profil %}checked{% endif %}{% elif existante %}{% if existante.consent_profil %}checked{% endif %}{% elif micro_ouvert_ui %}{% if consentement_pub_actif %}checked{% endif %}{% else %}checked{% endif %}>
           <label for="consent-profil">
             Visible sur mon profil public
-            <small>{% if micro_ouvert_ui %}Ta vidéo paraîtra sur ta page publique et dans Micro Ouvert. Décochée, elle reste visible par toi seulement.{% else %}Ta réponse paraîtra sur ton Portrait, dans Questions et au Micro ouvert. Décochée, elle reste visible par toi seulement, sauf si tu coches la case suivante.{% endif %}</small>
+            <small>{% if micro_ouvert_ui %}Ta réponse (vidéo, vocal ou texte) paraîtra sur ta page publique et dans Micro Ouvert. Décochée, elle reste visible par toi seulement.{% else %}Ta réponse paraîtra sur ton Portrait, dans Questions et au Micro ouvert. Décochée, elle reste visible par toi seulement, sauf si tu coches la case suivante.{% endif %}</small>
           </label>
         </div>
         <div class="rep-consent-ligne">
@@ -186,13 +178,13 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
             {% if saisie %}{% if saisie.consent_accueil %}checked{% endif %}{% elif existante and existante.consent_accueil %}checked{% endif %}>
           <label for="consent-accueil">
             {% if micro_ouvert_ui %}Visible sur l'accueil de neovillage.org{% else %}Visible sur l'accueil Néovillage{% endif %}
-            <small>Ta réponse pourrait figurer dans la question de la semaine sur neovillage.org, avec ton nom et ton village.</small>
+            <small>{% if est_accredite %}Contributeur accrédité : ta réponse paraît en continu dans le Micro Ouvert sur neovillage.org, avec ton nom et ton village.{% else %}Ta réponse paraîtra en continu sur neovillage.org dès qu'un pionnier t'aura parrainé (1er garant).{% endif %}</small>
           </label>
         </div>
     </div>
 
     <div class="flash error" id="rep-erreur" role="alert" hidden></div>
-    <button type="submit" class="rp-publier" id="rep-publier">{% if micro_ouvert_ui %}Publier ma vidéo{% else %}Publier ma réponse{% endif %}</button>
+    <button type="submit" class="rp-publier" id="rep-publier">Publier ma réponse</button>
   </form>
 </div>
 {% endblock %}
@@ -212,31 +204,34 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
   function enMo(f) { return (f.size / 1048576).toFixed(f.size < 10485760 ? 1 : 0).replace('.', ','); }
 
   // Un seul panneau à la fois ; changer de panneau n'efface rien.
-  function montrer(mode) {
-    if (mode !== 'video') fermerStudioCamera();
-    form.querySelectorAll('[data-panneau]').forEach(p => { p.hidden = p.dataset.panneau !== mode; });
-    form.querySelectorAll('.rp-choix button, .rp-choix-simple button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
-    if (videoExclusif) {
-      bouton.textContent = mode === 'vocal'
-        ? (cProfil.checked || cAccueil.checked ? 'Publier mon vocal' : 'Garder mon vocal pour moi')
-        : (cProfil.checked || cAccueil.checked ? 'Publier ma vidéo' : 'Garder ma vidéo pour moi');
-    }
-  }
-  form.querySelectorAll('.rp-choix button, .rp-choix-simple button').forEach(b => b.addEventListener('click', () => montrer(b.dataset.mode)));
-
-  // Dire clairement qui verra la réponse
   const cProfil = $('consent-profil'), cAccueil = $('consent-accueil');
-  const videoExclusif = form.dataset.videoExclusif === '1';
+  const uiSimplifiee = form.dataset.uiSimplifiee === '1';
+  let modeCourant = form.dataset.mode || 'video';
+
+  function libelleBouton() {
+    const publicActif = cProfil.checked || cAccueil.checked;
+    if (modeCourant === 'vocal') return publicActif ? 'Publier mon vocal' : 'Garder mon vocal pour moi';
+    if (modeCourant === 'texte') return publicActif ? 'Publier mon texte' : 'Garder mon texte pour moi';
+    return publicActif ? 'Publier ma vidéo' : 'Garder ma vidéo pour moi';
+  }
+
   function direVisible() {
     $('rep-visible').textContent = cProfil.checked && cAccueil.checked
-      ? (videoExclusif ? 'Visible dans NeoVillage et sur neovillage.org' : 'Visible dans Almanak et sur neovillage.org')
+      ? (uiSimplifiee ? 'Visible dans NeoVillage et sur neovillage.org' : 'Visible dans Almanak et sur neovillage.org')
       : cProfil.checked
-      ? (videoExclusif ? 'Visible dans NeoVillage et sur ta page publique' : 'Visible dans Almanak et sur ton Portrait')
+      ? (uiSimplifiee ? 'Visible dans NeoVillage et sur ta page publique' : 'Visible dans Almanak et sur ton Portrait')
       : cAccueil.checked ? "Visible sur l'accueil de neovillage.org seulement" : 'Visible par toi seulement';
-    bouton.textContent = cProfil.checked || cAccueil.checked
-      ? (videoExclusif ? 'Publier ma vidéo' : 'Publier ma réponse')
-      : (videoExclusif ? 'Garder ma vidéo pour moi' : 'Garder pour moi');
+    bouton.textContent = libelleBouton();
   }
+
+  function montrer(mode) {
+    modeCourant = mode || 'video';
+    if (modeCourant !== 'video') fermerStudioCamera();
+    form.querySelectorAll('[data-panneau]').forEach(p => { p.hidden = p.dataset.panneau !== modeCourant; });
+    form.querySelectorAll('.rp-choix button, .rp-choix-simple button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === modeCourant)));
+    bouton.textContent = libelleBouton();
+  }
+  form.querySelectorAll('.rp-choix button, .rp-choix-simple button').forEach(b => b.addEventListener('click', () => montrer(b.dataset.mode)));
   [cProfil, cAccueil].forEach(c => c.addEventListener('change', direVisible));
   direVisible();
 

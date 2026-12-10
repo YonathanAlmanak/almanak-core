@@ -375,7 +375,7 @@ class InterfaceSimplifieeEtIsolationTest(TestCase):
         r_profil = self.client.get("/profil/")
         self.assertEqual(r_profil.status_code, 200)
         # En-tête NeoVillage sans logo SVG Almanak
-        self.assertContains(r_profil, '<a href="/questions/" class="nav-logo nav-logo--nv">Néovillage</a>')
+        self.assertContains(r_profil, '<a href="https://neovillage.org" class="nav-logo nav-logo--nv">Néovillage</a>')
         self.assertNotContains(r_profil, "Neo Village")
         self.assertNotContains(r_profil, 'class="lg-trait"')
         # Exactement les 4 entrées de navigation attendues
@@ -821,24 +821,23 @@ class ExperienceVideoExclusiveTest(TestCase):
         self.assertContains(r_mur, "Le café partagé au marché.")
         self.assertContains(r_mur, "Les rivières.")
 
-        # Sur /questions/repondre/ : la vidéo d'abord, le vocal en second choix
-        # (sélecteur Vidéo/Vocal ajouté le 2026-12-06, dd0b2f3) ; jamais de texte seul.
+        # Sur /questions/repondre/ : les trois formats sont ouverts (Vidéo, Vocal, Texte)
         r_form = self.client.get("/questions/repondre/?q=medaille")
         self.assertEqual(r_form.status_code, 200)
         self.assertContains(r_form, "Me filmer (environ 1 min)")
         self.assertContains(r_form, 'capture="user"')
         self.assertContains(r_form, 'data-panneau="vocal"')
-        for masque in ('data-panneau="texte"', 'name="corps"'):
-            self.assertNotContains(r_form, masque)
+        self.assertContains(r_form, 'data-panneau="texte"')
+        self.assertContains(r_form, 'name="corps"')
 
-        # Envoi texte seul, sans vidéo ni vocal : refusé proprement
-        r_sans_video = self.client.post("/questions/repondre/", {
+        # Envoi complètement vide (ni vidéo, ni vocal, ni texte) : refusé proprement
+        r_vide = self.client.post("/questions/repondre/", {
             "question_id": "medaille",
-            "corps": "Texte seul",
+            "corps": "   ",
             "consent_profil": "1",
         })
-        self.assertEqual(r_sans_video.status_code, 200)
-        self.assertContains(r_sans_video, "Filme une vidéo ou enregistre ta voix")
+        self.assertEqual(r_vide.status_code, 200)
+        self.assertContains(r_vide, "Écris ta réponse, filme une vidéo ou enregistre un message vocal")
         self.assertFalse(ReponseQDJ.objects.filter(user=self.membre, question_id="medaille").exists())
 
         # Publication d'une vraie vidéo MP4 et lecture Range 206

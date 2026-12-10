@@ -399,9 +399,17 @@ def profil(request):
         ReponseQDJ.objects.filter(user=request.user).order_by("-created")[:12]
     )
     if ui_simplifiee:
+        est_accredite = profile.est_autonome()
+        nb_vouches = Vouch.objects.filter(cible=request.user).count()
+        nb_sur_neovillage = sum(1 for r in mes_contributions if r.publie and r.consent_accueil)
         return render(request, "profil.html", {
             "profile": profile,
             "est_collaborateur": profile.is_collaborateur(),
+            "est_accredite": est_accredite,
+            "nb_vouches": nb_vouches,
+            "nb_sur_neovillage": nb_sur_neovillage,
+            "consentement_pub_actif": a_consentement_publication(request.user),
+            "lien_neovillage_micro": "https://neovillage.org/accueil/#visages",
             "affichage_identite": identite_village(request.user),
             "prenom_fiche": profile.nom_artiste or request.user.first_name or request.user.username,
             "mes_contributions": mes_contributions,
@@ -1417,27 +1425,23 @@ def repondre_qdj(request):
     source_choix = catalogue_complet if ui_simplifiee else QUESTIONS_QDJ
     toutes = [{**q, 'texte': _sans_orphelin(q['texte']), 'affiche': affiche(q['id'])} for q in source_choix]
     consent_pub_actif = a_consentement_publication(request.user)
+    est_accredite = _profil(request.user).est_autonome()
 
     if request.method == 'POST':
-        corps = '' if ui_simplifiee else request.POST.get('corps', '').strip()[:1200]
+        corps = request.POST.get('corps', '').strip()[:1200]
         citation = request.POST.get('citation', '').strip()[:280]
         video = request.FILES.get('video')
         audio = request.FILES.get('audio')
         consent_profil = request.POST.get('consent_profil') == '1'
         consent_accueil = request.POST.get('consent_accueil') == '1'
         existante = ReponseQDJ.objects.filter(user=request.user, question_id=qid).first()
-        if ui_simplifiee and existante and existante.corps and not corps:
-            corps = existante.corps
         media_garde = existante and (existante.video or existante.audio)
 
         erreur = ''
         video_propre = None
         audio_propre = None
-        if ui_simplifiee:
-            if not video and not audio and not media_garde:
-                erreur = 'Filme une vidéo ou enregistre ta voix avant de publier.'
-        elif not corps and not video and not audio and not media_garde:
-            erreur = 'Écris ta réponse, envoie une vidéo ou un message vocal.'
+        if not corps and not video and not audio and not media_garde:
+            erreur = 'Écris ta réponse, filme une vidéo ou enregistre un message vocal.'
         try:
             if not erreur and video:
                 video_propre, erreur = medias.preparer_video(video)
@@ -1445,6 +1449,11 @@ def repondre_qdj(request):
                 audio_propre, erreur = medias.preparer_audio(audio)
             if erreur:
                 # Ce qui a été écrit reste dans le formulaire (un fichier, lui, doit être choisi de nouveau).
+                mode_err = (
+                    'texte' if corps and not (video or audio)
+                    else 'vocal' if audio and not video
+                    else 'video'
+                )
                 resp_err = render(request, 'repondre_qdj.html', {
                     'question': question,
                     'toutes_questions': toutes,
@@ -1452,15 +1461,16 @@ def repondre_qdj(request):
                     'saisie': {'corps': corps, 'citation': citation,
                                'consent_profil': consent_profil, 'consent_accueil': consent_accueil},
                     'consentement_pub_actif': consent_pub_actif,
+                    'est_accredite': est_accredite,
                     'video_max_mo': medias.VIDEO_MAX_MO,
                     'audio_max_mo': medias.AUDIO_MAX_MO,
-                    'mode': 'video' if ui_simplifiee else ('texte' if corps and not (video or audio) else 'vocal' if audio and not video else 'video'),
+                    'mode': mode_err,
                     'erreur': erreur,
                 })
                 resp_err['Permissions-Policy'] = 'camera=(self), microphone=(self)'
                 return resp_err
 
-            # Tout ou rien : jamais une réponse publiée sans le vocal ou la vidéo qui l'accompagne.
+            # Tout ou rien : jamais une réponse publiée sans le média ou le texte qui l'accompagne.
             with transaction.atomic():
                 rep, _ = ReponseQDJ.objects.get_or_create(
                     user=request.user,
@@ -1498,24 +1508,33 @@ def repondre_qdj(request):
         _profil(request.user).save(update_fields=['derniere_activite'])
 
         if consent_profil or consent_accueil:
-            flash.success(request, "Ta vidéo est au village ✦" if ui_simplifiee else "Ta voix est au village ✦")
+            if consent_accueil and est_accredite:
+                flash.success(request, "Ta voix est au village et synchronisée sur neovillage.org ✦")
+            elif consent_accueil:
+                flash.success(request, "Ta voix est au village ✦ Elle paraîtra aussi sur neovillage.org dès ton 1er garant.")
+            else:
+                flash.success(request, "Ta voix est au village ✦")
         else:
             flash.success(request, "Réponse enregistrée ✦ Visible par toi seulement.")
         return redirect('/questions/')
 
     # GET — afficher le formulaire
     existante = ReponseQDJ.objects.filter(user=request.user, question_id=qid).first()
-    mode_get = (
-        'video'
-        if ui_simplifiee
-        else ({'audio': 'vocal', 'texte': 'texte'}.get(existante.type_reponse(), 'video') if existante else 'video')
-    )
+    mode_demande = (request.GET.get('mode') or '').strip().lower()
+    alias_modes = {'video': 'video', 'vocal': 'vocal', 'audio': 'vocal', 'texte': 'texte', 'ecrit': 'texte'}
+    if mode_demande in alias_modes:
+        mode_get = alias_modes[mode_demande]
+    elif existante:
+        mode_get = {'audio': 'vocal', 'texte': 'texte'}.get(existante.type_reponse(), 'video')
+    else:
+        mode_get = 'video'
     resp_get = render(request, 'repondre_qdj.html', {
         'question': question,
         'toutes_questions': toutes,
         'existante': existante,
         'consentement_pub_actif': consent_pub_actif,
-        # La vidéo d'abord : c'est elle qui montre un visage.
+        'est_accredite': est_accredite,
+        # La vidéo d'abord par défaut, ou le mode demandé (?mode=video|vocal|texte).
         'mode': mode_get,
         'video_max_mo': medias.VIDEO_MAX_MO,
         'audio_max_mo': medias.AUDIO_MAX_MO,
@@ -1617,53 +1636,121 @@ def api_micro_reagir(request):
 
 
 def api_micro_ouvert_accueil(request):
-    """Réponses publiques pour l'accueil Néovillage — CORS ouvert, cache 5 min.
+    """Flux continu des réponses accréditées pour neovillage.org — CORS ouvert, cache 5 min.
 
-    Source unique : remplace les données statiques de visages.js.
-    Retourne aussi la liste des questions pour les onglets du Micro Ouvert.
+    Règle d'accréditation (Q727 + flux continu neovillage.org) :
+    - Publie en continu : tout pionnier/admin/superadmin, tout collaborateur ayant reçu
+      au moins un vouch (garant), et les archives éditoriales historiques (`source_id`).
+    - Exige dans tous les cas : `publie=True`, `consent_accueil=True`, compte actif,
+      profil non bloqué en attente d'activation C1, et (hors archive importée en mode
+      simplifié) consentement de publication actif (`neovillage-pub-v1`).
+    - Prend en charge les 3 formats : vidéo, vocal (son) et texte.
     """
-    from profiles.models import QUESTIONS_QDJ
+    from django.conf import settings as _settings
+    from .carte_neovillage import avatar_svg_initiale
 
+    ui_simplifiee = bool(getattr(_settings, 'MICRO_OUVERT_UI_SIMPLIFIEE', False))
     vedette = QuestionVedette.objects.filter(active=True).first()
-    reponses = (
-        ReponseQDJ.objects
-        .filter(publie=True, consent_accueil=True)
-        .select_related('user__profile')
-        .order_by('-created')[:50]
+    ids_attente_c1 = set(
+        JetonActivationProfil.objects.filter(utilise_le__isnull=True)
+        .values_list('user_id', flat=True)
     )
+    ids_vouches = set(
+        Vouch.objects.values_list('cible_id', flat=True).distinct()
+    )
+
+    reponses_qs = (
+        ReponseQDJ.objects
+        .filter(publie=True, consent_accueil=True, user__is_active=True)
+        .exclude(user_id__in=ids_attente_c1)
+        .select_related('user', 'user__profile')
+        .annotate(nb_resonances=Count('resonances', filter=Q(resonances__type='resonance')))
+        .order_by('-created')[:120]
+    )
+
+    # Précharger le dernier consentement neovillage-pub-v1 par utilisateur (zéro N+1).
+    consentements_actifs = {}
+    if ui_simplifiee:
+        user_ids = {r.user_id for r in reponses_qs if not r.source_id}
+        if user_ids:
+            for cid_uid, accorde in (
+                ConsentementPublication.objects
+                .filter(user_id__in=user_ids, version=CONSENTEMENT_PUBLICATION_VERSION)
+                .order_by('user_id', '-created', '-id')
+                .values_list('user_id', 'accorde')
+            ):
+                if cid_uid not in consentements_actifs:
+                    consentements_actifs[cid_uid] = bool(accorde)
+
     data = []
-    for rep in reponses:
-        p = rep.user.profile
+    questions_vues_reponses = {}
+    for rep in reponses_qs:
+        p = getattr(rep.user, 'profile', None)
+        if p is None:
+            continue
+        est_archive = bool(rep.source_id)
+        est_accredite = (not p.is_collaborateur()) or (rep.user_id in ids_vouches)
+        if not est_accredite and not est_archive:
+            continue
+        if ui_simplifiee and not est_archive and not consentements_actifs.get(rep.user_id, False):
+            continue
+
         nom = p.nom_artiste or rep.user.first_name or rep.user.username
+        type_rep = rep.type_reponse()
+        photo_url = request.build_absolute_uri(p.photo.url) if p.photo else None
+        thumb_url = request.build_absolute_uri(rep.thumbnail.url) if rep.thumbnail else None
+        avatar_url = photo_url or thumb_url or avatar_svg_initiale(nom)
+        duree = (rep.duree_texte or '').strip() or (
+            'Vocal' if type_rep == 'audio' else ('Texte' if type_rep == 'texte' else 'Vidéo')
+        )
         item = {
             'id': f"{rep.user.username}-{rep.question_id}",
             'username': rep.user.username,
             'nom': nom,
             'village': p.village,
-            'signature': f"{nom}, de {p.village}" if p.village else nom,
+            'signature': rep.signature_source or (f"{nom}, de {p.village}" if p.village else nom),
             'question': rep.question_texte,
             'question_id': rep.question_id,
             'citation': rep.extrait(),
             'texte': rep.corps,
-            'type': rep.type_reponse(),
+            'type': type_rep,
+            'duree': duree,
+            'accredite': True,
+            'statut': 'collaborateur' if p.is_collaborateur() else 'pionnier',
+            'nb_resonances': rep.nb_resonances,
+            'created': rep.created.isoformat(),
             'lien_profil': f'https://almanak.neovillage.org/p/{rep.user.username}/',
-            'lat': p.lat,
-            'lon': p.lon,
+            'avatar_url': avatar_url,
+            'lat': p.lat if p.consent_carte else None,
+            'lon': p.lon if p.consent_carte else None,
         }
         if rep.audio:
             item['audio_url'] = request.build_absolute_uri(rep.audio.url)
         if rep.video:
             item['video_url'] = request.build_absolute_uri(rep.video.url)
-        if rep.thumbnail:
-            item['thumbnail_url'] = request.build_absolute_uri(rep.thumbnail.url)
-        if p.photo:
-            item['photo_url'] = request.build_absolute_uri(p.photo.url)
+        if thumb_url:
+            item['thumbnail_url'] = thumb_url
+        if photo_url:
+            item['photo_url'] = photo_url
         data.append(item)
+        if rep.question_id and rep.question_id not in questions_vues_reponses:
+            questions_vues_reponses[rep.question_id] = rep.question_texte
+        if len(data) >= 50:
+            break
 
-    questions = [
-        {'id': q['id'], 'texte': q['texte']}
-        for q in QUESTIONS_QDJ
-    ]
+    questions = []
+    ids_q_ajoutes = set()
+    if vedette and vedette.question_id:
+        questions.append({'id': vedette.question_id, 'texte': vedette.question_texte})
+        ids_q_ajoutes.add(vedette.question_id)
+    for q in QUESTIONS_QDJ:
+        if q['id'] not in ids_q_ajoutes:
+            questions.append({'id': q['id'], 'texte': q['texte']})
+            ids_q_ajoutes.add(q['id'])
+    for qid, qtexte in questions_vues_reponses.items():
+        if qid not in ids_q_ajoutes:
+            questions.append({'id': qid, 'texte': qtexte})
+            ids_q_ajoutes.add(qid)
 
     resp = JsonResponse({
         'question_vedette': vedette.question_texte if vedette else None,

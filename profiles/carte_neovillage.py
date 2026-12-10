@@ -21,7 +21,7 @@ from django.views.decorators.cache import never_cache
 from config.geocodage import resoudre_coordonnees_village
 
 from .inscription import identite_village, nom_public_utilisateur
-from .models import JetonActivationProfil, ReponseQDJ, UserProfile
+from .models import JetonActivationProfil, ReponseQDJ, UserProfile, Vouch
 
 
 def avatar_svg_initiale(lettre):
@@ -74,6 +74,9 @@ def construire_points_carte(request):
     )
 
     user_ids = [p.user_id for p in profils]
+    ids_vouches = set(
+        Vouch.objects.filter(cible_id__in=user_ids).values_list("cible_id", flat=True).distinct()
+    ) if user_ids else set()
     reponses_par_user = {}
     if user_ids:
         for rep in (
@@ -118,6 +121,7 @@ def construire_points_carte(request):
                 "extrait": rep.extrait(),
                 "duree_texte": rep.duree_texte or "",
                 "video_url": request.build_absolute_uri(rep.video.url) if rep.video else "",
+                "audio_url": request.build_absolute_uri(rep.audio.url) if rep.audio else "",
                 "thumbnail_url": request.build_absolute_uri(rep.thumbnail.url) if rep.thumbnail else "",
             })
 
@@ -147,6 +151,7 @@ def construire_points_carte(request):
             "photo": photo_url,
             "initiale": (nom[:1] or "N").upper(),
             "statut": "collaborateur" if p.is_collaborateur() else "pionnier",
+            "accredite": (not p.is_collaborateur()) or (u.pk in ids_vouches),
             "bouton": "▶ Voir la fiche & vidéo" if nb_videos else "Voir la fiche publique",
             "lat": lat,
             "lon": lon,
