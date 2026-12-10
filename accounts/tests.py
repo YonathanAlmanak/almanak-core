@@ -21,6 +21,12 @@ class ConnexionTest(TestCase):
         r = self.client.get("/connexion/")
         self.assertContains(r, "/connexion/mot-de-passe-oublie/")
 
+    def test_page_connexion_affiche_bienvenue_souverain(self):
+        r = self.client.get("/connexion/")
+        self.assertContains(r, "Bienvenue au Néovillage")
+        self.assertContains(r, "Votre domaine numérique souverain")
+        self.assertNotContains(r, "Le village prend la parole.")
+
     def test_nom_exact(self):
         self.assertRedirects(self._connecter("Joey", garder_session="on"), "/profil/",
                              fetch_redirect_response=False)

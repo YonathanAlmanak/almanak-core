@@ -77,6 +77,7 @@
     font-family: "IM Fell English SC", Georgia, serif;
     font-weight: 400;
     font-size: 2rem;
+    line-height: 1.15;
     letter-spacing: .04em;
   }
 
@@ -197,7 +198,7 @@
         <circle class="lg-or"    cx="50"    cy="70.5"  r="9.75" transform="rotate(-90 50 70.5)"/>
       </svg>
       {% endif %}
-      <span class="login-brand-name{% if micro_ouvert_ui %} login-brand-name--nv{% endif %}">{% if micro_ouvert_ui %}Néovillage{% else %}Almanak{% endif %}</span>
+      <span class="login-brand-name{% if micro_ouvert_ui %} login-brand-name--nv{% endif %}">{% block brand_name %}{% if micro_ouvert_ui %}Néovillage{% else %}Almanak{% endif %}{% endblock %}</span>
     </a>
 
     {% block carte %}{% endblock %}
