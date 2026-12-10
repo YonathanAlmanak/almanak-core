@@ -54,6 +54,7 @@ from profiles.inscription import inscription
 from profiles.activation_c1 import activer_profil
 from profiles.questions_village import poser_question_village
 from profiles.carte_neovillage import api_carte_neovillage, carte_neovillage
+from profiles.alma_accueil import api_alma_accueil, api_alma_lead, api_alma_statut
 from profiles.super_admin import (
     tableau_comptes,
     detail_membre,
@@ -669,6 +670,10 @@ urlpatterns = [
     # API Question du jour
     path("api/question-du-jour/", api_question_du_jour),
     path("api/question-du-jour/repondre/", api_question_repondre),
+    # API Alma — agent d'accueil public (neovillage.org)
+    path("api/alma/accueil/statut/", api_alma_statut, name="api_alma_statut"),
+    path("api/alma/accueil/", api_alma_accueil, name="api_alma_accueil"),
+    path("api/alma/lead/", api_alma_lead, name="api_alma_lead"),
 ]
 
 if settings.DEBUG:

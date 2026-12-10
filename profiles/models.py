@@ -752,3 +752,28 @@ class JournalActionAdmin(models.Model):
         return f"[{self.environnement}] @{self.acteur_username} · {self.action}{cible} ({self.created:%Y-%m-%d %H:%M})"
 
 
+class AlmaLead(models.Model):
+    """Visiteur accueilli par Alma sur neovillage.org (nom, village, contact optionnel, consentement Loi 25)."""
+
+    nom = models.CharField(max_length=150)
+    village = models.CharField(max_length=150)
+    contact = models.CharField(max_length=200, blank=True, default="")
+    message = models.TextField(blank=True, default="")
+    consentement_loi25 = models.BooleanField(default=False)
+    texte_consentement = models.CharField(max_length=400, blank=True, default="")
+    page_origine = models.CharField(max_length=300, blank=True, default="")
+    source = models.CharField(max_length=40, default="neovillage-alma", db_index=True)
+    traite = models.BooleanField(default=False, db_index=True)
+    created = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-created", "-id"]
+        verbose_name = "Visiteur Alma (lead)"
+        verbose_name_plural = "Visiteurs Alma (leads)"
+
+    def __str__(self):
+        etat = "✓" if self.traite else "•"
+        return f"{etat} {self.nom} — {self.village} ({self.created:%Y-%m-%d %H:%M})"
+
+
+

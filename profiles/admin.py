@@ -122,3 +122,16 @@ class JournalActionAdminDjango(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
+
+from .models import AlmaLead  # noqa: E402
+
+
+@admin.register(AlmaLead)
+class AlmaLeadAdmin(admin.ModelAdmin):
+    list_display = ("nom", "village", "contact", "consentement_loi25", "traite", "source", "created")
+    list_editable = ("traite",)
+    list_filter = ("traite", "consentement_loi25", "source", "created")
+    search_fields = ("nom", "village", "contact", "message")
+    readonly_fields = ("texte_consentement", "page_origine", "source", "created")
+
+
