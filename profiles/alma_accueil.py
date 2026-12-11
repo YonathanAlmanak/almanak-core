@@ -65,6 +65,22 @@ def _verifier_rate_limit(prefixe: str, ip: str, limite: int) -> bool:
     return True
 
 
+def _terminer_proprement(texte: str) -> str:
+    """Évite une coupure en plein milieu de phrase si `num_predict` tronque la fin."""
+    propre = (texte or "").strip()
+    if not propre or propre[-1] in ".!?»":
+        return propre
+    # Cherche la dernière fin de phrase complète (. ! ? ») en gardant au moins 40 % du texte
+    dernier_idx = -1
+    for sep in (".", "!", "?", "»"):
+        idx = propre.rfind(sep)
+        if idx > dernier_idx:
+            dernier_idx = idx
+    if dernier_idx >= max(20, int(len(propre) * 0.4)):
+        return propre[: dernier_idx + 1].rstrip()
+    return propre
+
+
 def _appel_ollama(messages: list[dict]) -> str:
     payload = {
         "model": os.environ.get("ALMA_ACCUEIL_MODEL", ALMA_MODEL),
@@ -85,7 +101,7 @@ def _appel_ollama(messages: list[dict]) -> str:
     )
     with urllib.request.urlopen(req, timeout=ALMA_TIMEOUT) as resp:
         data = json.loads(resp.read().decode("utf-8", errors="replace"))
-    return (data.get("message") or {}).get("content", "").strip()
+    return _terminer_proprement((data.get("message") or {}).get("content", ""))
 
 
 def _prenom_utilisateur_connecte(request) -> str:

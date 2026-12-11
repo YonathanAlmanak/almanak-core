@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
 
+from profiles.alma_accueil import _terminer_proprement
 from profiles.alma_savoir import (
     FICHE_VISION_ALMA,
     FICHES_SAVOIR,
@@ -233,3 +234,14 @@ class AlmaAccueilTests(TestCase):
         self.assertIn("REPÈRES PERTINENTS", prompt_sys)
         self.assertIn("Yonathan", prompt_sys)
         self.assertIn("Le manifeste de Néovillage (/manifeste/)", prompt_sys)
+
+    def test_terminer_proprement_evite_phrase_tronquee(self):
+        brut = (
+            "Le Bidoo est un objet d'art en bois pyrogravé. "
+            "Alma est une IA souveraine et je ne fais aucune revente de"
+        )
+        propre = _terminer_proprement(brut)
+        self.assertEqual(propre, "Le Bidoo est un objet d'art en bois pyrogravé.")
+        # Une phrase déjà complète reste intacte
+        complet = "Bienvenue au café du village ! Comment t'appelles-tu ?"
+        self.assertEqual(_terminer_proprement(complet), complet)
