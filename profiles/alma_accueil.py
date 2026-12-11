@@ -26,6 +26,7 @@ ALMA_TIMEOUT = int(os.environ.get("ALMA_ACCUEIL_TIMEOUT", "25"))
 ALMA_NUM_THREAD = int(os.environ.get("ALMA_ACCUEIL_THREADS", "6"))
 ALMA_NUM_CTX = int(os.environ.get("ALMA_ACCUEIL_NUM_CTX", "2048"))
 ALMA_NUM_PREDICT = int(os.environ.get("ALMA_ACCUEIL_NUM_PREDICT", "155"))
+ALMA_TEMPERATURE = float(os.environ.get("ALMA_ACCUEIL_TEMPERATURE", "0.15"))
 RATE_LIMIT_CHAT = int(os.environ.get("ALMA_ACCUEIL_RATE_LIMIT", "25"))
 RATE_LIMIT_LEAD = int(os.environ.get("ALMA_LEAD_RATE_LIMIT", "6"))
 RATE_WINDOW = 3600  # 1 heure
@@ -87,7 +88,7 @@ def _appel_ollama(messages: list[dict]) -> str:
         "messages": messages,
         "stream": False,
         "options": {
-            "temperature": 0.35,
+            "temperature": ALMA_TEMPERATURE,
             "num_predict": ALMA_NUM_PREDICT,
             "num_ctx": ALMA_NUM_CTX,
             "num_thread": ALMA_NUM_THREAD,

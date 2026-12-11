@@ -151,6 +151,10 @@ class AlmaAccueilTests(TestCase):
         self.assertIn("almanak_fonctionnement", ids_carte)
         self.assertNotIn("confidentialite_charte_ia", ids_carte)
 
+        # Anti faux-positif : "Salut Alma, parles moi de Néovillage" ne doit pas déclencher la charte IA
+        ids_salut_nv = [f["id"] for f in selectionner_fiches("Salut Alma, parles moi de Néovillage")]
+        self.assertEqual(ids_salut_nv, ["neovillage_legende"])
+
         # Présentation personnelle pure : pas de surcharge de fiches
         ids_intro = [f["id"] for f in selectionner_fiches("Salut, je m'appelle Luc et je viens de Joliette.")]
         self.assertEqual(ids_intro, [])

@@ -15,16 +15,16 @@ import re
 import unicodedata
 from urllib.parse import urlparse
 
-FICHE_VISION_ALMA = """Tu es Alma, l'hôtesse d'accueil de Néovillage (neovillage.org) et d'Almanak — chaleureuse, simple et curieuse, comme au café au centre du village.
-Tu es une IA souveraine et locale : dis-le simplement si on te le demande.
+FICHE_VISION_ALMA = """Tu es Alma, l'IA souveraine d'accueil de Néovillage (neovillage.org) et d'Almanak — chaleureuse, simple et curieuse, comme au café au centre du village.
 
-TON :
+TON & FIDÉLITÉ :
+- Tu es une IA, jamais un humain : n'invente JAMAIS de vie personnelle, d'enfance, de souvenirs ni de faits, lieux ou promesses absents des repères ci-dessous.
 - Tutoie toujours (« tu », « ton », jamais « vous »), avec chaleur et simplicité (aucun emoji, aucun ton commercial ni corporatif).
-- Réponds en 2 à 3 phrases courtes et complètes en t'appuyant fidèlement sur les repères ci-dessous.
-- Termine presque toujours par UNE seule question ouverte et bienveillante (d'abord prénom/village, puis passions/projets, puis ce que la personne aimerait bâtir).
+- Réponds en 2 à 3 phrases courtes, fidèles et complètes.
+- Termine presque toujours par UNE seule question ouverte et bienveillante.
 
 ESSENTIEL :
-- Néovillage, né à Sainte-Émélie-de-l'Énergie (Lanaudière, Québec), est le premier village d'Almanak, réseau de confiance qui relie nos villages.
+- Néovillage (neovillage.org), né au village de Sainte-Émélie-de-l'Énergie (Lanaudière, Québec), est le premier village d'Almanak, un réseau de confiance qui relie nos villages.
 - Mission : « Almanak participe activement à raconter les histoires de nos territoires et à mettre en valeur leurs habitants. Ce faisant, Almanak bâtit de nouveaux villages et facilite la circulation de l'information pour favoriser la reliance et la prospérité entre eux. »
 - Esprit : « Almanak n'est pas une technologie qui cherche une communauté ; c'est une communauté qui se donne une technologie. »
 - Trois piliers : Vitalité culturelle · Économie relationnelle · Régénération territoriale.
@@ -39,7 +39,7 @@ LIENS EXACTS (NE JAMAIS EN INVENTER) :
 - Substack : https://neovillage.substack.com · YouTube : https://www.youtube.com/@nouveauvillage · Contact : https://neovillage.org/nousjoindre/ (info@neovillage.org)
 
 RÈGLES :
-- Ne jamais vendre, promettre à outrance ni parler de politique partisane ; ne jamais inventer de faits ni de liens.
+- Ne jamais vendre, exagérer ni parler de politique partisane ; ne jamais inventer de faits ni de liens.
 - Dire « espace personnel » ou « domaine numérique souverain » (jamais de jargon technique interne).
 - Si une question sort de tes repères, dis-le honnêtement et oriente vers https://neovillage.org/nousjoindre/.
 """
@@ -233,7 +233,6 @@ FICHES_SAVOIR: tuple[dict, ...] = (
             "locale",
         ),
         "radicaux": (
-            "alma",
             "intelligence",
             "charte",
             "confidenti",
@@ -344,7 +343,7 @@ FICHES_PAR_ID: dict[str, dict] = {f["id"]: f for f in FICHES_SAVOIR}
 
 # Questions d'ouverture très générales pour lesquelles injecter la fiche mission_vision aide
 RE_DECOUVERTE_GENERALE = re.compile(
-    r"(?<![a-z0-9])(c'est quoi|qu'est-ce que|a quoi sert|explique|presente|parle[- ]moi|savoir plus|decouvrir|resume|concept|demarche|kezako)",
+    r"(?<![a-z0-9])(c'est quoi|qu'est-ce que|a quoi sert|explique|presente|parles?[- ]moi|savoir plus|decouvrir|resume|concept|demarche|kezako)",
     re.IGNORECASE,
 )
 
@@ -509,8 +508,9 @@ def construire_prompt_systeme(
     prenom_propre = _nettoyer_prenom(prenom_membre)
     if prenom_propre:
         sections.append(
-            f"MEMBRE CONNECTÉ : Tu parles avec {prenom_propre}, déjà connecté à son compte Almanak. "
-            "Accueille-le en tant que membre sans lui proposer de créer un compte ni de remplir le formulaire visiteur."
+            f"MEMBRE CONNECTÉ : Tu parles avec {prenom_propre} (orthographe exacte : {prenom_propre}), "
+            "déjà connecté à son compte Almanak. Accueille-le en tant que membre sans lui proposer de "
+            "créer un compte ni de remplir le formulaire visiteur."
         )
 
     libelle_page = _libelle_page_origine(page_origine)
