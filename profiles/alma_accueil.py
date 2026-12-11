@@ -23,9 +23,9 @@ from .models import AlmaLead, UserProfile
 OLLAMA_URL = os.environ.get("ALMA_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 ALMA_MODEL = os.environ.get("ALMA_ACCUEIL_MODEL", "alfred-haiku:latest")
 ALMA_TIMEOUT = int(os.environ.get("ALMA_ACCUEIL_TIMEOUT", "25"))
-ALMA_NUM_THREAD = int(os.environ.get("ALMA_ACCUEIL_THREADS", "4"))
-ALMA_NUM_CTX = int(os.environ.get("ALMA_ACCUEIL_NUM_CTX", "3072"))
-ALMA_NUM_PREDICT = int(os.environ.get("ALMA_ACCUEIL_NUM_PREDICT", "200"))
+ALMA_NUM_THREAD = int(os.environ.get("ALMA_ACCUEIL_THREADS", "6"))
+ALMA_NUM_CTX = int(os.environ.get("ALMA_ACCUEIL_NUM_CTX", "2048"))
+ALMA_NUM_PREDICT = int(os.environ.get("ALMA_ACCUEIL_NUM_PREDICT", "155"))
 RATE_LIMIT_CHAT = int(os.environ.get("ALMA_ACCUEIL_RATE_LIMIT", "25"))
 RATE_LIMIT_LEAD = int(os.environ.get("ALMA_LEAD_RATE_LIMIT", "6"))
 RATE_WINDOW = 3600  # 1 heure

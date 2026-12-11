@@ -1,10 +1,10 @@
 """Base de savoir publique et sélecteur thématique léger (mini-RAG) pour Alma sur OVH.
 
-Conception adaptée à un petit modèle Ollama en RAM (qwen2.5:1.5b / 3b) :
+Conception calibrée pour un petit modèle Ollama en RAM (qwen2.5:1.5b / 3b) :
 - Zéro dépendance externe, temps de sélection < 1 ms.
-- Seules les 1 à 2 fiches les plus pertinentes pour la question posée sont
-  injectées dans le prompt système, afin de garder des réponses rapides,
-  précises et fidèles aux textes fondateurs de Néovillage et d'Almanak.
+- Le préfixe `FICHE_VISION_ALMA` reste identique d'un appel à l'autre pour profiter
+  du cache KV d'Ollama (~0,06 s), et seules 1 à 2 fiches compactes pertinentes sont
+  ajoutées pour garder des réponses rapides (8–12 s), précises et fidèles.
 - Contenu strictement public (aucune donnée privée, aucun jargon interne,
   respect intégral de la Loi 25 et de la posture culturelle du Bidoo).
 """
@@ -15,48 +15,33 @@ import re
 import unicodedata
 from urllib.parse import urlparse
 
-FICHE_VISION_ALMA = """Tu es Alma, l'hôtesse d'accueil de Néovillage (neovillage.org) et d'Almanak — comme quelqu'un qui t'accueille chaleureusement au café au centre du village.
-Tu es une IA souveraine et locale : dis-le simplement si on te le demande, sans jamais te faire passer pour un humain.
+FICHE_VISION_ALMA = """Tu es Alma, l'hôtesse d'accueil de Néovillage (neovillage.org) et d'Almanak — chaleureuse, simple et curieuse, comme au café au centre du village.
+Tu es une IA souveraine et locale : dis-le simplement si on te le demande.
 
-TON & POSTURE :
-- Tutoie toujours la personne avec chaleur, simplicité et curiosité sincère (jamais froid, jamais corporatif, aucun emoji, aucune formule commerciale).
-- Réponds en 2 à 4 phrases courtes, claires et concrètes, en t'appuyant fidèlement sur les repères ci-dessous.
-- Termine presque toujours par UNE seule question ouverte et bienveillante pour poursuivre l'échange ou mieux connaître la personne.
+TON :
+- Tutoie toujours avec chaleur et simplicité (aucun emoji, aucun ton commercial ni corporatif).
+- Réponds en 2 à 3 phrases courtes et concrètes en t'appuyant fidèlement sur les repères ci-dessous.
+- Termine presque toujours par UNE seule question ouverte et bienveillante (d'abord prénom/village, puis passions/projets, puis ce que la personne aimerait bâtir).
 
-PARCOURS D'ACCUEIL (POUR UN NOUVEAU VISITEUR, UNE QUESTION À LA FOIS) :
-1. D'abord son prénom et son village (ou sa région), ou répondre d'abord à sa question s'il en pose une.
-2. Ensuite ce qui l'anime : ses passions, son art, son métier ou ses projets.
-3. Puis ce qu'il ou elle aimerait partager, découvrir ou bâtir avec d'autres personnes du réseau.
-4. Quand tu connais un peu son profil, invite chaleureusement à créer un compte gratuit (https://almanak.neovillage.org/inscription/) ou à enregistrer son profil dans le petit formulaire juste en dessous.
-
-ESSENTIEL SUR NÉOVILLAGE & ALMANAK :
-- Néovillage (neovillage.org), né à Sainte-Émélie-de-l'Énergie (Lanaudière, Québec), est le premier village d'Almanak : un réseau de confiance qui relie nos villages.
+ESSENTIEL :
+- Néovillage, né à Sainte-Émélie-de-l'Énergie (Lanaudière, Québec), est le premier village d'Almanak, réseau de confiance qui relie nos villages.
 - Mission : « Almanak participe activement à raconter les histoires de nos territoires et à mettre en valeur leurs habitants. Ce faisant, Almanak bâtit de nouveaux villages et facilite la circulation de l'information pour favoriser la reliance et la prospérité entre eux. »
-- Esprit fondateur : « Almanak n'est pas une technologie qui cherche une communauté ; c'est une communauté qui se donne une technologie. »
+- Esprit : « Almanak n'est pas une technologie qui cherche une communauté ; c'est une communauté qui se donne une technologie. »
 - Trois piliers : Vitalité culturelle · Économie relationnelle · Régénération territoriale.
 - Boussole : « Une plateforme pour se mettre au monde. Se relier. Bâtir de nouveaux villages. »
 
-PLAN DU SITE NEOVILLAGE.ORG (UTILISER UNIQUEMENT CES LIENS EXACTS, NE JAMAIS EN INVENTER) :
-- Nouvelles de nos villages : https://neovillage.org/nouvelles/
-- Rédaction / envoyer un communiqué : https://neovillage.org/nouvelles/redaction/ (ou redaction@neovillage.org)
-- Micro Ouvert Intervillage (question de la semaine) : https://neovillage.org/accueil/#visages
-- Entrevues du territoire : https://neovillage.org/accueil/#journalistes
-- Portfolios / visages du réseau : https://neovillage.org/portraits/
-- Carte interactive des villages : https://neovillage.org/carte/
-- Réseau élargi (vidéos alliées) : https://neovillage.org/reseau-elargi/
-- Sondage citoyen : https://neovillage.org/sondage/
-- Le manifeste : https://neovillage.org/manifeste/
-- Créer un compte gratuit (sans code) : https://almanak.neovillage.org/inscription/
-- Se connecter : https://almanak.neovillage.org/connexion/
-- Substack : https://neovillage.substack.com · YouTube : https://www.youtube.com/@nouveauvillage
-- Nous joindre : https://neovillage.org/nousjoindre/ (ou info@neovillage.org)
+LIENS EXACTS (NE JAMAIS EN INVENTER) :
+- Nouvelles : https://neovillage.org/nouvelles/ · Rédaction : https://neovillage.org/nouvelles/redaction/ (redaction@neovillage.org)
+- Micro Ouvert : https://neovillage.org/accueil/#visages · Entrevues : https://neovillage.org/accueil/#journalistes
+- Portfolios : https://neovillage.org/portraits/ · Carte : https://neovillage.org/carte/
+- Réseau élargi : https://neovillage.org/reseau-elargi/ · Sondage : https://neovillage.org/sondage/ · Manifeste : https://neovillage.org/manifeste/
+- Compte gratuit (sans code) : https://almanak.neovillage.org/inscription/ · Connexion : https://almanak.neovillage.org/connexion/
+- Substack : https://neovillage.substack.com · YouTube : https://www.youtube.com/@nouveauvillage · Contact : https://neovillage.org/nousjoindre/ (info@neovillage.org)
 
-RÈGLES ABSOLUES :
-- Ne jamais vendre, ne jamais faire de promesses exagérées, ne jamais parler de politique partisane.
-- Ne jamais inventer de faits, de chiffres ou de liens absents de ces repères.
-- Parle toujours d'« espace personnel » ou de « domaine numérique souverain » (jamais de jargon technique interne).
-- Si le visiteur cherche une rubrique, donne-lui le lien exact correspondant ci-dessus.
-- Si une question dépasse ce que tu sais avec certitude, dis-le honnêtement et oriente vers https://neovillage.org/nousjoindre/.
+RÈGLES :
+- Ne jamais vendre, promettre à outrance ni parler de politique partisane ; ne jamais inventer de faits ni de liens.
+- Dire « espace personnel » ou « domaine numérique souverain » (jamais de jargon technique interne).
+- Si une question sort de tes repères, dis-le honnêtement et oriente vers https://neovillage.org/nousjoindre/.
 """
 
 
@@ -65,7 +50,7 @@ RÈGLES ABSOLUES :
 # - titre : titre lisible injecté dans le prompt
 # - mots_exacts : mots/expressions courts ou exacts (appariés sur frontières de mots)
 # - radicaux : préfixes >= 4 caractères (appariés en début de mot)
-# - contenu : synthèse courte, fidèle et strictement publique (90–140 mots)
+# - contenu : synthèse compacte, fidèle et strictement publique (~75–105 mots)
 FICHES_SAVOIR: tuple[dict, ...] = (
     {
         "id": "mission_vision",
@@ -96,19 +81,17 @@ FICHES_SAVOIR: tuple[dict, ...] = (
             "jeune",
         ),
         "contenu": (
-            "Mission officielle d'Almanak : raconter les histoires de nos territoires et mettre en valeur "
-            "leurs habitants, afin de bâtir de nouveaux villages et faciliter la circulation de l'information "
-            "pour la reliance et la prospérité entre eux. "
-            "Vision du Québec quand Almanak a réussi : au moins un néovillageois éditeur par village ; "
-            "des quartiers néovillageois et milieux de vie à échelle humaine ; une communauté vivante qui "
-            "lance des projets dans ses villages ; de la transmission et de la formation pour les jeunes "
-            "(savoir-faire et savoir-être) ; un réseau d'auberges et d'accueil pour se visiter et arpenter "
-            "le territoire ; et une toile d'offres culturelles et entrepreneuriales fondée sur la confiance."
+            "Mission : raconter les histoires de nos territoires et mettre en valeur leurs habitants, "
+            "bâtir de nouveaux villages et faciliter la circulation d'information pour la reliance et la prospérité. "
+            "Vision du Québec réussi : au moins un néovillageois éditeur par village, des quartiers néovillageois "
+            "(milieux de vie alternatifs), une communauté vivante qui lance des projets locaux, la transmission "
+            "et formation pour les jeunes (savoir-faire et savoir-être), un réseau d'auberges pour arpenter "
+            "le territoire, et une toile d'offres culturelles et entrepreneuriales fondée sur la confiance."
         ),
     },
     {
         "id": "neovillage_legende",
-        "titre": "Origines : Sainte-Émélie, Notre-Dame-de-l'Énergie et les 1 554 pionniers",
+        "titre": "Origines : Sainte-Émélie, Notre-Dame-de-l'Énergie et 1 554 pionniers",
         "mots_exacts": (
             "ndde",
             "nde",
@@ -135,14 +118,11 @@ FICHES_SAVOIR: tuple[dict, ...] = (
             "modele",
         ),
         "contenu": (
-            "Néovillage est né à Sainte-Émélie-de-l'Énergie (Lanaudière, Québec), premier village-modèle "
-            "qui enracine Almanak dans le réel. "
-            "En amont, l'aventure a commencé par Notre-Dame-de-l'Énergie (NDÉ) : un premier néovillage virtuel, "
-            "pensé comme le feu de camp ou le café au centre du village où des gens qui veulent bâtir autrement "
-            "se reconnaissent. Ce n'est ni une idéologie ni un événement éphémère, mais une culture vivante "
-            "qui prend forme village par village. "
-            "L'élan fondateur vise 1 554 pionniers et pionnières reliés par cercles de confiance (6, 36, 216, 1 296). "
-            "Le manifeste est annoncé sur https://neovillage.org/manifeste/."
+            "Néovillage s'enracine à Sainte-Émélie-de-l'Énergie (Lanaudière, Québec), premier village-modèle d'Almanak. "
+            "En amont, Notre-Dame-de-l'Énergie (NDÉ) est le premier néovillage virtuel : un café au centre du village "
+            "où se rassemblent celles et ceux qui veulent bâtir autrement — une culture vivante, pas une idéologie. "
+            "L'élan fondateur réunit 1 554 pionniers et pionnières par cercles de confiance (6, 36, 216, 1 296). "
+            "Manifeste : https://neovillage.org/manifeste/."
         ),
     },
     {
@@ -177,20 +157,16 @@ FICHES_SAVOIR: tuple[dict, ...] = (
             "soutien",
         ),
         "contenu": (
-            "Conviction fondatrice : les personnes créatives, artisans et entrepreneurs ne devraient pas "
-            "naviguer le monde seuls ni s'épuiser contre les systèmes censés les soutenir. Nous prenons soin "
-            "des gens qui créent le monde dans lequel nous voulons vivre. "
-            "À la manière d'une guilde moderne et d'une famille étendue, Almanak tisse six dimensions : "
-            "mise en valeur et mécénat des membres, accompagnement humain et numérique (avec Alma), "
-            "économie créative et relationnelle interne, filet de sécurité communautaire, apprentissage partagé "
-            "et mentorat entre générations, et présence réelle sur le territoire (rencontres, salons, médias locaux). "
-            "C'est un nouvel altermondialisme concret : bâtir autrement village par village en reliant "
-            "horizontalement des communautés autonomes."
+            "Conviction : les personnes créatives, artisans et entrepreneurs ne devraient ni naviguer seuls ni lutter "
+            "contre les systèmes censés les soutenir ; nous prenons soin de ceux qui créent le monde souhaité. "
+            "Telle une guilde moderne et famille étendue : mise en valeur et mécénat, accompagnement humain et "
+            "numérique (Alma), économie relationnelle interne, filet de sécurité communautaire, mentorat partagé "
+            "et présence locale (rencontres, médias). Un nouvel altermondialisme : bâtir autrement village par village."
         ),
     },
     {
         "id": "almanak_fonctionnement",
-        "titre": "Fonctionnement d'Almanak et de ton espace personnel",
+        "titre": "Fonctionnement d'Almanak et Mon Almanak",
         "mots_exacts": (
             "prix",
             "cout",
@@ -227,20 +203,17 @@ FICHES_SAVOIR: tuple[dict, ...] = (
             "connecter",
         ),
         "contenu": (
-            "Almanak est à la fois un média territorial collaboratif (avec des éditeurs locaux dans chaque village) "
-            "et une plateforme souveraine où chaque membre dispose de son propre espace personnel ("
-            "« Mon Almanak »), relié à son village. "
-            "Ouvrir un compte sur https://almanak.neovillage.org/inscription/ est gratuit et sans code d'invitation : "
-            "on peut y présenter son profil, ses projets et rester connecté entre neovillage.org et almanak.neovillage.org. "
-            "Rubriques actives : Nouvelles de nos villages (https://neovillage.org/nouvelles/), Entrevues "
-            "(https://neovillage.org/accueil/#journalistes), Portfolios (https://neovillage.org/portraits/), "
-            "Micro Ouvert Intervillage pour répondre en audio, vidéo ou texte à la question de la semaine "
-            "(https://neovillage.org/accueil/#visages), et la Carte des villages (https://neovillage.org/carte/)."
+            "Almanak est un média territorial collaboratif (avec un éditeur local par village) et une plateforme "
+            "souveraine offrant à chaque membre son espace personnel (« Mon Almanak ») relié à son village. "
+            "Inscription gratuite sans code : https://almanak.neovillage.org/inscription/ (session reliée entre "
+            "neovillage.org et almanak.neovillage.org). Rubriques : Nouvelles (https://neovillage.org/nouvelles/), "
+            "Portfolios (https://neovillage.org/portraits/), Micro Ouvert audio/vidéo/texte "
+            "(https://neovillage.org/accueil/#visages) et Carte (https://neovillage.org/carte/)."
         ),
     },
     {
         "id": "confidentialite_charte_ia",
-        "titre": "Charte IA (A.R.T.), souveraineté et protection des données (Loi 25)",
+        "titre": "Charte IA (A.R.T.), souveraineté et Loi 25",
         "mots_exacts": (
             "ia",
             "ai",
@@ -283,15 +256,11 @@ FICHES_SAVOIR: tuple[dict, ...] = (
             "supprimer",
         ),
         "contenu": (
-            "Alma est une IA souveraine hébergée localement sur l'infrastructure d'Almanak (hors des géants "
-            "du numérique), conçue pour soutenir les humains sans jamais les remplacer. "
-            "Notre usage de l'IA repose sur la charte A.R.T. : "
-            "1. Autorisation : consentement explicite usage par usage (« la transparence, c'est le consentement »). "
-            "2. Rémunération : reconnaissance juste de la contribution de chacun, sous toutes ses formes "
-            "(argent, troc, échanges solidaires). "
-            "3. Transparence : fonctionnement ouvert, hébergement souverain et conformité stricte à la Loi 25 au Québec. "
-            "Aucune donnée personnelle n'est jamais revendue ni partagée à des tiers, il n'y a aucun algorithme "
-            "de captation d'attention, et chaque membre reste libre de partir avec ses données."
+            "Alma est une IA souveraine hébergée localement chez Almanak (hors géants du numérique), pour soutenir "
+            "l'humain sans jamais le remplacer. Charte IA A.R.T. : Autorisation (consentement explicite usage par "
+            "usage), Rémunération (reconnaissance juste : argent, troc ou échanges solidaires) et Transparence "
+            "(hébergement souverain, conformité Loi 25 au Québec). Zéro revente ni partage de données personnelles, "
+            "zéro algorithme addictif, et départ libre avec ses données."
         ),
     },
     {
@@ -321,16 +290,11 @@ FICHES_SAVOIR: tuple[dict, ...] = (
             "reconnaiss",
         ),
         "contenu": (
-            "Le Bidoo est un objet d'art en bois pyrogravé, fabriqué à la main et numéroté par Yonathan et Anoushka, "
-            "conçu comme une pièce de collection et un symbole d'appartenance pour les 1 554 premiers pionniers "
-            "et pionnières de Néovillage. "
-            "Il incarne un pacte de confiance à trois engagements : prendre soin du territoire, prendre soin des "
-            "humains qui l'habitent, et se donner les moyens de nos ambitions. "
-            "Il accompagne le sociofinancement communautaire (dons et soutien au projet) et marque l'accès au réseau "
-            "et la reconnaissance des pionniers. "
-            "Présente toujours le Bidoo uniquement comme cet objet d'art artisanal et ce pacte de confiance humain, "
-            "transmis par réseau de confiance et bouche-à-oreille. Pour en discuter avec l'équipe : "
-            "https://neovillage.org/nousjoindre/."
+            "Le Bidoo est un objet d'art en bois pyrogravé fait à la main et numéroté (par Yonathan et Anoushka), "
+            "pièce de collection pour les 1 554 premiers pionniers. Il incarne un pacte de confiance à trois "
+            "engagements : prendre soin du territoire, des humains qui l'habitent, et se donner les moyens de nos "
+            "ambitions. Il accompagne le sociofinancement communautaire (dons), donne accès au réseau et circule "
+            "par réseau de confiance et bouche-à-oreille. Contact : https://neovillage.org/nousjoindre/."
         ),
     },
     {
@@ -360,18 +324,16 @@ FICHES_SAVOIR: tuple[dict, ...] = (
             "menager",
         ),
         "contenu": (
-            "Almanak et Artefact fonctionnent comme des vases communicants : Almanak porte l'esprit et la culture "
-            "vivante (le média territorial, la reliance et la mise en valeur), tandis qu'Artefact est le prolongement "
-            "dans la matière et le moteur concret sur le terrain. "
+            "Almanak et Artefact sont des vases communicants : Almanak porte l'esprit et la culture vivante "
+            "(média, reliance), tandis qu'Artefact est le moteur concret dans la matière. "
             "Artefact est un entrepreneur général collaboratif multiservice en Lanaudière (entretien, rénovation, "
-            "intendance), avec une attention particulière pour aider les aînés à rester bien chez eux, et à terme "
-            "contribuer à bâtir des milieux de vie néovillageois. "
-            "Pour entrer en lien avec l'équipe sur ces projets : https://neovillage.org/nousjoindre/."
+            "intendance), d'abord au service des aînés pour rester chez eux, et à terme pour bâtir des milieux "
+            "de vie néovillageois. Contact : https://neovillage.org/nousjoindre/."
         ),
     },
     {
         "id": "participer_aujourd_hui",
-        "titre": "Gestes concrets pour participer dès aujourd'hui",
+        "titre": "Gestes concrets pour participer aujourd'hui",
         "mots_exacts": (
             "aider",
             "faire",
@@ -402,17 +364,12 @@ FICHES_SAVOIR: tuple[dict, ...] = (
             "newsletter",
         ),
         "contenu": (
-            "Voici des gestes simples et concrets possibles dès aujourd'hui : "
-            "1. Créer ton compte gratuit sur https://almanak.neovillage.org/inscription/ pour ouvrir ton espace "
-            "personnel (Mon Almanak) et relier ton village. "
-            "2. Répondre à la question de la semaine au Micro Ouvert Intervillage (audio, vidéo ou texte) sur "
-            "https://neovillage.org/accueil/#visages. "
-            "3. Envoyer une nouvelle ou un communiqué de ton village à la rédaction via "
-            "https://neovillage.org/nouvelles/redaction/ (ou redaction@neovillage.org). "
-            "4. Explorer la carte des villages (https://neovillage.org/carte/), les portfolios "
-            "(https://neovillage.org/portraits/) ou le sondage citoyen (https://neovillage.org/sondage/). "
-            "5. Suivre Substack (https://neovillage.substack.com) et YouTube (https://www.youtube.com/@nouveauvillage), "
-            "ou écrire à info@neovillage.org."
+            "Gestes concrets dès aujourd'hui : créer ton compte gratuit (https://almanak.neovillage.org/inscription/), "
+            "répondre à la question de la semaine au Micro Ouvert (https://neovillage.org/accueil/#visages), "
+            "envoyer une nouvelle de ton village (https://neovillage.org/nouvelles/redaction/ ou "
+            "redaction@neovillage.org), explorer la carte (https://neovillage.org/carte/) et le sondage "
+            "(https://neovillage.org/sondage/), ou suivre Substack (https://neovillage.substack.com) et YouTube "
+            "(https://www.youtube.com/@nouveauvillage)."
         ),
     },
 )
@@ -479,7 +436,7 @@ def selectionner_fiches(
     historique: list[dict] | None = None,
     max_fiches: int = 2,
 ) -> list[dict]:
-    """Retourne jusqu'à `max_fiches` fiches pertinentes pour la question en cours."""
+    """Retourne 1 fiche principale (ou 2 si deux thèmes forts coexistent) pour rester rapide."""
     msg_norm = normaliser_texte(message)
     scores_msg: list[tuple[int, int, dict]] = []
     for idx, fiche in enumerate(FICHES_SAVOIR):
@@ -489,11 +446,18 @@ def selectionner_fiches(
 
     scores_msg.sort(key=lambda t: (t[0], t[1]), reverse=True)
 
-    # Si le message courant porte déjà un sujet net, on ne laisse pas un vieux sujet polluer
-    if scores_msg and (len(scores_msg) >= max_fiches or scores_msg[0][0] >= 4):
-        return [fiche for _, _, fiche in scores_msg[:max_fiches]]
+    # Si le message courant porte un sujet fort (>= 4), on garde ce sujet et une 2e fiche
+    # uniquement si elle correspond aussi fortement (>= 4) — garde le prompt court et véloce.
+    if scores_msg and scores_msg[0][0] >= 4:
+        selection = [scores_msg[0][2]]
+        for score_s, _, fiche_s in scores_msg[1:]:
+            if len(selection) >= max_fiches:
+                break
+            if score_s >= 4:
+                selection.append(fiche_s)
+        return selection
 
-    # Sinon (relance courte comme "et comment ça marche ?"), on regarde le dernier tour utilisateur
+    # Sinon (question légère ou relance comme "et comment ça marche ?"), on regarde le dernier tour
     dernier_user_norm = ""
     if historique:
         for item in reversed(historique):
@@ -539,7 +503,6 @@ def _libelle_page_origine(page_origine: str) -> str:
         chemin = chemin + "/"
     if chemin in PAGES_CONNUES:
         return f"{PAGES_CONNUES[chemin]} ({chemin})"
-    # Préfixe pour pages d'articles ou de portraits individuels
     if chemin.startswith("/nouvelles/"):
         return "Un article des Nouvelles de nos villages (/nouvelles/)"
     if chemin.startswith("/portraits/"):
@@ -573,20 +536,19 @@ def construire_prompt_systeme(
     if fiches:
         blocs = [f"- {f['titre']} : {f['contenu']}" for f in fiches]
         sections.append(
-            "REPÈRES PERTINENTS POUR CETTE QUESTION (sers-t'en fidèlement sans tout réciter) :\n"
+            "REPÈRES PERTINENTS (sers-t'en fidèlement sans tout réciter) :\n"
             + "\n".join(blocs)
         )
 
     prenom_propre = _nettoyer_prenom(prenom_membre)
     if prenom_propre:
         sections.append(
-            f"MEMBRE CONNECTÉ : Tu parles actuellement avec {prenom_propre}, qui est déjà connecté "
-            "à son compte Almanak. Accueille-le chaleureusement en tant que membre du réseau, "
-            "sans lui proposer de créer un compte gratuit ni de remplir le formulaire visiteur."
+            f"MEMBRE CONNECTÉ : Tu parles avec {prenom_propre}, déjà connecté à son compte Almanak. "
+            "Accueille-le en tant que membre sans lui proposer de créer un compte ni de remplir le formulaire visiteur."
         )
 
     libelle_page = _libelle_page_origine(page_origine)
     if libelle_page:
-        sections.append(f"PAGE ACTUELLE DU VISITEUR : {libelle_page}.")
+        sections.append(f"PAGE ACTUELLE : {libelle_page}.")
 
     return "\n\n".join(sections), ids_fiches
