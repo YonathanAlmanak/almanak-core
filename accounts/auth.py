@@ -149,6 +149,7 @@ class ConnexionView(auth_views.LoginView):
     template_name = "connexion.html"
     authentication_form = ConnexionForm
     redirect_authenticated_user = True
+    success_url_allowed_hosts = {"neovillage.org", "www.neovillage.org"}
 
     def get_default_redirect_url(self):
         if getattr(settings, "MICRO_OUVERT_UI_SIMPLIFIEE", False):

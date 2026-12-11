@@ -182,3 +182,74 @@ class DeconnexionTest(TestCase):
         self.client.logout()
         r = self.client.post("/connexion/", {"username": "marie", "password": "mot-de-passe-123"})
         self.assertEqual(r.status_code, 403)
+
+
+class SessionApiTest(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.joey = User.objects.create_user(
+            "joey", email="joey@exemple.ca", password="un-mot-de-passe-solide", first_name="Joey"
+        )
+
+    def test_anonyme_retourne_connecte_false_et_no_store(self):
+        r = self.client.get("/api/session/", HTTP_ORIGIN="https://neovillage.org")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json(), {"connecte": False})
+        self.assertEqual(r["Access-Control-Allow-Origin"], "https://neovillage.org")
+        self.assertEqual(r["Access-Control-Allow-Credentials"], "true")
+        self.assertIn("no-store", r["Cache-Control"])
+        self.assertIn("Origin", r["Vary"])
+
+    def test_origine_inconnue_ne_recoit_pas_cors(self):
+        r = self.client.get("/api/session/", HTTP_ORIGIN="https://malveillant.exemple")
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn("Access-Control-Allow-Origin", r)
+        self.assertNotIn("Access-Control-Allow-Credentials", r)
+
+    def test_connecte_retourne_prenom_liens_sans_courriel(self):
+        self.client.login(username="joey", password="un-mot-de-passe-solide")
+        r = self.client.get("/api/session/", HTTP_ORIGIN="https://neovillage.org")
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        self.assertTrue(data["connecte"])
+        self.assertEqual(data["prenom"], "Joey")
+        self.assertEqual(data["initiales"], "JO")
+        self.assertNotIn("email", data)
+        self.assertNotIn("joey@exemple.ca", r.content.decode())
+        self.assertTrue(data["liens"]["almanak"].endswith("/profil/"))
+        self.assertTrue(data["liens"]["deconnexion"].endswith("/deconnexion/"))
+
+    def test_options_preflight(self):
+        r = self.client.options("/api/session/", HTTP_ORIGIN="https://neovillage.org")
+        self.assertEqual(r.status_code, 204)
+        self.assertEqual(r["Access-Control-Allow-Origin"], "https://neovillage.org")
+        self.assertEqual(r["Access-Control-Allow-Credentials"], "true")
+
+    def test_connexion_next_vers_neovillage_autorise_mais_domaine_externe_refuse(self):
+        r_ok = self.client.post(
+            "/connexion/",
+            {"username": "joey", "password": "un-mot-de-passe-solide", "next": "https://neovillage.org/accueil/"},
+        )
+        self.assertEqual(r_ok.status_code, 302)
+        self.assertEqual(r_ok["Location"], "https://neovillage.org/accueil/")
+
+        self.client.logout()
+        r_mal = self.client.post(
+            "/connexion/",
+            {"username": "joey", "password": "un-mot-de-passe-solide", "next": "https://evil.exemple/"},
+        )
+        self.assertEqual(r_mal.status_code, 302)
+        self.assertEqual(r_mal["Location"], "/profil/")
+
+    def test_tiroir_hamburger_present_anonyme_et_connecte(self):
+        r_anon = self.client.get("/connexion/")
+        self.assertContains(r_anon, 'id="nv-burger-btn"')
+        self.assertContains(r_anon, 'id="nv-drawer"')
+        self.assertContains(r_anon, "https://neovillage.org/nouvelles/")
+
+        self.client.login(username="joey", password="un-mot-de-passe-solide")
+        r_auth = self.client.get("/profil/")
+        self.assertContains(r_auth, 'id="nv-burger-btn"')
+        self.assertContains(r_auth, "Bonjour, Joey")
+        self.assertContains(r_auth, "Connecté à ton Almanak")
+        self.assertContains(r_auth, "https://neovillage.org/accueil/")

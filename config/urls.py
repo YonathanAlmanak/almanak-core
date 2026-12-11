@@ -23,6 +23,7 @@ from accounts.auth import (
     NouveauMotDePasseView, MotDePasseChangeView,
     temp_pass_valide, lien_reinitialisation, trouver_comptes,
 )
+from accounts.session_api import api_session
 from territories.views import (
     revue, revue_tri, revue_decider, revue_valider, api_importer, api_semaine, api_a_trier, api_decisions,
 )
@@ -670,6 +671,8 @@ urlpatterns = [
     # API Question du jour
     path("api/question-du-jour/", api_question_du_jour),
     path("api/question-du-jour/repondre/", api_question_repondre),
+    # API Session (neovillage.org ↔ almanak.neovillage.org, CORS strict)
+    path("api/session/", api_session, name="api_session"),
     # API Alma — agent d'accueil public (neovillage.org)
     path("api/alma/accueil/statut/", api_alma_statut, name="api_alma_statut"),
     path("api/alma/accueil/", api_alma_accueil, name="api_alma_accueil"),
