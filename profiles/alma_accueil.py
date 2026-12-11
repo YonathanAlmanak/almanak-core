@@ -22,11 +22,12 @@ from .models import AlmaLead, UserProfile
 
 OLLAMA_URL = os.environ.get("ALMA_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 ALMA_MODEL = os.environ.get("ALMA_ACCUEIL_MODEL", "alfred-haiku:latest")
-ALMA_TIMEOUT = int(os.environ.get("ALMA_ACCUEIL_TIMEOUT", "25"))
+ALMA_TIMEOUT = int(os.environ.get("ALMA_ACCUEIL_TIMEOUT", "35"))
 ALMA_NUM_THREAD = int(os.environ.get("ALMA_ACCUEIL_THREADS", "6"))
 ALMA_NUM_CTX = int(os.environ.get("ALMA_ACCUEIL_NUM_CTX", "2048"))
-ALMA_NUM_PREDICT = int(os.environ.get("ALMA_ACCUEIL_NUM_PREDICT", "155"))
+ALMA_NUM_PREDICT = int(os.environ.get("ALMA_ACCUEIL_NUM_PREDICT", "130"))
 ALMA_TEMPERATURE = float(os.environ.get("ALMA_ACCUEIL_TEMPERATURE", "0.15"))
+ALMA_MAX_FICHES = int(os.environ.get("ALMA_ACCUEIL_MAX_FICHES", "1"))
 RATE_LIMIT_CHAT = int(os.environ.get("ALMA_ACCUEIL_RATE_LIMIT", "25"))
 RATE_LIMIT_LEAD = int(os.environ.get("ALMA_LEAD_RATE_LIMIT", "6"))
 RATE_WINDOW = 3600  # 1 heure
@@ -193,6 +194,7 @@ def api_alma_accueil(request):
         historique=historique_propre,
         prenom_membre=prenom_membre,
         page_origine=page_origine,
+        max_fiches=ALMA_MAX_FICHES,
     )
 
     messages_llm = [{"role": "system", "content": prompt_systeme}]

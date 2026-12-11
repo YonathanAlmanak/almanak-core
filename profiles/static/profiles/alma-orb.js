@@ -325,7 +325,7 @@
     renderAll(container);
 
     var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 22000) : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 35000) : null;
 
     fetch(API_BASE + "/api/alma/accueil/", {
       method: "POST",
