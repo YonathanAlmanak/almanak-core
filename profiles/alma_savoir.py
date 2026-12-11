@@ -6,7 +6,7 @@ Conception calibrée pour un petit modèle Ollama en RAM (qwen2.5:1.5b / 3b) :
   du cache KV d'Ollama (~0,06 s), et seules 1 à 2 fiches compactes pertinentes sont
   ajoutées pour garder des réponses rapides (8–12 s), précises et fidèles.
 - Contenu strictement public (aucune donnée privée, aucun jargon interne,
-  respect intégral de la Loi 25 et de la posture culturelle du Bidoo).
+  respect intégral de la Loi 25 ; pas d'infos sur le Bidoo pour l'instant).
 """
 
 from __future__ import annotations
@@ -261,40 +261,6 @@ FICHES_SAVOIR: tuple[dict, ...] = (
             "usage), Rémunération (reconnaissance juste : argent, troc ou échanges solidaires) et Transparence "
             "(hébergement souverain, conformité Loi 25 au Québec). Zéro revente ni partage de données personnelles, "
             "zéro algorithme addictif, et départ libre avec ses données."
-        ),
-    },
-    {
-        "id": "bidoo_pacte",
-        "titre": "Le Bidoo : objet d'art en bois pyrogravé et pacte de confiance",
-        "mots_exacts": (
-            "don",
-            "dons",
-            "bois",
-            "bidoo",
-            "bidou",
-            "pacte",
-            "sigil",
-        ),
-        "radicaux": (
-            "bidoo",
-            "bidou",
-            "engagement",
-            "pyrograv",
-            "objet",
-            "collect",
-            "sociofinanc",
-            "soutenir",
-            "financ",
-            "anoushka",
-            "yonathan",
-            "reconnaiss",
-        ),
-        "contenu": (
-            "Le Bidoo est un objet d'art en bois pyrogravé fait à la main et numéroté (par Yonathan et Anoushka), "
-            "pièce de collection pour les 1 554 premiers pionniers. Il incarne un pacte de confiance à trois "
-            "engagements : prendre soin du territoire, des humains qui l'habitent, et se donner les moyens de nos "
-            "ambitions. Il accompagne le sociofinancement communautaire (dons), donne accès au réseau et circule "
-            "par réseau de confiance et bouche-à-oreille. Contact : https://neovillage.org/nousjoindre/."
         ),
     },
     {

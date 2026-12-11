@@ -124,14 +124,19 @@ class AlmaAccueilTests(TestCase):
         ids_mv = [f["id"] for f in selectionner_fiches("Quelle est la mission et la vision de Néovillage ?")]
         self.assertIn("mission_vision", ids_mv)
 
-        # Question combinée Bidoo + confidentialité / IA
+        # Question combinée Artefact + confidentialité / IA
         ids_combo = [
             f["id"]
             for f in selectionner_fiches(
-                "C'est quoi le Bidoo et comment fonctionne la confidentialité / l'IA chez vous ?"
+                "C'est quoi Artefact et comment fonctionne la confidentialité / l'IA chez vous ?"
             )
         ]
-        self.assertEqual(set(ids_combo), {"bidoo_pacte", "confidentialite_charte_ia"})
+        self.assertEqual(set(ids_combo), {"artefact_ecosysteme", "confidentialite_charte_ia"})
+
+        # Bidoo retiré pour tout de suite : aucune fiche dédiée
+        self.assertNotIn("bidoo_pacte", [f["id"] for f in FICHES_SAVOIR])
+        ids_bidoo = [f["id"] for f in selectionner_fiches("Comment obtenir un Bidoo ?")]
+        self.assertEqual(ids_bidoo, [])
 
         # Artefact
         ids_artefact = [f["id"] for f in selectionner_fiches("C'est quoi le lien avec Artefact ?")]
@@ -156,9 +161,9 @@ class AlmaAccueilTests(TestCase):
 
     def test_savoir_suivi_conversation_et_changement_sujet(self):
         # Relance courte garde le sujet du tour précédent
-        hist = [{"role": "user", "content": "C'est quoi le Bidoo ?"}]
+        hist = [{"role": "user", "content": "C'est quoi Artefact ?"}]
         ids_relance = [f["id"] for f in selectionner_fiches("Et comment ça marche ?", historique=hist)]
-        self.assertIn("bidoo_pacte", ids_relance)
+        self.assertIn("artefact_ecosysteme", ids_relance)
 
         # Changement de sujet net : l'ancien sujet ne pollue pas
         ids_switch = [
@@ -171,10 +176,11 @@ class AlmaAccueilTests(TestCase):
         self.assertEqual(ids_switch, ["confidentialite_charte_ia"])
 
     def test_savoir_garde_fous_lexicaux_stricts(self):
-        # Aucun terme financier/crypto interdit ni jargon interne "voûte" dans le savoir public
+        # Aucun terme financier/crypto interdit, pas de Bidoo ni jargon interne "voûte"
         textes = [FICHE_VISION_ALMA] + [f["titre"] + " " + f["contenu"] for f in FICHES_SAVOIR]
         bloc = "\n".join(textes).lower()
         for interdit in (
+            "bidoo",
             "token",
             "crypto",
             "investissement",
