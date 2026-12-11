@@ -325,12 +325,12 @@
     renderAll(container);
 
     var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 35000) : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 45000) : null;
 
     fetch(API_BASE + "/api/alma/accueil/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: texte, historique: hist }),
+      body: JSON.stringify({ message: texte, historique: hist, page_origine: location.pathname }),
       signal: ctrl ? ctrl.signal : undefined,
     })
       .then(function (r) { return r.json(); })

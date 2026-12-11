@@ -22,7 +22,7 @@ from .models import AlmaLead, UserProfile
 
 OLLAMA_URL = os.environ.get("ALMA_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 ALMA_MODEL = os.environ.get("ALMA_ACCUEIL_MODEL", "alfred-haiku:latest")
-ALMA_TIMEOUT = int(os.environ.get("ALMA_ACCUEIL_TIMEOUT", "35"))
+ALMA_TIMEOUT = int(os.environ.get("ALMA_ACCUEIL_TIMEOUT", "45"))
 ALMA_NUM_THREAD = int(os.environ.get("ALMA_ACCUEIL_THREADS", "6"))
 ALMA_NUM_CTX = int(os.environ.get("ALMA_ACCUEIL_NUM_CTX", "2048"))
 ALMA_NUM_PREDICT = int(os.environ.get("ALMA_ACCUEIL_NUM_PREDICT", "115"))

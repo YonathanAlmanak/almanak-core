@@ -544,6 +544,12 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6"/></svg>
       Mon Almanak
     </a>
+    {% if user_profile and not user_profile.is_collaborateur %}
+    <a href="/rituel/" class="nv-drawer-link">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M5.64 5.64l1.41 1.41M16.95 16.95l1.41 1.41M3 12h2M19 12h2M5.64 18.36l1.41-1.41M16.95 7.05l1.41-1.41"/></svg>
+      Mon rituel du jour
+    </a>
+    {% endif %}
     <a href="/questions/" class="nv-drawer-link">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7a3 3 0 0 1 6 0v4a3 3 0 0 1-6 0zM5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v3.5"/></svg>
       Micro Ouvert
@@ -707,7 +713,7 @@
   };
   {% endif %}
   </script>
-  <script src="{% static 'profiles/alma-orb.js' %}" defer></script>
+  <script src="{% static 'profiles/alma-orb.js' %}?v=20261211" defer></script>
   <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
