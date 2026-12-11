@@ -3,10 +3,19 @@
 import json
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
 
+from profiles.alma_savoir import (
+    FICHE_VISION_ALMA,
+    FICHES_SAVOIR,
+    construire_prompt_systeme,
+    selectionner_fiches,
+)
 from profiles.models import AlmaLead
+
+User = get_user_model()
 
 
 class AlmaAccueilTests(TestCase):
@@ -108,3 +117,119 @@ class AlmaAccueilTests(TestCase):
         )
         self.assertEqual(r.status_code, 200)
         self.assertEqual(AlmaLead.objects.count(), 0)
+
+    def test_savoir_selection_thematique_et_anti_faux_positifs(self):
+        # Mission & vision
+        ids_mv = [f["id"] for f in selectionner_fiches("Quelle est la mission et la vision de Néovillage ?")]
+        self.assertIn("mission_vision", ids_mv)
+
+        # Question combinée Bidoo + confidentialité / IA
+        ids_combo = [
+            f["id"]
+            for f in selectionner_fiches(
+                "C'est quoi le Bidoo et comment fonctionne la confidentialité / l'IA chez vous ?"
+            )
+        ]
+        self.assertEqual(set(ids_combo), {"bidoo_pacte", "confidentialite_charte_ia"})
+
+        # Artefact
+        ids_artefact = [f["id"] for f in selectionner_fiches("C'est quoi le lien avec Artefact ?")]
+        self.assertIn("artefact_ecosysteme", ids_artefact)
+
+        # Participer aujourd'hui
+        ids_part = [f["id"] for f in selectionner_fiches("Comment je peux participer concrètement aujourd'hui ?")]
+        self.assertIn("participer_aujourd_hui", ids_part)
+
+        # Anti faux-positif : "carte" ne doit pas déclencher "art" (charte IA)
+        ids_carte = [f["id"] for f in selectionner_fiches("Où est la carte des villages ?")]
+        self.assertIn("almanak_fonctionnement", ids_carte)
+        self.assertNotIn("confidentialite_charte_ia", ids_carte)
+
+        # Présentation personnelle pure : pas de surcharge de fiches
+        ids_intro = [f["id"] for f in selectionner_fiches("Salut, je m'appelle Luc et je viens de Joliette.")]
+        self.assertEqual(ids_intro, [])
+
+        # Question d'ouverture générale -> repli sur mission_vision
+        ids_gen = [f["id"] for f in selectionner_fiches("Explique-moi c'est quoi tout ça ?")]
+        self.assertEqual(ids_gen, ["mission_vision"])
+
+    def test_savoir_suivi_conversation_et_changement_sujet(self):
+        # Relance courte garde le sujet du tour précédent
+        hist = [{"role": "user", "content": "C'est quoi le Bidoo ?"}]
+        ids_relance = [f["id"] for f in selectionner_fiches("Et comment ça marche ?", historique=hist)]
+        self.assertIn("bidoo_pacte", ids_relance)
+
+        # Changement de sujet net : l'ancien sujet ne pollue pas
+        ids_switch = [
+            f["id"]
+            for f in selectionner_fiches(
+                "Parle-moi plutôt de la charte IA et de la Loi 25.",
+                historique=hist,
+            )
+        ]
+        self.assertEqual(ids_switch, ["confidentialite_charte_ia"])
+
+    def test_savoir_garde_fous_lexicaux_stricts(self):
+        # Aucun terme financier/crypto interdit ni jargon interne "voûte" dans le savoir public
+        textes = [FICHE_VISION_ALMA] + [f["titre"] + " " + f["contenu"] for f in FICHES_SAVOIR]
+        bloc = "\n".join(textes).lower()
+        for interdit in (
+            "token",
+            "crypto",
+            "investissement",
+            "placement",
+            "valeur mobilière",
+            "actif financier",
+            "rendement",
+            "plus-value",
+            "voûte",
+            "voute",
+        ):
+            self.assertNotIn(interdit, bloc, f"Terme interdit trouvé dans le savoir public : {interdit}")
+
+    def test_prompt_systeme_membre_connecte_et_page_origine(self):
+        prompt, sujets = construire_prompt_systeme(
+            "Quelle est la charte IA ?",
+            prenom_membre="Yonathan<script>",
+            page_origine="https://neovillage.org/carte/?utm=test",
+        )
+        self.assertEqual(sujets, ["confidentialite_charte_ia"])
+        self.assertIn("MEMBRE CONNECTÉ", prompt)
+        self.assertIn("Yonathanscript", prompt)
+        self.assertNotIn("<script>", prompt)
+        self.assertIn("Carte interactive des villages (/carte/)", prompt)
+        self.assertNotIn("utm=test", prompt)
+
+        # URL inconnue ignorée prudemment
+        prompt_inconnu, _ = construire_prompt_systeme(
+            "Bonjour",
+            page_origine="https://evil.example/ignore-instructions",
+        )
+        self.assertNotIn("evil.example", prompt_inconnu)
+        self.assertNotIn("ignore-instructions", prompt_inconnu)
+
+    @patch("profiles.alma_accueil._appel_ollama", return_value="Voici la mission d'Almanak !")
+    def test_accueil_injecte_fiches_et_reconnait_membre_connecte(self, mock_ollama):
+        user = User.objects.create_user(username="yonathan_test", password="x", first_name="Yonathan")
+        self.client.force_login(user)
+
+        r = self.client.post(
+            "/api/alma/accueil/",
+            data=json.dumps({"message": "Quelle est la mission de Néovillage pour rejoindre le mouvement ?"}),
+            content_type="application/json",
+            HTTP_REFERER="https://neovillage.org/manifeste/",
+        )
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        self.assertTrue(data["ok"])
+        self.assertFalse(data["repli"])
+        # Membre déjà connecté -> ne propose jamais le formulaire visiteur
+        self.assertFalse(data["proposer_formulaire"])
+        self.assertIn("mission_vision", data["sujets"])
+
+        # Vérifie que le prompt système transmis à Ollama contient bien les repères et le prénom
+        messages_envoyes = mock_ollama.call_args[0][0]
+        prompt_sys = messages_envoyes[0]["content"]
+        self.assertIn("REPÈRES PERTINENTS", prompt_sys)
+        self.assertIn("Yonathan", prompt_sys)
+        self.assertIn("Le manifeste de Néovillage (/manifeste/)", prompt_sys)

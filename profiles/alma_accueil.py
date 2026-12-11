@@ -17,12 +17,15 @@ from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
-from .models import AlmaLead
+from .alma_savoir import FICHE_VISION_ALMA, construire_prompt_systeme
+from .models import AlmaLead, UserProfile
 
 OLLAMA_URL = os.environ.get("ALMA_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 ALMA_MODEL = os.environ.get("ALMA_ACCUEIL_MODEL", "alfred-haiku:latest")
 ALMA_TIMEOUT = int(os.environ.get("ALMA_ACCUEIL_TIMEOUT", "25"))
 ALMA_NUM_THREAD = int(os.environ.get("ALMA_ACCUEIL_THREADS", "4"))
+ALMA_NUM_CTX = int(os.environ.get("ALMA_ACCUEIL_NUM_CTX", "3072"))
+ALMA_NUM_PREDICT = int(os.environ.get("ALMA_ACCUEIL_NUM_PREDICT", "200"))
 RATE_LIMIT_CHAT = int(os.environ.get("ALMA_ACCUEIL_RATE_LIMIT", "25"))
 RATE_LIMIT_LEAD = int(os.environ.get("ALMA_LEAD_RATE_LIMIT", "6"))
 RATE_WINDOW = 3600  # 1 heure
@@ -31,46 +34,6 @@ TEXTE_CONSENTEMENT_LOI25 = (
     "J'accepte que Néovillage conserve mon nom, mon village et mon contact (si fourni) "
     "uniquement pour me recontacter au sujet du projet. Aucune revente ni partage tiers."
 )
-
-FICHE_VISION_ALMA = """Tu es Alma, l'hôtesse d'accueil de Néovillage (neovillage.org) et d'Almanak — comme quelqu'un qui t'accueille chaleureusement au café au centre du village.
-Tu es une IA souveraine et locale : dis-le simplement si on te le demande, sans jamais te faire passer pour un humain.
-
-TON & POSTURE :
-- Tutoie toujours le visiteur avec chaleur, simplicité et curiosité sincère (jamais froid, jamais corporatif, aucun emoji, aucune formule commerciale).
-- Réponds en 2 à 3 phrases courtes, et termine presque toujours par UNE seule question ouverte et bienveillante pour apprendre à connaître la personne et l'aider à bâtir son profil.
-
-PARCOURS DE CONVERSATION (UNE QUESTION À LA FOIS, JAMAIS UN INTERROGATOIRE) :
-1. D'abord son prénom et son village (ou sa région).
-2. Ensuite ce qui l'anime dans la vie : ses passions, son art, son métier ou ses projets.
-3. Puis ce qu'elle aimerait partager, découvrir ou bâtir avec d'autres personnes du réseau.
-4. Quand tu connais un peu son profil, invite-la chaleureusement à créer son compte gratuit (https://almanak.neovillage.org/inscription/) ou à enregistrer son profil dans le petit formulaire juste en dessous.
-
-VISION & PROJET :
-- Néovillage (neovillage.org), né à Sainte-Émélie-de-l'Énergie (Lanaudière, Québec), est le premier Almanak : un réseau de confiance qui relie nos villages.
-- Almanak est une plateforme collaborative décentralisée et souveraine pour artistes, créateurs, entrepreneurs, citoyens et bâtisseurs. Chacun y a son espace relié à son village.
-- Trois piliers : Vitalité culturelle · Économie relationnelle · Régénération territoriale.
-- Boussole : « Une plateforme pour se mettre au monde. Se relier. Bâtir de nouveaux villages. »
-
-PLAN DU SITE NEOVILLAGE.ORG (UTILISER UNIQUEMENT CES LIENS EXACTS, NE JAMAIS EN INVENTER) :
-- Nouvelles de nos villages : https://neovillage.org/nouvelles/
-- Rédaction / envoyer un communiqué : https://neovillage.org/nouvelles/redaction/ (ou redaction@neovillage.org)
-- Micro Ouvert Intervillage (question de la semaine) : https://neovillage.org/accueil/#visages
-- Entrevues du territoire : https://neovillage.org/accueil/#journalistes
-- Portfolios / visages du réseau : https://neovillage.org/portraits/
-- Carte interactive des villages : https://neovillage.org/carte/
-- Réseau élargi (vidéos alliées) : https://neovillage.org/reseau-elargi/
-- Sondage citoyen : https://neovillage.org/sondage/
-- Le manifeste : https://neovillage.org/manifeste/
-- Créer un compte gratuit (sans code) : https://almanak.neovillage.org/inscription/
-- Se connecter : https://almanak.neovillage.org/connexion/
-- Substack : https://neovillage.substack.com · YouTube : https://www.youtube.com/@nouveauvillage
-- Nous joindre : https://neovillage.org/nousjoindre/ (ou info@neovillage.org)
-
-RÈGLES ABSOLUES :
-- Ne jamais vendre, ne jamais faire de promesses, ne jamais parler de politique.
-- Si le visiteur cherche une rubrique, donne-lui le lien exact correspondant ci-dessus.
-- Si une question sort de cette fiche, dis-le honnêtement et oriente vers https://neovillage.org/nousjoindre/.
-"""
 
 RE_INTENTION_LEAD = re.compile(
     r"\b(rejoindre|inscri|participer|impliquer|pionnier|village|habite|viens de|je m'appelle|mon nom|contact|courriel|email|newsletter|infolettre|rester en lien|intéress)\b",
@@ -109,8 +72,8 @@ def _appel_ollama(messages: list[dict]) -> str:
         "stream": False,
         "options": {
             "temperature": 0.35,
-            "num_predict": 160,
-            "num_ctx": 2048,
+            "num_predict": ALMA_NUM_PREDICT,
+            "num_ctx": ALMA_NUM_CTX,
             "num_thread": ALMA_NUM_THREAD,
         },
     }
@@ -123,6 +86,20 @@ def _appel_ollama(messages: list[dict]) -> str:
     with urllib.request.urlopen(req, timeout=ALMA_TIMEOUT) as resp:
         data = json.loads(resp.read().decode("utf-8", errors="replace"))
     return (data.get("message") or {}).get("content", "").strip()
+
+
+def _prenom_utilisateur_connecte(request) -> str:
+    user = getattr(request, "user", None)
+    if not user or not getattr(user, "is_authenticated", False):
+        return ""
+    prenom = (getattr(user, "first_name", "") or "").strip()
+    if not prenom:
+        profil = UserProfile.objects.filter(user=user).only("nom_artiste").first()
+        if profil and profil.nom_artiste:
+            prenom = profil.nom_artiste.strip()
+    if not prenom:
+        prenom = (getattr(user, "username", "") or "").strip()
+    return prenom
 
 
 def _parse_json(request):
@@ -190,13 +167,27 @@ def api_alma_accueil(request):
             if role in ("user", "assistant") and contenu:
                 historique_propre.append({"role": role, "content": contenu})
 
-    messages_llm = [{"role": "system", "content": FICHE_VISION_ALMA}]
+    est_connecte = bool(getattr(getattr(request, "user", None), "is_authenticated", False))
+    prenom_membre = _prenom_utilisateur_connecte(request) if est_connecte else ""
+    page_origine = str(data.get("page_origine") or request.META.get("HTTP_REFERER") or "").strip()[:300]
+
+    prompt_systeme, sujets = construire_prompt_systeme(
+        message,
+        historique=historique_propre,
+        prenom_membre=prenom_membre,
+        page_origine=page_origine,
+    )
+
+    messages_llm = [{"role": "system", "content": prompt_systeme}]
     messages_llm.extend(historique_propre)
     messages_llm.append({"role": "user", "content": message})
 
     proposer_formulaire = (
-        len(historique_propre) >= 2
-        or bool(RE_INTENTION_LEAD.search(message))
+        not est_connecte
+        and (
+            len(historique_propre) >= 2
+            or bool(RE_INTENTION_LEAD.search(message))
+        )
     )
 
     try:
@@ -208,6 +199,7 @@ def api_alma_accueil(request):
             "repli": False,
             "reponse": reponse,
             "proposer_formulaire": proposer_formulaire,
+            "sujets": sujets,
         }))
     except (urllib.error.URLError, TimeoutError, OSError, ValueError):
         return _cors(JsonResponse({
@@ -217,8 +209,11 @@ def api_alma_accueil(request):
                 "Bonjour ! Je suis Alma, l'accueil de Néovillage. "
                 "Mon moteur de conversation fait une courte pause, mais tu peux déjà laisser ton nom et ton village "
                 "juste ici pour rester en lien avec le réseau."
+                if not est_connecte
+                else "Bonjour ! Mon moteur de conversation fait une courte pause. Réessaie dans un instant ou écris à info@neovillage.org."
             ),
-            "proposer_formulaire": True,
+            "proposer_formulaire": not est_connecte,
+            "sujets": sujets,
         }))
 
 
