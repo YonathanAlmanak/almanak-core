@@ -253,3 +253,5 @@ class SessionApiTest(TestCase):
         self.assertContains(r_auth, "Bonjour, Joey")
         self.assertContains(r_auth, "Connecté à ton Almanak")
         self.assertContains(r_auth, "https://neovillage.org/accueil/")
+        self.assertContains(r_auth, "alma-orb.js")
+        self.assertContains(r_anon, "alma-orb.js")

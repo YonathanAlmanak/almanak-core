@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
@@ -232,5 +232,7 @@ function selGlyphe(pos, val) {
   if (btn) btn.disabled = !complet;
 }
 </script>
+<script>window.ALMA_API_BASE = "";</script>
+<script src="{% static 'profiles/alma-orb.js' %}" defer></script>
 </body>
 </html>
