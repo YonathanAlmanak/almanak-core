@@ -56,7 +56,12 @@ from profiles.activation_c1 import activer_profil
 from profiles.questions_village import poser_question_village
 from profiles.carte_neovillage import api_carte_neovillage, carte_neovillage
 from profiles.alma_accueil import api_alma_accueil, api_alma_lead, api_alma_statut
-from territories.revue_site import api_revue_commentaire_detail, api_revue_commentaires
+from territories.revue_site import (
+    api_revue_commentaire_detail,
+    api_revue_commentaires,
+    api_revue_media,
+    boite_revue_site,
+)
 from profiles.super_admin import (
     tableau_comptes,
     detail_membre,
@@ -662,9 +667,11 @@ urlpatterns = [
     path("api/revue/importer/", api_importer),
     path("api/revue/a-trier/", api_a_trier),
     path("api/revue/semaine/<str:semaine>/", api_semaine),
-    # Revue & annotations en temps réel sur neovillage.org (éditeurs/superadmins)
+    # Revue & annotations en temps réel sur neovillage.org (bêta-testeurs + éditeurs)
+    path("revue-site/", boite_revue_site, name="boite_revue_site"),
     path("api/revue-site/commentaires/", api_revue_commentaires, name="api_revue_commentaires"),
     path("api/revue-site/commentaires/<int:pk>/", api_revue_commentaire_detail, name="api_revue_commentaire_detail"),
+    path("api/revue-site/media/<int:pk>/<str:kind>/", api_revue_media, name="api_revue_media"),
 
     path("api/evenements/", api_evenements),
     path("api/evenements/bruts/", api_evenements_bruts),

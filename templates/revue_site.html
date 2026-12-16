@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}Retours bêta · Boîte de réception{% endblock %}
+
+{% block extra_head %}
+<style>
+  .rs-wrap { max-width: 960px; margin: 28px auto 64px; padding: 0 18px; }
+  .rs-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 14px; border-bottom: 1px solid var(--border, #d8ccb8); padding-bottom: 16px; margin-bottom: 20px; }
+  .rs-head h1 { margin: 0; font-family: var(--font-serif, 'Cormorant Garamond', Georgia, serif); font-size: clamp(1.7rem, 3vw, 2.3rem); font-weight: 600; color: var(--ink, #1f1b16); }
+  .rs-sub { margin: 4px 0 0; font-size: .92rem; color: var(--ink-soft, #6b4f3a); }
+  .rs-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .rs-stat { background: #fffdf8; border: 1px solid var(--border, #d8ccb8); border-radius: 12px; padding: 12px 14px; }
+  .rs-stat b { display: block; font-size: 1.5rem; line-height: 1.1; color: var(--ink, #1f1b16); }
+  .rs-stat span { font-size: .8rem; color: var(--ink-soft, #6b4f3a); }
+  .rs-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 22px; padding: 11px 14px; background: #f4ede1; border: 1px solid var(--border, #d8ccb8); border-radius: 12px; }
+  .rs-pill { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px; border: 1px solid #cdbfa6; background: #fff; color: #1f1b16; text-decoration: none; font-size: .84rem; font-weight: 600; cursor: pointer; }
+  .rs-pill.on { background: #1f1b16; color: #faf6ee; border-color: #1f1b16; }
+  .rs-pill.pri { background: #b0643f; color: #fff; border-color: #b0643f; }
+  .rs-pill.pri:hover { background: #8a4a2b; }
+  .rs-group { margin-bottom: 24px; }
+  .rs-group-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px dashed #cdbfa6; }
+  .rs-group-head a { font-family: monospace; font-size: .92rem; font-weight: 700; color: #2e4a33; text-decoration: none; }
+  .rs-group-head a:hover { text-decoration: underline; }
+  .rs-card { background: #fff; border: 1px solid #e2d7c5; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(31,27,22,.04); }
+  .rs-card.resolu { opacity: .66; }
+  .rs-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: .8rem; color: #6b4f3a; margin-bottom: 8px; }
+  .rs-cat { display: inline-block; padding: 2px 9px; border-radius: 999px; background: #f4ede1; color: #8a4a2b; font-weight: 700; font-size: .75rem; }
+  .rs-sel { font-family: monospace; font-size: .78rem; background: #f7f2e8; color: #5c4634; padding: 2px 6px; border-radius: 5px; }
+  .rs-extrait { font-style: italic; font-size: .86rem; color: #6b4f3a; border-left: 3px solid #cdbfa6; padding-left: 9px; margin: 6px 0 9px; }
+  .rs-texte { font-size: .96rem; line-height: 1.5; color: #1f1b16; margin: 6px 0; white-space: pre-wrap; }
+  .rs-audio-box { margin: 10px 0; padding: 10px 12px; background: #faf6ee; border: 1px solid #e2d7c5; border-radius: 10px; }
+  .rs-audio-box audio { width: 100%; height: 36px; margin-top: 4px; }
+  .rs-trans { margin: 8px 0 0; font-size: .88rem; line-height: 1.45; color: #2e4a33; background: #eef5ef; border-left: 3px solid #2e4a33; padding: 7px 10px; border-radius: 0 8px 8px 0; }
+  .rs-capture { margin: 10px 0; }
+  .rs-capture img { max-width: 100%; max-height: 280px; border-radius: 8px; border: 1px solid #cdbfa6; display: block; }
+  .rs-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .rs-btn { padding: 5px 11px; border-radius: 7px; border: 1px solid #cdbfa6; background: #faf6ee; color: #1f1b16; font-size: .8rem; font-weight: 600; cursor: pointer; }
+  .rs-btn:hover { border-color: #b0643f; color: #8a4a2b; }
+  .rs-toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: #1f1b16; color: #faf6ee; padding: 9px 16px; border-radius: 999px; font-size: .85rem; z-index: 9999; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .rs-toast[hidden] { display: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="rs-wrap">
+  <div class="rs-head">
+    <div>
+      <h1>Boîte de réception · Retours bêta</h1>
+      <p class="rs-sub">
+        Tous les retours vocaux, écrits et captures déposés en temps réel sur <code>neovillage.org</code> et <code>almanak.neovillage.org</code>.
+        {% if beta_ouverte %} · <strong>Phase bêta ouverte à tous les membres connectés</strong>{% endif %}
+      </p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" id="rs-copy-md" class="rs-pill pri">📋 Copier en #siteneovillage</button>
+      <a href="/api/revue-site/commentaires/?statut={{ statut_actif }}&format=md" target="_blank" class="rs-pill">⬇ Markdown</a>
+    </div>
+  </div>
+
+  <div class="rs-stats">
+    <div class="rs-stat"><b>{{ nb_ouverts }}</b><span>Retours ouverts</span></div>
+    <div class="rs-stat"><b>{{ nb_vocaux }}</b><span>Vocaux ouverts</span></div>
+    <div class="rs-stat"><b>{{ nb_a_transcrire }}</b><span>Vocaux à transcrire (local)</span></div>
+    <div class="rs-stat"><b>{{ nb_resolus }}</b><span>Résolus</span></div>
+  </div>
+
+  <div class="rs-filters">
+    <a href="?statut=ouvert{% if categorie_active %}&categorie={{ categorie_active }}{% endif %}{% if domaine_actif %}&domaine={{ domaine_actif }}{% endif %}" class="rs-pill {% if statut_actif == 'ouvert' %}on{% endif %}">Ouverts</a>
+    <a href="?statut=resolu{% if categorie_active %}&categorie={{ categorie_active }}{% endif %}{% if domaine_actif %}&domaine={{ domaine_actif }}{% endif %}" class="rs-pill {% if statut_actif == 'resolu' %}on{% endif %}">Résolus</a>
+    <a href="?statut=tous{% if categorie_active %}&categorie={{ categorie_active }}{% endif %}{% if domaine_actif %}&domaine={{ domaine_actif }}{% endif %}" class="rs-pill {% if statut_actif == 'tous' %}on{% endif %}">Tous</a>
+    <span style="opacity:.4">|</span>
+    <a href="?statut={{ statut_actif }}{% if domaine_actif %}&domaine={{ domaine_actif }}{% endif %}" class="rs-pill {% if not categorie_active %}on{% endif %}">Toutes catégories</a>
+    {% for code, label in categories %}
+      <a href="?statut={{ statut_actif }}&categorie={{ code }}{% if domaine_actif %}&domaine={{ domaine_actif }}{% endif %}" class="rs-pill {% if categorie_active == code %}on{% endif %}">{{ label }}</a>
+    {% endfor %}
+  </div>
+
+  {% if not groupes %}
+    <div class="rs-card" style="text-align:center;padding:30px;color:#6b4f3a;">
+      Aucun retour dans cette vue pour l’instant. Navigue sur <strong>neovillage.org</strong> ou <strong>Almanak</strong> et clique <strong>✎ Revue</strong> en bas à gauche pour déposer un vocal ou une note !
+    </div>
+  {% else %}
+    {% for page_cle, items in groupes %}
+      <section class="rs-group">
+        <div class="rs-group-head">
+          <a href="https://{{ page_cle }}" target="_blank" rel="noopener">↗ https://{{ page_cle }}</a>
+          <span style="font-size:.8rem;color:#6b4f3a">{{ items|length }} retour{{ items|length|pluralize }}</span>
+        </div>
+        {% for c in items %}
+          <article class="rs-card {% if c.statut == 'resolu' %}resolu{% endif %}" data-card-id="{{ c.id }}">
+            <div class="rs-meta">
+              <div>
+                <span class="rs-cat">#{{ c.id }} · {{ c.categorie_label }}</span>
+                {% if c.selecteur %}<span class="rs-sel">{{ c.selecteur }}</span>{% endif %}
+                {% if c.viewport %}<span style="margin-left:4px;opacity:.8">{{ c.viewport }}</span>{% endif %}
+              </div>
+              <div><strong>{{ c.auteur }}</strong> · {{ c.cree_le }}</div>
+            </div>
+
+            {% if c.extrait %}
+              <div class="rs-extrait">« {{ c.extrait }} »</div>
+            {% endif %}
+
+            {% if c.texte %}
+              <div class="rs-texte">{{ c.texte }}</div>
+            {% endif %}
+
+            {% if c.audio_url %}
+              <div class="rs-audio-box">
+                <div style="font-size:.8rem;color:#6b4f3a;font-weight:600">
+                  🎙 Retour vocal {% if c.audio_duree_label %}({{ c.audio_duree_label }}){% endif %}
+                </div>
+                <audio controls preload="none" src="{{ c.audio_url }}"></audio>
+                {% if c.transcription %}
+                  <div class="rs-trans"><strong>Transcription :</strong> {{ c.transcription }}</div>
+                {% else %}
+                  <div style="font-size:.78rem;color:#8a7058;margin-top:4px">En attente de transcription locale (<code>python3 outils/revue_site_sync.py --reel</code>).</div>
+                {% endif %}
+              </div>
+            {% endif %}
+
+            {% if c.capture_url %}
+              <div class="rs-capture">
+                <a href="{{ c.capture_url }}" target="_blank" rel="noopener">
+                  <img src="{{ c.capture_url }}" alt="Capture jointe au retour #{{ c.id }}" loading="lazy">
+                </a>
+              </div>
+            {% endif %}
+
+            <div class="rs-actions">
+              <button type="button" class="rs-btn" data-toggle="{{ c.id }}" data-next="{% if c.statut == 'resolu' %}ouvert{% else %}resolu{% endif %}">
+                {% if c.statut == 'resolu' %}↺ Rouvrir{% else %}✓ Marquer résolu{% endif %}
+              </button>
+              <button type="button" class="rs-btn" data-delete="{{ c.id }}">🗑 Supprimer</button>
+            </div>
+          </article>
+        {% endfor %}
+      </section>
+    {% endfor %}
+  {% endif %}
+</div>
+
+<div class="rs-toast" id="rs-toast" hidden></div>
+
+<script>
+(function () {
+  var HDR = { "Content-Type": "application/json", "X-Requested-With": "AlmanakRevue" };
+  var toast = document.getElementById("rs-toast");
+  function flash(msg) {
+    toast.textContent = msg;
+    toast.hidden = false;
+    setTimeout(function () { toast.hidden = true; }, 3200);
+  }
+
+  var copyBtn = document.getElementById("rs-copy-md");
+  if (copyBtn) {
+    copyBtn.addEventListener("click", function () {
+      fetch("/api/revue-site/commentaires/?statut={{ statut_actif }}&format=md", { credentials: "include" })
+        .then(function (r) { return r.text(); })
+        .then(function (md) {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            return navigator.clipboard.writeText(md).then(function () {
+              flash("Copié en #siteneovillage — prêt à coller à Claude ou Alma !");
+            });
+          }
+          flash("Export prêt via le bouton Markdown.");
+        });
+    });
+  }
+
+  document.querySelectorAll("[data-toggle]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var id = btn.getAttribute("data-toggle");
+      var next = btn.getAttribute("data-next");
+      fetch("/api/revue-site/commentaires/" + id + "/", {
+        method: "PATCH",
+        credentials: "include",
+        headers: HDR,
+        body: JSON.stringify({ statut: next })
+      }).then(function (r) { if (r.ok) location.reload(); });
+    });
+  });
+
+  document.querySelectorAll("[data-delete]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var id = btn.getAttribute("data-delete");
+      if (!confirm("Supprimer le retour #" + id + " ?")) return;
+      fetch("/api/revue-site/commentaires/" + id + "/", {
+        method: "DELETE",
+        credentials: "include",
+        headers: HDR
+      }).then(function (r) { if (r.ok) location.reload(); });
+    });
+  });
+})();
+</script>
+{% endblock %}

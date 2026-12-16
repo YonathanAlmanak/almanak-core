@@ -12,7 +12,7 @@ class NouvelleMunicipaleAdmin(admin.ModelAdmin):
 
 @admin.register(CommentaireSite)
 class CommentaireSiteAdmin(admin.ModelAdmin):
-    list_display = ("id", "statut", "categorie", "domaine", "chemin", "auteur", "cree_le")
+    list_display = ("id", "statut", "categorie", "domaine", "chemin", "auteur", "audio_duree_s", "cree_le")
     list_filter = ("statut", "categorie", "domaine")
-    search_fields = ("texte", "chemin", "extrait", "selecteur")
+    search_fields = ("texte", "transcription", "chemin", "extrait", "selecteur")
     readonly_fields = ("cree_le", "modifie_le", "resolu_le")

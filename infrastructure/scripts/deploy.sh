@@ -39,6 +39,10 @@ chmod 750 "$APP_DIR/data/depots"
 mkdir -p "$APP_DIR/data/micro_ouvert"
 chown -R almanak:almanak "$APP_DIR/data/micro_ouvert"
 chmod 750 "$APP_DIR/data/micro_ouvert"
+# Médias privés des retours bêta / revue du site : servis seulement par Django
+mkdir -p "$APP_DIR/data/revue_site"
+chown -R almanak:almanak "$APP_DIR/data/revue_site"
+chmod 750 "$APP_DIR/data/revue_site"
 ln -sfn "$MEDIA_DIR" "$RELEASE/media"
 
 echo "==> Installation des dépendances"

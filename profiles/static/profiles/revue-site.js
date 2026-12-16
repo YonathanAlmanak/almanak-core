@@ -1,6 +1,9 @@
-/* Revue en direct de neovillage.org & almanak.neovillage.org (éditeurs et superadmins uniquement).
-   Strictement invisible pour les visiteurs publics : ne monte aucun élément tant que
-   ALMANAK_SESSION ne confirme pas connecte + (est_superadmin || est_editeur). */
+/* Retours bêta & Revue en temps réel sur neovillage.org & almanak.neovillage.org.
+   - Strictement invisible pour les visiteurs non connectés.
+   - Phase bêta ouverte à tout membre connecté (chacun voit ses propres retours ;
+     les éditeurs et superadmins voient tous les retours + la Boîte de réception /revue-site/).
+   - Micro vocal souverain MediaRecorder (négociation MIME Artek : iOS, Android, Firefox, Chrome),
+     capture d'écran (bouton photo + coller Ctrl+V), pointeur d'élément et punaises numérotées. */
 (function () {
   "use strict";
   if (window.self !== window.top) return;
@@ -11,30 +14,67 @@
     ? window.ALMA_API_BASE
     : (location.hostname === "almanak.neovillage.org" ? "" : "https://almanak.neovillage.org");
   var ENDPOINT = API_BASE + "/api/revue-site/commentaires/";
-  var HEADERS_WRITE = {
+  var HEADERS_JSON = {
     "Content-Type": "application/json",
+    "X-Requested-With": "AlmanakRevue",
+  };
+  var HEADERS_FORM = {
     "X-Requested-With": "AlmanakRevue",
   };
 
   var state = {
     monte: false,
+    estEditeur: false,
+    lienBoite: "",
     ouvert: false,
     modePointeur: false,
     portee: "page",     // "page" | "site"
     statut: "ouvert",   // "ouvert" | "resolu"
     commentaires: [],
     nbTotalOuverts: 0,
-    cible: null,        // { selecteur, extrait }
-    enChargement: false,
-    dicteeActive: false,
+    cible: null,
+    // Vocal MediaRecorder (Artek pattern)
+    recActif: false,
+    recorder: null,
+    stream: null,
+    chunks: [],
+    recDebut: 0,
+    recTimer: null,
+    audioBlob: null,
+    audioMime: "",
+    audioDureeS: 0,
+    audioPreviewUrl: "",
+    // Capture image
+    captureFile: null,
+    capturePreviewUrl: "",
     messageInfo: "",
   };
 
   var ui = {};
   var survolEl = null;
 
-  function estEditeur(ses) {
-    return !!(ses && ses.connecte && (ses.est_superadmin || ses.est_editeur));
+  function peutMonter(ses) {
+    if (!ses || !ses.connecte) return false;
+    if (ses.est_superadmin || ses.est_editeur) return true;
+    return ses.revue_beta_ouverte !== false;
+  }
+
+  function negocierAudioMime() {
+    if (typeof window.MediaRecorder === "undefined") return "";
+    var cands = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+    for (var i = 0; i < cands.length; i++) {
+      if (typeof MediaRecorder.isTypeSupported === "function" && MediaRecorder.isTypeSupported(cands[i])) {
+        return cands[i];
+      }
+    }
+    return "";
+  }
+
+  function formaterChrono(ms) {
+    var sec = Math.max(0, Math.floor(ms / 1000));
+    var m = String(Math.floor(sec / 60)).padStart(2, "0");
+    var s = String(sec % 60).padStart(2, "0");
+    return m + ":" + s;
   }
 
   function injectStyle() {
@@ -47,25 +87,34 @@
       ".nvr-fab.actif{background:#b0643f;border-color:#b0643f}" +
       ".nvr-badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#b0643f;color:#fff;font-size:11px;font-weight:700}" +
       ".nvr-fab.actif .nvr-badge{background:#1f1b16}" +
-      ".nvr-panel{position:fixed;left:18px;bottom:64px;z-index:9998;width:360px;max-width:calc(100vw - 28px);max-height:74vh;display:flex;flex-direction:column;background:#faf6ee;color:#1f1b16;border:1px solid #cdbfa6;border-radius:14px;box-shadow:0 18px 46px rgba(31,27,22,.26);font-family:system-ui,-apple-system,sans-serif;overflow:hidden}" +
+      ".nvr-panel{position:fixed;left:18px;bottom:64px;z-index:9998;width:372px;max-width:calc(100vw - 24px);max-height:78vh;display:flex;flex-direction:column;background:#faf6ee;color:#1f1b16;border:1px solid #cdbfa6;border-radius:14px;box-shadow:0 18px 46px rgba(31,27,22,.26);font-family:system-ui,-apple-system,sans-serif;overflow:hidden}" +
       ".nvr-panel[hidden]{display:none}" +
-      ".nvr-head{display:flex;align-items:center;justify-content:space-between;padding:10px 13px;background:#1f1b16;color:#faf6ee;font-size:13px;font-weight:600}" +
-      ".nvr-head button{background:none;border:0;color:#faf6ee;font-size:17px;cursor:pointer;padding:2px 6px}" +
+      ".nvr-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 13px;background:#1f1b16;color:#faf6ee;font-size:13px;font-weight:600}" +
+      ".nvr-head-actions{display:flex;align-items:center;gap:8px}" +
+      ".nvr-head a{color:#f2d7b6;text-decoration:none;font-size:11.5px;border:1px solid rgba(250,246,238,.28);padding:3px 8px;border-radius:999px}" +
+      ".nvr-head a:hover{background:rgba(250,246,238,.12)}" +
+      ".nvr-head button{background:none;border:0;color:#faf6ee;font-size:18px;cursor:pointer;padding:2px 5px;line-height:1}" +
       ".nvr-bar{display:flex;gap:6px;flex-wrap:wrap;padding:9px 11px;border-bottom:1px solid #e2d7c5;background:#f4ede1}" +
-      ".nvr-btn{border:1px solid #cdbfa6;background:#fff;color:#1f1b16;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:600;cursor:pointer}" +
+      ".nvr-btn{border:1px solid #cdbfa6;background:#fff;color:#1f1b16;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px}" +
       ".nvr-btn:hover{border-color:#b0643f;color:#8a4a2b}" +
       ".nvr-btn.pri{background:#b0643f;border-color:#b0643f;color:#fff}" +
       ".nvr-btn.pri:hover{background:#8a4a2b;color:#fff}" +
+      ".nvr-btn.rec{background:#9b2c2c;border-color:#9b2c2c;color:#fff}" +
       ".nvr-btn.on{background:#1f1b16;border-color:#1f1b16;color:#faf6ee}" +
       ".nvr-tabs{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 11px;border-bottom:1px solid #e2d7c5;font-size:12px}" +
       ".nvr-tabs button{border:0;background:none;padding:3px 7px;border-radius:6px;cursor:pointer;color:#6b4f3a;font-size:12px;font-weight:600}" +
       ".nvr-tabs button.on{background:#e8decb;color:#1f1b16}" +
-      ".nvr-form{padding:10px 12px;border-bottom:1px solid #e2d7c5;background:#fffdf8;display:flex;flex-direction:column;gap:7px}" +
+      ".nvr-form{padding:10px 12px;border-bottom:1px solid #e2d7c5;background:#fffdf8;display:flex;flex-direction:column;gap:7px;overflow-y:auto;max-height:46vh}" +
       ".nvr-form[hidden]{display:none}" +
       ".nvr-cible{font-size:11px;color:#6b4f3a;background:#f4ede1;border:1px solid #e2d7c5;border-radius:8px;padding:6px 8px;word-break:break-word}" +
-      ".nvr-row{display:flex;gap:6px;align-items:center}" +
+      ".nvr-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}" +
       ".nvr-form select,.nvr-form textarea{width:100%;box-sizing:border-box;border:1px solid #cdbfa6;border-radius:8px;padding:7px 9px;font:13px/1.35 system-ui,-apple-system,sans-serif;background:#fff;color:#1f1b16}" +
-      ".nvr-form textarea{resize:vertical;min-height:66px}" +
+      ".nvr-form textarea{resize:vertical;min-height:58px}" +
+      ".nvr-media-prev{display:flex;align-items:center;gap:8px;background:#f4ede1;border:1px solid #e2d7c5;border-radius:8px;padding:6px 8px;font-size:11.5px}" +
+      ".nvr-media-prev[hidden]{display:none}" +
+      ".nvr-media-prev audio{flex:1;height:32px;min-width:0}" +
+      ".nvr-media-prev img{max-height:64px;max-width:110px;border-radius:6px;border:1px solid #cdbfa6}" +
+      ".nvr-loi25{font-size:10.5px;color:#7d6652;line-height:1.3;margin:0}" +
       ".nvr-list{flex:1;overflow-y:auto;padding:10px 11px;display:flex;flex-direction:column;gap:8px}" +
       ".nvr-item{background:#fff;border:1px solid #e2d7c5;border-radius:10px;padding:9px 10px;font-size:12.5px;line-height:1.4}" +
       ".nvr-item.resolu{opacity:.65}" +
@@ -73,7 +122,10 @@
       ".nvr-cat{display:inline-block;padding:1px 7px;border-radius:999px;background:#f4ede1;color:#8a4a2b;font-weight:700;font-size:10.5px}" +
       ".nvr-path{font-family:monospace;font-size:10.5px;color:#6b4f3a;background:#f7f2e8;padding:2px 5px;border-radius:4px;margin-bottom:5px;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
       ".nvr-extrait{font-style:italic;color:#6b4f3a;font-size:11.5px;margin:2px 0 5px;border-left:2px solid #cdbfa6;padding-left:6px}" +
-      ".nvr-actions{display:flex;gap:6px;margin-top:6px}" +
+      ".nvr-item audio{width:100%;height:32px;margin-top:6px}" +
+      ".nvr-trans{margin-top:5px;font-size:11.5px;color:#2e4a33;background:#eef5ef;border-left:2px solid #2e4a33;padding:4px 7px;border-radius:0 6px 6px 0}" +
+      ".nvr-thumb{margin-top:6px;max-width:100%;max-height:120px;border-radius:6px;border:1px solid #cdbfa6;display:block}" +
+      ".nvr-actions{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}" +
       ".nvr-actions button{border:1px solid #e2d7c5;background:#faf6ee;color:#1f1b16;border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer}" +
       ".nvr-actions button:hover{border-color:#b0643f}" +
       ".nvr-info{padding:6px 12px;font-size:11.5px;color:#2e4a33;background:#eef5ef;border-top:1px solid #cfe0d2}" +
@@ -82,7 +134,7 @@
       ".nvr-banner{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;background:#1f1b16;color:#faf6ee;padding:8px 15px;border-radius:999px;font:600 12.5px/1.2 system-ui,-apple-system,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.28)}" +
       ".nvr-banner[hidden]{display:none}" +
       ".nvr-pin{position:absolute;z-index:9990;min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:#b0643f;color:#fff;border:2px solid #faf6ee;font:700 11px/18px system-ui,sans-serif;text-align:center;box-shadow:0 3px 10px rgba(31,27,22,.32);cursor:pointer;transform:translate(-50%,-50%)}" +
-      "@media(max-width:520px){.nvr-panel{left:8px;right:8px;width:auto;bottom:60px;max-height:76vh}.nvr-fab{left:12px;bottom:14px}}";
+      "@media(max-width:520px){.nvr-panel{left:8px;right:8px;width:auto;bottom:60px;max-height:80vh}.nvr-fab{left:12px;bottom:14px}}";
     document.head.appendChild(s);
   }
 
@@ -134,8 +186,117 @@
           state.messageInfo = "";
           if (ui.info) ui.info.textContent = "";
         }
-      }, 3500);
+      }, 4000);
     }
+  }
+
+  function effacerAudio() {
+    if (state.audioPreviewUrl) {
+      URL.revokeObjectURL(state.audioPreviewUrl);
+      state.audioPreviewUrl = "";
+    }
+    state.audioBlob = null;
+    state.audioMime = "";
+    state.audioDureeS = 0;
+    if (ui.audioPrev) ui.audioPrev.hidden = true;
+    if (ui.audioPlayer) ui.audioPlayer.src = "";
+  }
+
+  function effacerCapture() {
+    if (state.capturePreviewUrl) {
+      URL.revokeObjectURL(state.capturePreviewUrl);
+      state.capturePreviewUrl = "";
+    }
+    state.captureFile = null;
+    if (ui.capturePrev) ui.capturePrev.hidden = true;
+    if (ui.captureImg) ui.captureImg.src = "";
+    if (ui.captureInput) ui.captureInput.value = "";
+  }
+
+  function arreterFluxMicro() {
+    if (state.recTimer) { clearInterval(state.recTimer); state.recTimer = null; }
+    if (state.stream) {
+      state.stream.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
+      state.stream = null;
+    }
+    state.recActif = false;
+    state.recorder = null;
+    if (ui.btnRec) {
+      ui.btnRec.classList.remove("rec");
+      ui.btnRec.textContent = "🎙 Vocal";
+    }
+  }
+
+  function basculerVocal() {
+    if (state.recActif && state.recorder) {
+      try { state.recorder.stop(); } catch (_) { arreterFluxMicro(); }
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof window.MediaRecorder === "undefined") {
+      setInfo("Enregistrement vocal indisponible sur ce navigateur.");
+      return;
+    }
+    effacerAudio();
+    navigator.mediaDevices.getUserMedia({ audio: true })
+      .then(function (stream) {
+        state.stream = stream;
+        state.chunks = [];
+        var mime = negocierAudioMime();
+        var rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        state.recorder = rec;
+        state.audioMime = mime || rec.mimeType || "audio/webm";
+        state.recDebut = Date.now();
+        state.recActif = true;
+
+        ui.btnRec.classList.add("rec");
+        ui.btnRec.textContent = "⏹ 00:00";
+        state.recTimer = setInterval(function () {
+          if (ui.btnRec) ui.btnRec.textContent = "⏹ " + formaterChrono(Date.now() - state.recDebut);
+        }, 500);
+
+        rec.ondataavailable = function (ev) {
+          if (ev.data && ev.data.size > 0) state.chunks.push(ev.data);
+        };
+        rec.onstop = function () {
+          var dureeS = Math.max(1, Math.round((Date.now() - state.recDebut) / 1000));
+          var mimeFinal = state.audioMime || "audio/webm";
+          var blob = new Blob(state.chunks, { type: mimeFinal });
+          arreterFluxMicro();
+          if (!blob.size) {
+            setInfo("Enregistrement vide.");
+            return;
+          }
+          state.audioBlob = blob;
+          state.audioDureeS = dureeS;
+          state.audioPreviewUrl = URL.createObjectURL(blob);
+          ui.audioPlayer.src = state.audioPreviewUrl;
+          ui.audioMeta.textContent = "🎙 " + formaterChrono(dureeS * 1000);
+          ui.audioPrev.hidden = false;
+          setInfo("Vocal prêt — tu peux l'écouter ou cliquer Envoyer.");
+        };
+        rec.start(250);
+      })
+      .catch(function () {
+        arreterFluxMicro();
+        setInfo("Accès micro refusé ou indisponible.");
+      });
+  }
+
+  function attacherCapture(file) {
+    if (!file || !file.type || file.type.indexOf("image/") !== 0) {
+      setInfo("Choisis une image (PNG, JPG ou WebP).");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setInfo("Image trop lourde (max 8 Mo).");
+      return;
+    }
+    effacerCapture();
+    state.captureFile = file;
+    state.capturePreviewUrl = URL.createObjectURL(file);
+    ui.captureImg.src = state.capturePreviewUrl;
+    ui.capturePrev.hidden = false;
+    setInfo("Capture jointe.");
   }
 
   function effacerPunaises() {
@@ -158,7 +319,7 @@
       pin.className = "nvr-pin";
       pin.setAttribute("data-nv-revue", "1");
       pin.textContent = "#" + c.id;
-      pin.title = "[" + c.categorie_label + "] " + c.texte;
+      pin.title = "[" + c.categorie_label + "] " + (c.texte || c.transcription || "Vocal");
       pin.style.left = Math.max(14, Math.min(window.innerWidth - 14, rect.left + window.scrollX + 12)) + "px";
       pin.style.top = Math.max(14, rect.top + window.scrollY + 12) + "px";
       pin.addEventListener("click", function (ev) {
@@ -175,8 +336,16 @@
     });
   }
 
+  function majBadge() {
+    if (!ui.badge) return;
+    var n = state.portee === "page" && state.statut === "ouvert"
+      ? state.commentaires.length
+      : state.nbTotalOuverts;
+    ui.badge.textContent = String(n);
+    ui.badge.hidden = n === 0;
+  }
+
   function chargerCommentaires() {
-    state.enChargement = true;
     var params = ["statut=" + encodeURIComponent(state.statut)];
     if (state.portee === "page") {
       params.push("domaine=" + encodeURIComponent(location.hostname));
@@ -192,17 +361,7 @@
         rendreListe();
         dessinerPunaises();
       })
-      .catch(function () {})
-      .finally(function () { state.enChargement = false; });
-  }
-
-  function majBadge() {
-    if (!ui.badge) return;
-    var n = state.portee === "page" && state.statut === "ouvert"
-      ? state.commentaires.length
-      : state.nbTotalOuverts;
-    ui.badge.textContent = String(n);
-    ui.badge.hidden = n === 0;
+      .catch(function () {});
   }
 
   function activerPointeur(on) {
@@ -220,7 +379,7 @@
     ui.form.hidden = false;
     ui.cibleBox.textContent = state.cible.selecteur
       ? ("Cible : " + state.cible.selecteur + (state.cible.extrait ? " — « " + state.cible.extrait + " »" : ""))
-      : ("Page entière : " + location.hostname + (location.pathname || "/") + " (" + viewportLabel() + ")");
+      : ("Page : " + location.hostname + (location.pathname || "/") + " (" + viewportLabel() + ")");
     ui.textarea.focus();
   }
 
@@ -231,8 +390,8 @@
       var vide = document.createElement("p");
       vide.style.cssText = "margin:8px 2px;color:#6b4f3a;font-size:12.5px;text-align:center";
       vide.textContent = state.statut === "ouvert"
-        ? "Aucun commentaire ouvert ici. Clique « Pointer un élément » pour annoter en direct."
-        : "Aucun commentaire résolu.";
+        ? "Aucun retour ici. Pointe un élément ou enregistre un vocal rapide !"
+        : "Aucun retour résolu.";
       ui.list.appendChild(vide);
       return;
     }
@@ -264,30 +423,63 @@
         card.appendChild(ex);
       }
 
-      var body = document.createElement("div");
-      body.textContent = c.texte;
-      card.appendChild(body);
+      if (c.texte) {
+        var body = document.createElement("div");
+        body.textContent = c.texte;
+        card.appendChild(body);
+      }
+
+      if (c.audio_url) {
+        var aud = document.createElement("audio");
+        aud.controls = true;
+        aud.preload = "none";
+        aud.crossOrigin = "use-credentials";
+        aud.src = c.audio_url;
+        card.appendChild(aud);
+        if (c.transcription) {
+          var tr = document.createElement("div");
+          tr.className = "nvr-trans";
+          tr.textContent = c.transcription;
+          card.appendChild(tr);
+        }
+      }
+
+      if (c.capture_url) {
+        var linkImg = document.createElement("a");
+        linkImg.href = c.capture_url;
+        linkImg.target = "_blank";
+        linkImg.rel = "noopener";
+        var img = document.createElement("img");
+        img.className = "nvr-thumb";
+        img.src = c.capture_url;
+        img.alt = "Capture #" + c.id;
+        img.loading = "lazy";
+        linkImg.appendChild(img);
+        card.appendChild(linkImg);
+      }
 
       var actions = document.createElement("div");
       actions.className = "nvr-actions";
-      var btnToggle = document.createElement("button");
-      btnToggle.type = "button";
-      btnToggle.textContent = c.statut === "resolu" ? "↺ Rouvrir" : "✓ Résolu";
-      btnToggle.addEventListener("click", function () {
-        var next = c.statut === "resolu" ? "ouvert" : "resolu";
-        fetch(ENDPOINT + c.id + "/", {
-          method: "PATCH",
-          credentials: "include",
-          headers: HEADERS_WRITE,
-          body: JSON.stringify({ statut: next }),
-        }).then(function (r) {
-          if (r.ok) {
-            setInfo(next === "resolu" ? "Commentaire #" + c.id + " marqué résolu." : "Commentaire #" + c.id + " rouvert.");
-            chargerCommentaires();
-          }
+      if (state.estEditeur) {
+        var btnToggle = document.createElement("button");
+        btnToggle.type = "button";
+        btnToggle.textContent = c.statut === "resolu" ? "↺ Rouvrir" : "✓ Résolu";
+        btnToggle.addEventListener("click", function () {
+          var next = c.statut === "resolu" ? "ouvert" : "resolu";
+          fetch(ENDPOINT + c.id + "/", {
+            method: "PATCH",
+            credentials: "include",
+            headers: HEADERS_JSON,
+            body: JSON.stringify({ statut: next }),
+          }).then(function (r) {
+            if (r.ok) {
+              setInfo(next === "resolu" ? "Retour #" + c.id + " résolu." : "Retour #" + c.id + " rouvert.");
+              chargerCommentaires();
+            }
+          });
         });
-      });
-      actions.appendChild(btnToggle);
+        actions.appendChild(btnToggle);
+      }
 
       if (c.selecteur && c.chemin === (location.pathname || "/")) {
         var btnVoir = document.createElement("button");
@@ -314,10 +506,10 @@
         fetch(ENDPOINT + c.id + "/", {
           method: "DELETE",
           credentials: "include",
-          headers: HEADERS_WRITE,
+          headers: HEADERS_JSON,
         }).then(function (r) {
           if (r.ok) {
-            setInfo("Commentaire #" + c.id + " supprimé.");
+            setInfo("Retour #" + c.id + " supprimé.");
             chargerCommentaires();
           }
         });
@@ -329,32 +521,6 @@
     });
   }
 
-  function demarrerDictee(btnMic) {
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
-      setInfo("Dictée vocale non supportée sur ce navigateur.");
-      return;
-    }
-    var rec = new SR();
-    rec.lang = "fr-CA";
-    rec.interimResults = false;
-    state.dicteeActive = true;
-    btnMic.textContent = "⏹ Écoute…";
-    rec.onresult = function (e) {
-      var trans = e.results && e.results[0] && e.results[0][0] ? e.results[0][0].transcript : "";
-      if (trans) {
-        ui.textarea.value = (ui.textarea.value ? ui.textarea.value.trim() + " " : "") + trans.trim();
-        ui.textarea.focus();
-      }
-    };
-    rec.onerror = function () { setInfo("Impossible de capter le micro."); };
-    rec.onend = function () {
-      state.dicteeActive = false;
-      btnMic.textContent = "🎙 Dicter";
-    };
-    rec.start();
-  }
-
   function copierMarkdown() {
     var url = ENDPOINT + "?statut=ouvert&format=md" +
       (state.portee === "page" ? "&domaine=" + encodeURIComponent(location.hostname) + "&chemin=" + encodeURIComponent(location.pathname || "/") : "");
@@ -364,23 +530,25 @@
         if (!md) return;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           return navigator.clipboard.writeText(md).then(function () {
-            setInfo("Copié en #siteneovillage — prêt à coller à Claude ou Alma !");
+            setInfo("Copié en #siteneovillage !");
           });
         }
-        setInfo("Export prêt dans /api/revue-site/commentaires/?format=md");
+        setInfo("Export prêt sur /revue-site/");
       });
   }
 
-  function monter() {
+  function monter(ses) {
     if (state.monte) return;
     state.monte = true;
+    state.estEditeur = !!(ses && (ses.est_superadmin || ses.est_editeur));
+    state.lienBoite = (ses && ses.liens && ses.liens.revue_site) || (API_BASE + "/revue-site/");
     injectStyle();
 
     var banner = document.createElement("div");
     banner.className = "nvr-banner";
     banner.setAttribute("data-nv-revue", "1");
     banner.hidden = true;
-    banner.textContent = "Mode pointeur actif : clique n’importe quel élément à commenter (Échap pour annuler)";
+    banner.textContent = "Mode pointeur : clique n’importe quel élément à commenter (Échap pour annuler)";
     document.body.appendChild(banner);
     ui.banner = banner;
 
@@ -388,9 +556,9 @@
     fab.type = "button";
     fab.className = "nvr-fab";
     fab.setAttribute("data-nv-revue", "1");
-    fab.setAttribute("aria-label", "Mode revue et commentaires");
+    fab.setAttribute("aria-label", state.estEditeur ? "Mode revue et retours bêta" : "Donner un retour bêta");
     var fabTxt = document.createElement("span");
-    fabTxt.textContent = "✎ Revue";
+    fabTxt.textContent = state.estEditeur ? "✎ Revue" : "💬 Retour bêta";
     var badge = document.createElement("span");
     badge.className = "nvr-badge";
     badge.hidden = true;
@@ -407,12 +575,24 @@
 
     var head = document.createElement("div");
     head.className = "nvr-head";
-    head.innerHTML = '<span>✎ Revue en direct · ' + location.hostname + '</span>';
+    var headTitle = document.createElement("span");
+    headTitle.textContent = (state.estEditeur ? "✎ Revue · " : "💬 Retour bêta · ") + location.hostname;
+    var headActions = document.createElement("div");
+    headActions.className = "nvr-head-actions";
+    if (state.estEditeur) {
+      var inboxLink = document.createElement("a");
+      inboxLink.href = state.lienBoite;
+      inboxLink.textContent = "📥 Boîte";
+      inboxLink.title = "Ouvrir la boîte de réception Bêta dans Almanak";
+      headActions.appendChild(inboxLink);
+    }
     var closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.textContent = "×";
     closeBtn.addEventListener("click", function () { basculer(false); });
-    head.appendChild(closeBtn);
+    headActions.appendChild(closeBtn);
+    head.appendChild(headTitle);
+    head.appendChild(headActions);
     panel.appendChild(head);
 
     var bar = document.createElement("div");
@@ -420,29 +600,30 @@
     var btnPoint = document.createElement("button");
     btnPoint.type = "button";
     btnPoint.className = "nvr-btn pri";
-    btnPoint.textContent = "🎯 Pointer un élément";
+    btnPoint.textContent = "🎯 Pointer";
     btnPoint.addEventListener("click", function () { activerPointeur(!state.modePointeur); });
     ui.btnPoint = btnPoint;
 
     var btnPage = document.createElement("button");
     btnPage.type = "button";
     btnPage.className = "nvr-btn";
-    btnPage.textContent = "+ Note page";
+    btnPage.textContent = "+ Retour page";
     btnPage.addEventListener("click", function () {
       activerPointeur(false);
       ouvrirFormulaire(null);
     });
 
-    var btnCopy = document.createElement("button");
-    btnCopy.type = "button";
-    btnCopy.className = "nvr-btn";
-    btnCopy.textContent = "📋 Copier MD";
-    btnCopy.title = "Copier les commentaires ouverts au format #siteneovillage";
-    btnCopy.addEventListener("click", copierMarkdown);
-
     bar.appendChild(btnPoint);
     bar.appendChild(btnPage);
-    bar.appendChild(btnCopy);
+    if (state.estEditeur) {
+      var btnCopy = document.createElement("button");
+      btnCopy.type = "button";
+      btnCopy.className = "nvr-btn";
+      btnCopy.textContent = "📋 MD";
+      btnCopy.title = "Copier les retours ouverts en #siteneovillage";
+      btnCopy.addEventListener("click", copierMarkdown);
+      bar.appendChild(btnCopy);
+    }
     panel.appendChild(bar);
 
     var form = document.createElement("form");
@@ -451,75 +632,185 @@
     var cibleBox = document.createElement("div");
     cibleBox.className = "nvr-cible";
     var selCat = document.createElement("select");
-    [["design", "Design"], ["texte", "Texte"], ["bug", "Bug"], ["idee", "Idée"], ["retirer", "À retirer"]].forEach(function (pair) {
+    [["idee", "Idée"], ["design", "Design"], ["texte", "Texte"], ["bug", "Bug"], ["retirer", "À retirer"]].forEach(function (pair) {
       var o = document.createElement("option");
       o.value = pair[0];
       o.textContent = pair[1];
       selCat.appendChild(o);
     });
     var ta = document.createElement("textarea");
-    ta.placeholder = "Écris ou dicte ta remarque en direct…";
+    ta.placeholder = "Écris ta remarque, enregistre un vocal ou colle une capture (Ctrl+V)…";
     ta.maxLength = 2000;
-    ta.required = true;
+
+    // Pré-écoute vocal MediaRecorder
+    var audioPrev = document.createElement("div");
+    audioPrev.className = "nvr-media-prev";
+    audioPrev.hidden = true;
+    var audioMeta = document.createElement("span");
+    var audioPlayer = document.createElement("audio");
+    audioPlayer.controls = true;
+    var btnRmAud = document.createElement("button");
+    btnRmAud.type = "button";
+    btnRmAud.className = "nvr-btn";
+    btnRmAud.textContent = "✕";
+    btnRmAud.addEventListener("click", effacerAudio);
+    audioPrev.appendChild(audioMeta);
+    audioPrev.appendChild(audioPlayer);
+    audioPrev.appendChild(btnRmAud);
+    ui.audioPrev = audioPrev;
+    ui.audioMeta = audioMeta;
+    ui.audioPlayer = audioPlayer;
+
+    // Aperçu capture image
+    var capturePrev = document.createElement("div");
+    capturePrev.className = "nvr-media-prev";
+    capturePrev.hidden = true;
+    var captureImg = document.createElement("img");
+    captureImg.alt = "Aperçu capture";
+    var btnRmCap = document.createElement("button");
+    btnRmCap.type = "button";
+    btnRmCap.className = "nvr-btn";
+    btnRmCap.textContent = "✕ Retirer";
+    btnRmCap.addEventListener("click", effacerCapture);
+    capturePrev.appendChild(captureImg);
+    capturePrev.appendChild(btnRmCap);
+    ui.capturePrev = capturePrev;
+    ui.captureImg = captureImg;
+
+    var captureInput = document.createElement("input");
+    captureInput.type = "file";
+    captureInput.accept = "image/*";
+    captureInput.hidden = true;
+    captureInput.addEventListener("change", function () {
+      if (captureInput.files && captureInput.files[0]) attacherCapture(captureInput.files[0]);
+    });
+    ui.captureInput = captureInput;
 
     var row = document.createElement("div");
     row.className = "nvr-row";
-    var btnMic = document.createElement("button");
-    btnMic.type = "button";
-    btnMic.className = "nvr-btn";
-    btnMic.textContent = "🎙 Dicter";
-    btnMic.addEventListener("click", function () { if (!state.dicteeActive) demarrerDictee(btnMic); });
+    var btnRec = document.createElement("button");
+    btnRec.type = "button";
+    btnRec.className = "nvr-btn";
+    btnRec.textContent = "🎙 Vocal";
+    btnRec.addEventListener("click", basculerVocal);
+    ui.btnRec = btnRec;
+
+    var btnCap = document.createElement("button");
+    btnCap.type = "button";
+    btnCap.className = "nvr-btn";
+    btnCap.textContent = "📷 Capture";
+    btnCap.title = "Joindre une capture (ou Ctrl+V dans le texte)";
+    btnCap.addEventListener("click", function () { captureInput.click(); });
+
     var btnCancel = document.createElement("button");
     btnCancel.type = "button";
     btnCancel.className = "nvr-btn";
     btnCancel.textContent = "Annuler";
-    btnCancel.addEventListener("click", function () { form.hidden = true; ta.value = ""; });
+    btnCancel.addEventListener("click", function () {
+      arreterFluxMicro();
+      effacerAudio();
+      effacerCapture();
+      ta.value = "";
+      form.hidden = true;
+    });
+
     var btnSave = document.createElement("button");
     btnSave.type = "submit";
     btnSave.className = "nvr-btn pri";
-    btnSave.textContent = "Enregistrer";
-    row.appendChild(btnMic);
+    btnSave.textContent = "Envoyer";
+
+    row.appendChild(btnRec);
+    row.appendChild(btnCap);
     row.appendChild(btnCancel);
     row.appendChild(btnSave);
+
+    var loi25 = document.createElement("p");
+    loi25.className = "nvr-loi25";
+    loi25.textContent = "Privé (Loi 25) : visible uniquement par toi et l’équipe d’édition pour améliorer le site.";
 
     form.appendChild(cibleBox);
     form.appendChild(selCat);
     form.appendChild(ta);
+    form.appendChild(audioPrev);
+    form.appendChild(capturePrev);
+    form.appendChild(captureInput);
     form.appendChild(row);
+    form.appendChild(loi25);
+
+    // Support du coller Ctrl+V d'une capture d'écran directement dans le formulaire
+    form.addEventListener("paste", function (ev) {
+      var items = ev.clipboardData && ev.clipboardData.items;
+      if (!items) return;
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].type && items[i].type.indexOf("image/") === 0) {
+          var f = items[i].getAsFile();
+          if (f) {
+            ev.preventDefault();
+            attacherCapture(f);
+            break;
+          }
+        }
+      }
+    });
+
     form.addEventListener("submit", function (e) {
       e.preventDefault();
+      if (state.recActif) {
+        setInfo("Clique d'abord ⏹ pour terminer ton vocal.");
+        return;
+      }
       var txt = ta.value.trim();
-      if (txt.length < 2) return;
+      if (txt.length < 2 && !state.audioBlob && !state.captureFile) {
+        setInfo("Ajoute un texte, un vocal ou une capture.");
+        return;
+      }
       btnSave.disabled = true;
+      btnSave.textContent = "Envoi…";
+
+      var fd = new FormData();
+      fd.append("domaine", location.hostname);
+      fd.append("chemin", location.pathname || "/");
+      fd.append("selecteur", (state.cible && state.cible.selecteur) || "");
+      fd.append("extrait", (state.cible && state.cible.extrait) || "");
+      fd.append("viewport", viewportLabel());
+      fd.append("categorie", selCat.value);
+      fd.append("texte", txt);
+      if (state.audioBlob) {
+        var ext = state.audioMime.indexOf("mp4") !== -1 ? ".m4a" : (state.audioMime.indexOf("ogg") !== -1 ? ".ogg" : ".webm");
+        fd.append("audio", state.audioBlob, "retour" + ext);
+        fd.append("audio_duree_s", String(state.audioDureeS || 0));
+      }
+      if (state.captureFile) {
+        fd.append("capture", state.captureFile, state.captureFile.name || "capture.png");
+      }
+
       fetch(ENDPOINT, {
         method: "POST",
         credentials: "include",
-        headers: HEADERS_WRITE,
-        body: JSON.stringify({
-          domaine: location.hostname,
-          chemin: location.pathname || "/",
-          selecteur: (state.cible && state.cible.selecteur) || "",
-          extrait: (state.cible && state.cible.extrait) || "",
-          viewport: viewportLabel(),
-          categorie: selCat.value,
-          texte: txt,
-        }),
+        headers: HEADERS_FORM,
+        body: fd,
       })
         .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
         .then(function (res) {
           if (!res.ok || !res.d.ok) {
-            setInfo((res.d && res.d.erreur) || "Impossible d'enregistrer.");
+            setInfo((res.d && res.d.erreur) || "Impossible d'envoyer.");
             return;
           }
           ta.value = "";
+          effacerAudio();
+          effacerCapture();
           form.hidden = true;
           state.cible = null;
-          setInfo("Commentaire #" + res.d.commentaire.id + " enregistré !");
+          setInfo("Retour #" + res.d.commentaire.id + " enregistré — merci !");
           chargerCommentaires();
         })
         .catch(function () { setInfo("Erreur réseau."); })
-        .finally(function () { btnSave.disabled = false; });
+        .finally(function () {
+          btnSave.disabled = false;
+          btnSave.textContent = "Envoyer";
+        });
     });
+
     panel.appendChild(form);
     ui.form = form;
     ui.cibleBox = cibleBox;
@@ -534,7 +825,7 @@
     bPage.textContent = "Cette page";
     var bSite = document.createElement("button");
     bSite.type = "button";
-    bSite.textContent = "Tout le site";
+    bSite.textContent = state.estEditeur ? "Tout le site" : "Mes retours";
     bPage.addEventListener("click", function () {
       state.portee = "page"; bPage.className = "on"; bSite.className = ""; chargerCommentaires();
     });
@@ -624,7 +915,8 @@
   }
 
   function tenterMontage(ses) {
-    if (estEditeur(ses || window.ALMANAK_SESSION)) monter();
+    var s = ses || window.ALMANAK_SESSION;
+    if (peutMonter(s)) monter(s);
   }
 
   window.addEventListener("almanak:session", function (ev) {

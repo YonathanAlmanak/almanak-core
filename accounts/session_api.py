@@ -111,8 +111,11 @@ def api_session(request):
     }
     if est_superadmin:
         liens["super_admin"] = f"{base}/super-admin/"
-    if est_editeur:
+    if est_editeur or est_superadmin:
         liens["revue"] = f"{base}/revue/"
+        liens["revue_site"] = f"{base}/revue-site/"
+
+    from territories.revue_site import revue_beta_ouverte
 
     data = {
         "connecte": True,
@@ -125,6 +128,7 @@ def api_session(request):
         "est_superadmin": est_superadmin,
         "est_editeur": est_editeur,
         "est_collaborateur": est_collaborateur,
+        "revue_beta_ouverte": revue_beta_ouverte(),
         "nb_notifications": nb_notifs,
         "liens": liens,
     }

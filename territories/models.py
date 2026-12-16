@@ -109,7 +109,14 @@ class CommentaireSite(models.Model):
     extrait = models.CharField(max_length=240, blank=True, default="")
     viewport = models.CharField(max_length=64, blank=True, default="")
     categorie = models.CharField(max_length=24, choices=CATEGORIES, default=IDEE)
-    texte = models.TextField(max_length=2000)
+    texte = models.TextField(max_length=2000, blank=True, default="")
+    audio_relatif = models.CharField(max_length=255, blank=True, default="")
+    audio_mime = models.CharField(max_length=64, blank=True, default="")
+    audio_duree_s = models.PositiveIntegerField(null=True, blank=True)
+    transcription = models.TextField(blank=True, default="")
+    capture_relatif = models.CharField(max_length=255, blank=True, default="")
+    capture_mime = models.CharField(max_length=64, blank=True, default="")
+    consentement_loi25 = models.BooleanField(default=True)
     statut = models.CharField(max_length=16, choices=STATUTS, default=OUVERT, db_index=True)
     resolu_par = models.ForeignKey(
         settings.AUTH_USER_MODEL,
