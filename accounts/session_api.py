@@ -111,6 +111,7 @@ def api_session(request):
     }
     if est_superadmin:
         liens["super_admin"] = f"{base}/super-admin/"
+        liens["sources"] = f"{base}/super-admin/sources/"
     if est_editeur or est_superadmin:
         liens["revue"] = f"{base}/revue/"
         liens["revue_site"] = f"{base}/revue-site/"

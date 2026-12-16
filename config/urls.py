@@ -62,6 +62,14 @@ from territories.revue_site import (
     api_revue_media,
     boite_revue_site,
 )
+from territories.sources_views import (
+    api_catalogue,
+    super_admin_contenu_action,
+    super_admin_source_action,
+    super_admin_source_ajouter,
+    super_admin_sources,
+    super_admin_sources_sync_tout,
+)
 from profiles.super_admin import (
     tableau_comptes,
     detail_membre,
@@ -672,6 +680,13 @@ urlpatterns = [
     path("api/revue-site/commentaires/", api_revue_commentaires, name="api_revue_commentaires"),
     path("api/revue-site/commentaires/<int:pk>/", api_revue_commentaire_detail, name="api_revue_commentaire_detail"),
     path("api/revue-site/media/<int:pk>/<str:kind>/", api_revue_media, name="api_revue_media"),
+    # Sources de veille & catalogue public en direct (Super Admin + neovillage.org)
+    path("super-admin/sources/", super_admin_sources, name="super_admin_sources"),
+    path("super-admin/sources/ajouter/", super_admin_source_ajouter, name="super_admin_source_ajouter"),
+    path("super-admin/sources/synchroniser-tout/", super_admin_sources_sync_tout, name="super_admin_sources_sync_tout"),
+    path("super-admin/sources/<int:pk>/action/", super_admin_source_action, name="super_admin_source_action"),
+    path("super-admin/sources/contenu/<int:pk>/action/", super_admin_contenu_action, name="super_admin_contenu_action"),
+    path("api/catalogue/", api_catalogue, name="api_catalogue"),
 
     path("api/evenements/", api_evenements),
     path("api/evenements/bruts/", api_evenements_bruts),

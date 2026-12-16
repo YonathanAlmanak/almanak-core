@@ -1,0 +1,287 @@
+{% extends "super_admin/_cadre.html" %}
+{% block title %}Sources &amp; Carrousels — Super Admin · NeoVillage{% endblock %}
+
+{% block sa_extra_style %}
+<style>
+  .src-grid { display: grid; gap: .85rem; }
+  @media (min-width: 720px) { .src-form-2 { display: grid; grid-template-columns: 1.5fr 1fr; gap: .75rem; } }
+  @media (min-width: 720px) { .src-form-3 { display: grid; grid-template-columns: 1fr 1fr 110px; gap: .75rem; } }
+  .src-themes { display: flex; flex-wrap: wrap; gap: .45rem; }
+  .src-chip {
+    display: inline-flex; align-items: center; gap: .38rem; padding: .38rem .75rem;
+    border-radius: 999px; border: 1.5px solid var(--line); background: var(--bg);
+    font-size: .82rem; font-weight: 500; cursor: pointer;
+  }
+  .src-chip input { accent-color: var(--accent); margin: 0; }
+  .src-row {
+    display: grid; gap: .6rem; padding: .9rem; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--bg);
+  }
+  .src-row--pause { opacity: .66; }
+  .src-row-top { display: flex; flex-wrap: wrap; gap: .5rem .8rem; align-items: center; justify-content: space-between; }
+  .src-nom { font-family: "Fraunces", Georgia, serif; font-size: 1.08rem; font-weight: 600; color: var(--ink); }
+  .src-url { font-size: .78rem; color: var(--ink-soft); word-break: break-all; }
+  .src-meta { display: flex; flex-wrap: wrap; gap: .35rem .5rem; align-items: center; font-size: .78rem; color: var(--ink-soft); }
+  .src-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+  .src-mini-btn {
+    display: inline-flex; align-items: center; min-height: 36px; padding: 0 .8rem;
+    border-radius: 999px; border: 1.2px solid var(--line); background: var(--surface);
+    color: var(--ink); font-size: .8rem; font-weight: 600; cursor: pointer; text-decoration: none;
+  }
+  .src-mini-btn--ok { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .src-mini-btn--danger { border-color: #c86464; color: #8b1e1e; }
+  .src-err { font-size: .8rem; color: #8b1e1e; background: #fdeaea; padding: .35rem .6rem; border-radius: 8px; }
+  .src-item {
+    display: grid; grid-template-columns: 96px 1fr; gap: .8rem; align-items: start;
+    padding: .7rem; border-radius: 10px; border: 1px solid var(--line); background: var(--bg);
+  }
+  .src-thumb { width: 96px; aspect-ratio: 16/9; border-radius: 6px; object-fit: cover; background: var(--line); }
+  @media (max-width: 560px) { .src-item { grid-template-columns: 1fr; } .src-thumb { width: 100%; } }
+  .src-details summary { cursor: pointer; font-size: .82rem; font-weight: 600; color: var(--accent); }
+  .src-details-body { margin-top: .75rem; padding-top: .75rem; border-top: 1px dashed var(--line); display: grid; gap: .65rem; }
+  .src-barre { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; margin-bottom: .8rem; }
+</style>
+{% endblock %}
+
+{% block sa_contenu %}
+<section class="sa-carte">
+  <div class="src-barre">
+    <div>
+      <h2 style="margin:0;">Ajouter une chaîne, un Substack, un podcast ou un flux RSS</h2>
+      <p class="sa-sous" style="margin-top:.2rem;">
+        {{ nb_sources_actives }} source(s) active(s) · {{ nb_total_publies }} contenu(s) publiés en direct dans
+        <a href="/api/catalogue/" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;">/api/catalogue/</a>.
+      </p>
+    </div>
+    <form method="post" action="/super-admin/sources/synchroniser-tout/" style="display:flex;gap:.45rem;flex-wrap:wrap;">
+      {% csrf_token %}
+      {% if not sources %}
+      <input type="hidden" name="importer_defauts" value="1">
+      <button type="submit" class="sa-btn sa-btn--ambre">Importer les 10 sources existantes</button>
+      {% else %}
+      <button type="submit" class="sa-btn sa-btn--contour">↻ Tout synchroniser maintenant</button>
+      {% endif %}
+    </form>
+  </div>
+
+  <form method="post" action="/super-admin/sources/ajouter/" class="src-grid">
+    {% csrf_token %}
+    <div class="src-form-2">
+      <div class="sa-champ">
+        <label for="src-url">Adresse URL (YouTube @nom, Substack, podcast ou RSS)</label>
+        <input id="src-url" name="url" type="text" required class="sa-input" placeholder="https://www.youtube.com/@GabMasson ou https://nom.substack.com">
+      </div>
+      <div class="sa-champ">
+        <label for="src-nom">Nom / signature affichée <span style="font-weight:400;color:var(--ink-soft);">(optionnel — auto-détecté)</span></label>
+        <input id="src-nom" name="nom" type="text" class="sa-input" placeholder="Ex. Gabe Masson · J'essaye d'arrêter!">
+      </div>
+    </div>
+
+    <div class="src-form-3">
+      <div class="sa-champ">
+        <label for="src-statut">Place dans le Néovillage</label>
+        <select id="src-statut" name="statut" class="sa-select">
+          <option value="chaine_neovillage">Chaîne Néovillage (partenaire officiel)</option>
+          <option value="reseau" selected>Réseau élargi</option>
+          <option value="original">Original Néovillage</option>
+        </select>
+      </div>
+      <div class="sa-champ">
+        <label for="src-type">Rubrique / carrousel</label>
+        <select id="src-type" name="type_force" class="sa-select">
+          {% for val, lib in types_choix %}
+          <option value="{{ val }}">{{ lib }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="sa-champ">
+        <label for="src-max">Max items</label>
+        <input id="src-max" name="max_elements" type="number" min="1" max="25" value="6" class="sa-input">
+      </div>
+    </div>
+
+    <div class="sa-champ">
+      <label>Thématiques / carrousels façon Netflix</label>
+      <div class="src-themes">
+        {% for code, lib in themes_choix %}
+        <label class="src-chip">
+          <input type="checkbox" name="themes" value="{{ code }}" {% if code == "villages" %}checked{% endif %}>
+          <span>{{ lib }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;justify-content:space-between;">
+      <label class="src-chip" style="background:var(--surface);">
+        <input type="checkbox" name="auto_publier" value="1" checked>
+        <span>Publier automatiquement les nouveautés (sinon passe par « À approuver »)</span>
+      </label>
+      <button type="submit" class="sa-btn sa-btn--vert">+ Ajouter et synchroniser</button>
+    </div>
+  </form>
+</section>
+
+{% if en_attente %}
+<section class="sa-carte" style="border-color:#d9931a;">
+  <h2>⏳ Nouveaux contenus à approuver ({{ en_attente|length }})</h2>
+  <div class="src-grid">
+    {% for it in en_attente %}
+    <div class="src-item">
+      {% if it.image %}<img src="{{ it.image }}" alt="" class="src-thumb" loading="lazy">{% else %}<div class="src-thumb"></div>{% endif %}
+      <div class="src-grid" style="gap:.35rem;">
+        <a href="{{ it.lien }}" target="_blank" rel="noopener" class="src-nom" style="font-size:.98rem;text-decoration:none;">{{ it.titre }}</a>
+        <div class="src-meta">
+          <span>{{ it.signature }}</span>
+          {% if it.date_publication %}<span>· {{ it.date_publication }}</span>{% endif %}
+          <span class="sa-pastille sa-pastille--neutre">{{ it.type }}</span>
+        </div>
+        {% if it.resume %}<p style="margin:0;font-size:.82rem;color:var(--ink-soft);">{{ it.resume|truncatechars:180 }}</p>{% endif %}
+        <div class="src-actions" style="margin-top:.2rem;">
+          <form method="post" action="/super-admin/sources/contenu/{{ it.pk }}/action/">
+            {% csrf_token %}<input type="hidden" name="action" value="publier">
+            <button type="submit" class="src-mini-btn src-mini-btn--ok">✓ Publier sur neovillage.org</button>
+          </form>
+          <form method="post" action="/super-admin/sources/contenu/{{ it.pk }}/action/">
+            {% csrf_token %}<input type="hidden" name="action" value="publier"><input type="hidden" name="type" value="entrevue">
+            <button type="submit" class="src-mini-btn">✓ Publier en Entrevue</button>
+          </form>
+          <form method="post" action="/super-admin/sources/contenu/{{ it.pk }}/action/">
+            {% csrf_token %}<input type="hidden" name="action" value="ecarter">
+            <button type="submit" class="src-mini-btn src-mini-btn--danger">✕ Écarter</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="sa-carte">
+  <h2>Sources suivies ({{ sources|length }})</h2>
+  {% if not sources %}
+  <p class="sa-sous">Aucune source configurée pour l'instant. Clique « Importer les 10 sources existantes » ci-dessus ou ajoute ta première URL.</p>
+  {% else %}
+  <div class="src-grid">
+    {% for s in sources %}
+    <article class="src-row {% if not s.actif %}src-row--pause{% endif %}">
+      <div class="src-row-top">
+        <div>
+          <div class="src-nom">{{ s.icone }} {{ s.nom }}</div>
+          <div class="src-url"><a href="{{ s.url }}" target="_blank" rel="noopener" style="color:inherit;">{{ s.url }}</a></div>
+        </div>
+        <div class="src-actions">
+          <form method="post" action="/super-admin/sources/{{ s.pk }}/action/">
+            {% csrf_token %}<input type="hidden" name="action" value="sync">
+            <button type="submit" class="src-mini-btn">↻ Sync</button>
+          </form>
+          <form method="post" action="/super-admin/sources/{{ s.pk }}/action/">
+            {% csrf_token %}<input type="hidden" name="action" value="basculer">
+            <button type="submit" class="src-mini-btn">{% if s.actif %}⏸ Pause{% else %}▶ Activer{% endif %}</button>
+          </form>
+          <form method="post" action="/super-admin/sources/{{ s.pk }}/action/" onsubmit="return confirm('Supprimer cette source et ses contenus collectés ?');">
+            {% csrf_token %}<input type="hidden" name="action" value="supprimer">
+            <button type="submit" class="src-mini-btn src-mini-btn--danger">🗑</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="src-meta">
+        {% if s.actif %}<span class="sa-pastille sa-pastille--actif">Active</span>{% else %}<span class="sa-pastille sa-pastille--suspendu">En pause</span>{% endif %}
+        <span class="sa-pastille sa-pastille--neutre">{{ s.get_statut_display }}</span>
+        <span class="sa-pastille sa-pastille--neutre">{% if s.auto_publier %}Auto-publier{% else %}Validation manuelle{% endif %}</span>
+        {% for th in s.themes %}<span class="sa-pastille sa-pastille--attente_c1">#{{ th }}</span>{% endfor %}
+        <span>· {{ s.nb_publies }} publié(s){% if s.nb_attente %} · {{ s.nb_attente }} à approuver{% endif %}</span>
+        {% if s.derniere_sync %}<span>· Sync {{ s.derniere_sync|date:"d/m H:i" }}</span>{% endif %}
+      </div>
+
+      {% if s.derniere_erreur %}<div class="src-err">Dernière erreur : {{ s.derniere_erreur }}</div>{% endif %}
+
+      <details class="src-details">
+        <summary>Modifier les réglages et thématiques</summary>
+        <form method="post" action="/super-admin/sources/{{ s.pk }}/action/" class="src-details-body">
+          {% csrf_token %}<input type="hidden" name="action" value="modifier">
+          <div class="src-form-2">
+            <div class="sa-champ">
+              <label>Nom / signature</label>
+              <input name="nom" value="{{ s.nom }}" class="sa-input">
+            </div>
+            <div class="sa-champ">
+              <label>Statut</label>
+              <select name="statut" class="sa-select">
+                {% for val, lib in statuts_choix %}
+                <option value="{{ val }}" {% if s.statut == val %}selected{% endif %}>{{ lib }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="src-form-3">
+            <div class="sa-champ">
+              <label>Type forcé</label>
+              <select name="type_force" class="sa-select">
+                {% for val, lib in types_choix %}
+                <option value="{{ val }}" {% if s.type_force == val %}selected{% endif %}>{{ lib }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="sa-champ">
+              <label>Note interne</label>
+              <input name="note" value="{{ s.note }}" class="sa-input">
+            </div>
+            <div class="sa-champ">
+              <label>Max items</label>
+              <input name="max_elements" type="number" min="1" max="25" value="{{ s.max_elements }}" class="sa-input">
+            </div>
+          </div>
+          <div class="src-themes">
+            {% for code, lib in themes_choix %}
+            <label class="src-chip">
+              <input type="checkbox" name="themes" value="{{ code }}" {% if code in s.themes %}checked{% endif %}>
+              <span>{{ lib }}</span>
+            </label>
+            {% endfor %}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between;">
+            <label class="src-chip">
+              <input type="checkbox" name="auto_publier" value="1" {% if s.auto_publier %}checked{% endif %}>
+              <span>Auto-publier les nouveautés</span>
+            </label>
+            <button type="submit" class="sa-btn sa-btn--vert">Enregistrer</button>
+          </div>
+        </form>
+      </details>
+    </article>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+{% if recents_publies %}
+<section class="sa-carte">
+  <h2>Derniers contenus diffusés sur neovillage.org ({{ recents_publies|length }})</h2>
+  <div class="src-grid">
+    {% for it in recents_publies %}
+    <div class="src-item">
+      {% if it.image %}<img src="{{ it.image }}" alt="" class="src-thumb" loading="lazy">{% else %}<div class="src-thumb"></div>{% endif %}
+      <div class="src-row-top" style="align-items:flex-start;">
+        <div style="min-width:0;flex:1;">
+          <a href="{{ it.lien }}" target="_blank" rel="noopener" class="src-nom" style="font-size:.96rem;text-decoration:none;">{{ it.titre }}</a>
+          <div class="src-meta" style="margin-top:.25rem;">
+            <span>{{ it.signature }}</span>
+            {% if it.date_publication %}<span>· {{ it.date_publication }}</span>{% endif %}
+            <span class="sa-pastille sa-pastille--neutre">{{ it.type }}</span>
+            {% for th in it.themes %}<span class="sa-pastille sa-pastille--attente_c1">#{{ th }}</span>{% endfor %}
+          </div>
+        </div>
+        <form method="post" action="/super-admin/sources/contenu/{{ it.pk }}/action/">
+          {% csrf_token %}<input type="hidden" name="action" value="ecarter">
+          <button type="submit" class="src-mini-btn src-mini-btn--danger">Masquer</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

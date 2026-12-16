@@ -136,3 +136,121 @@ class CommentaireSite(models.Model):
 
     def __str__(self):
         return f"[{self.get_categorie_display()}] {self.domaine}{self.chemin} — {self.texte[:60]}"
+
+
+class SourceVeille(models.Model):
+    """Source externe ou partenaire suivie pour alimenter les carrousels de neovillage.org.
+
+    Gérée directement depuis /super-admin/sources/ (sans IA ni terminal) :
+    YouTube, Substack, podcasts et flux RSS/Atom.
+    """
+
+    YOUTUBE = "youtube"
+    SUBSTACK = "substack"
+    PODCAST = "podcast"
+    RSS = "rss"
+    PLATEFORMES = [
+        (YOUTUBE, "YouTube"),
+        (SUBSTACK, "Substack"),
+        (PODCAST, "Podcast"),
+        (RSS, "Flux RSS / Atom"),
+    ]
+
+    ORIGINAL = "original"
+    CHAINE_NEOVILLAGE = "chaine_neovillage"
+    RESEAU = "reseau"
+    STATUTS = [
+        (ORIGINAL, "Original Néovillage"),
+        (CHAINE_NEOVILLAGE, "Chaîne Néovillage (partenaire)"),
+        (RESEAU, "Réseau élargi"),
+    ]
+
+    TYPES_CONTENU = [
+        ("", "Automatique"),
+        ("entrevue", "Entrevue"),
+        ("reseau", "Réseau élargi"),
+        ("texte", "Article / Texte"),
+        ("balado", "Balado / Podcast"),
+        ("video", "Vidéo"),
+        ("chanson", "Chanson"),
+    ]
+
+    THEMES_CHOIX = [
+        ("villages", "Villages & communauté"),
+        ("ia", "IA & souveraineté"),
+        ("autonomie", "Santé & autonomie"),
+        ("culture", "Culture, art & sens"),
+        ("economie", "Économie & territoire"),
+    ]
+
+    url = models.URLField(max_length=500, unique=True)
+    nom = models.CharField(max_length=160)
+    plateforme = models.CharField(max_length=20, choices=PLATEFORMES, default=YOUTUBE, db_index=True)
+    statut = models.CharField(max_length=24, choices=STATUTS, default=RESEAU, db_index=True)
+    type_force = models.CharField(max_length=20, choices=TYPES_CONTENU, blank=True, default="")
+    themes = models.JSONField(default=list, blank=True)
+    auto_publier = models.BooleanField(default=True)
+    actif = models.BooleanField(default=True, db_index=True)
+    max_elements = models.PositiveSmallIntegerField(default=8)
+    note = models.CharField(max_length=300, blank=True, default="")
+    derniere_sync = models.DateTimeField(null=True, blank=True)
+    derniere_erreur = models.CharField(max_length=300, blank=True, default="")
+    cree_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="sources_veille_creees",
+    )
+    cree_le = models.DateTimeField(auto_now_add=True)
+    modifie_le = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["statut", "nom"]
+        verbose_name = "source de veille"
+        verbose_name_plural = "sources de veille"
+
+    def __str__(self):
+        return f"[{self.get_plateforme_display()}] {self.nom}"
+
+
+class ContenuVeille(models.Model):
+    """Élément collecté depuis une SourceVeille, exposé dans /api/catalogue/ lorsqu'il est publié."""
+
+    EN_ATTENTE = "en_attente"
+    PUBLIE = "publie"
+    ECARTE = "ecarte"
+    ETATS = [
+        (EN_ATTENTE, "À approuver"),
+        (PUBLIE, "Publié"),
+        (ECARTE, "Écarté"),
+    ]
+
+    source = models.ForeignKey(
+        SourceVeille,
+        on_delete=models.CASCADE,
+        related_name="contenus",
+    )
+    lien = models.URLField(max_length=500, unique=True)
+    plateforme = models.CharField(max_length=20, default="youtube")
+    type = models.CharField(max_length=20, default="reseau", db_index=True)
+    statut_source = models.CharField(max_length=24, default="reseau", db_index=True)
+    titre = models.CharField(max_length=240)
+    date_publication = models.CharField(max_length=10, blank=True, default="", db_index=True)
+    resume = models.TextField(blank=True, default="")
+    image = models.URLField(max_length=500, blank=True, default="")
+    youtube_id = models.CharField(max_length=24, blank=True, default="", db_index=True)
+    audio_url = models.URLField(max_length=500, blank=True, default="")
+    signature = models.CharField(max_length=160, blank=True, default="")
+    themes = models.JSONField(default=list, blank=True)
+    etat = models.CharField(max_length=16, choices=ETATS, default=PUBLIE, db_index=True)
+    cree_le = models.DateTimeField(auto_now_add=True)
+    modifie_le = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-date_publication", "-cree_le"]
+        verbose_name = "contenu collecté"
+        verbose_name_plural = "contenus collectés"
+
+    def __str__(self):
+        return f"[{self.etat}] {self.titre[:60]}"
