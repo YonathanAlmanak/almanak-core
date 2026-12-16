@@ -150,8 +150,9 @@
 
     if (state.enCours) {
       var t = document.createElement("div");
-      t.className = "alma-msg alma typing";
-      t.textContent = "Alma écrit…";
+      t.className = "alma-msg alma" + (state.streamText ? "" : " typing");
+      t.setAttribute("data-alma-stream", "1");
+      t.textContent = state.streamText || "Alma réfléchit…";
       msgs.appendChild(t);
     }
 
@@ -314,6 +315,14 @@
     return form;
   }
 
+  function majBulleStream() {
+    document.querySelectorAll("[data-alma-stream]").forEach(function (el) {
+      el.classList.remove("typing");
+      el.textContent = state.streamText;
+      if (el.parentNode) el.parentNode.scrollTop = el.parentNode.scrollHeight;
+    });
+  }
+
   function envoyer(texte, container) {
     texte = (texte || "").trim();
     if (!texte || state.enCours) return;
@@ -322,28 +331,92 @@
     });
     state.messages.push({ role: "user", text: texte });
     state.enCours = true;
+    state.streamText = "";
     renderAll(container);
 
     var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 45000) : null;
+    var reponseFinale = null;
+
+    function traiterJson(data) {
+      if (timer) clearTimeout(timer);
+      var rep = (data && (data.reponse || data.erreur)) || "Tu peux laisser ton nom et ton village juste ici !";
+      reponseFinale = rep;
+      state.messages.push({ role: "alma", text: rep });
+      if (data && data.proposer_formulaire && !state.leadEnvoye) {
+        state.formulaireOuvert = true;
+      }
+    }
 
     fetch(API_BASE + "/api/alma/accueil/", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: texte, historique: hist, page_origine: location.pathname }),
+      headers: { "Content-Type": "application/json", "Accept": "text/event-stream, application/json" },
+      body: JSON.stringify({ message: texte, historique: hist, page_origine: location.pathname, stream: true }),
       signal: ctrl ? ctrl.signal : undefined,
     })
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        if (timer) clearTimeout(timer);
-        var rep = (data && (data.reponse || data.erreur)) || "Tu peux laisser ton nom et ton village juste ici !";
-        state.messages.push({ role: "alma", text: rep });
-        if (data && data.proposer_formulaire && !state.leadEnvoye) {
-          state.formulaireOuvert = true;
+      .then(function (r) {
+        var ct = (r.headers && r.headers.get("content-type")) || "";
+        if (ct.indexOf("text/event-stream") === -1 || !r.body || !r.body.getReader) {
+          return r.json().then(traiterJson);
         }
+        var reader = r.body.getReader();
+        var decoder = new TextDecoder("utf-8");
+        var tampon = "";
+        var doneData = null;
+
+        function consommerBloc(bloc) {
+          var ev = "";
+          var dataLines = [];
+          bloc.split("\n").forEach(function (ligne) {
+            if (ligne.indexOf("event:") === 0) ev = ligne.slice(6).trim();
+            else if (ligne.indexOf("data:") === 0) dataLines.push(ligne.slice(5).trim());
+          });
+          if (!dataLines.length) return;
+          try {
+            var obj = JSON.parse(dataLines.join("\n"));
+            if (ev === "done") {
+              doneData = obj;
+            } else if (obj && typeof obj.delta === "string" && obj.delta) {
+              if (timer) { clearTimeout(timer); timer = null; }
+              state.streamText += obj.delta;
+              majBulleStream();
+            }
+          } catch (_) { /* ignore malformed chunk */ }
+        }
+
+        function lireSuite() {
+          return reader.read().then(function (res) {
+            if (res.value) {
+              tampon += decoder.decode(res.value, { stream: !res.done });
+              var sep;
+              while ((sep = tampon.indexOf("\n\n")) !== -1) {
+                consommerBloc(tampon.slice(0, sep));
+                tampon = tampon.slice(sep + 2);
+              }
+            }
+            if (res.done) {
+              if (tampon.trim()) consommerBloc(tampon);
+              if (doneData) {
+                traiterJson(doneData);
+              } else if (state.streamText.trim()) {
+                traiterJson({ ok: true, reponse: state.streamText.trim() });
+              } else {
+                throw new Error("Flux vide");
+              }
+              return;
+            }
+            return lireSuite();
+          });
+        }
+        return lireSuite();
       })
       .catch(function () {
         if (timer) clearTimeout(timer);
+        if (reponseFinale) return;
+        if (state.streamText && state.streamText.trim().length >= 20) {
+          state.messages.push({ role: "alma", text: state.streamText.trim() });
+          return;
+        }
         state.messages.push({
           role: "alma",
           text: "Mon moteur de discussion fait une courte pause. Tu peux déjà me laisser ton nom et ton village juste ici pour qu'on reste en lien.",
@@ -352,6 +425,7 @@
       })
       .finally(function () {
         state.enCours = false;
+        state.streamText = "";
         var actifs = document.querySelectorAll("[data-alma-body]");
         if (actifs.length) {
           actifs.forEach(function (el) { renderAll(el); });

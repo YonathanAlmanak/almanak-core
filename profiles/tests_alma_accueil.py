@@ -255,3 +255,33 @@ class AlmaAccueilTests(TestCase):
         # Une phrase déjà complète reste intacte
         complet = "Bienvenue au café du village ! Comment t'appelles-tu ?"
         self.assertEqual(_terminer_proprement(complet), complet)
+
+    @patch("profiles.alma_accueil._appel_ollama_stream")
+    def test_accueil_streaming_sse_mot_a_mot(self, mock_stream):
+        mock_stream.return_value = iter(["Bienvenue ", "au café ", "du village !"])
+        r = self.client.post(
+            "/api/alma/accueil/",
+            data=json.dumps({"message": "Quelle est la mission d'Almanak ?", "stream": True}),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("text/event-stream", r["Content-Type"])
+        self.assertEqual(r["X-Accel-Buffering"], "no")
+        self.assertEqual(r["Access-Control-Allow-Origin"], "*")
+        corps = b"".join(r.streaming_content).decode("utf-8")
+        self.assertIn("event: meta", corps)
+        self.assertIn('"delta":"Bienvenue "', corps)
+        self.assertIn("event: done", corps)
+        self.assertIn('"reponse":"Bienvenue au café du village !"', corps)
+
+    @patch("profiles.alma_accueil._appel_ollama_stream", side_effect=TimeoutError("slow"))
+    def test_accueil_streaming_sse_repli_gracieux(self, _mock_stream):
+        r = self.client.post(
+            "/api/alma/accueil/",
+            data=json.dumps({"message": "Bonjour", "stream": True}),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 200)
+        corps = b"".join(r.streaming_content).decode("utf-8")
+        self.assertIn("event: done", corps)
+        self.assertIn('"repli":true', corps)

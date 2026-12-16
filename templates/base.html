@@ -709,11 +709,16 @@
   window.ALMANAK_SESSION = {
     connecte: true,
     prenom: "{{ user.first_name|default:user.username|escapejs }}",
+    est_superadmin: {% if user.is_superuser or user_profile and user_profile.is_superadmin %}true{% else %}false{% endif %},
+    est_editeur: {% if user_profile and user_profile.is_editeur %}true{% else %}false{% endif %},
     liens: { almanak: "/profil/", micro_ouvert: "/questions/" }
   };
   {% endif %}
   </script>
-  <script src="{% static 'profiles/alma-orb.js' %}?v=20261211" defer></script>
+  <script src="{% static 'profiles/alma-orb.js' %}?v=20261216" defer></script>
+  {% if user.is_authenticated %}{% if user.is_superuser or user_profile and user_profile.is_superadmin or user_profile and user_profile.is_editeur %}
+  <script src="{% static 'profiles/revue-site.js' %}?v=20261216" defer></script>
+  {% endif %}{% endif %}
   <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

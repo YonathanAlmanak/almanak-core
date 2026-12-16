@@ -13,7 +13,7 @@ import urllib.error
 import urllib.request
 
 from django.core.cache import cache
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
@@ -104,6 +104,44 @@ def _appel_ollama(messages: list[dict]) -> str:
     with urllib.request.urlopen(req, timeout=ALMA_TIMEOUT) as resp:
         data = json.loads(resp.read().decode("utf-8", errors="replace"))
     return _terminer_proprement((data.get("message") or {}).get("content", ""))
+
+
+def _appel_ollama_stream(messages: list[dict]):
+    """Itère sur les fragments de texte retournés en streaming NDJSON par Ollama."""
+    payload = {
+        "model": os.environ.get("ALMA_ACCUEIL_MODEL", ALMA_MODEL),
+        "messages": messages,
+        "stream": True,
+        "options": {
+            "temperature": ALMA_TEMPERATURE,
+            "num_predict": ALMA_NUM_PREDICT,
+            "num_ctx": ALMA_NUM_CTX,
+            "num_thread": ALMA_NUM_THREAD,
+        },
+    }
+    url = os.environ.get("ALMA_OLLAMA_URL", OLLAMA_URL).rstrip("/") + "/api/chat"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=ALMA_TIMEOUT) as resp:
+        for ligne_brute in resp:
+            ligne = ligne_brute.decode("utf-8", errors="replace").strip()
+            if not ligne:
+                continue
+            paquet = json.loads(ligne)
+            morceau = (paquet.get("message") or {}).get("content") or ""
+            if morceau:
+                yield morceau
+            if paquet.get("done"):
+                break
+
+
+def _sse_event(data: dict, event: str = "") -> bytes:
+    prefixe = f"event: {event}\n" if event else ""
+    corps = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    return f"{prefixe}data: {corps}\n\n".encode("utf-8")
 
 
 def _prenom_utilisateur_connecte(request) -> str:
@@ -209,6 +247,68 @@ def api_alma_accueil(request):
         )
     )
 
+    msg_repli = (
+        "Bonjour ! Je suis Alma, l'accueil de Néovillage. "
+        "Mon moteur de conversation fait une courte pause, mais tu peux déjà laisser ton nom et ton village "
+        "juste ici pour rester en lien avec le réseau."
+        if not est_connecte
+        else "Bonjour ! Mon moteur de conversation fait une courte pause. Réessaie dans un instant ou écris à info@neovillage.org."
+    )
+
+    if bool(data.get("stream")) or "text/event-stream" in (request.META.get("HTTP_ACCEPT") or ""):
+        def _generer():
+            yield _sse_event(
+                {"ok": True, "sujets": sujets, "proposer_formulaire": proposer_formulaire},
+                event="meta",
+            )
+            morceaux: list[str] = []
+            try:
+                for morceau in _appel_ollama_stream(messages_llm):
+                    morceaux.append(morceau)
+                    yield _sse_event({"delta": morceau})
+                texte_final = _terminer_proprement("".join(morceaux))
+                if not texte_final:
+                    raise ValueError("Réponse vide du modèle")
+                yield _sse_event(
+                    {
+                        "ok": True,
+                        "repli": False,
+                        "reponse": texte_final,
+                        "proposer_formulaire": proposer_formulaire,
+                        "sujets": sujets,
+                    },
+                    event="done",
+                )
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
+                partiel = _terminer_proprement("".join(morceaux))
+                if len(partiel) >= 20:
+                    yield _sse_event(
+                        {
+                            "ok": True,
+                            "repli": False,
+                            "reponse": partiel,
+                            "proposer_formulaire": proposer_formulaire,
+                            "sujets": sujets,
+                        },
+                        event="done",
+                    )
+                else:
+                    yield _sse_event(
+                        {
+                            "ok": True,
+                            "repli": True,
+                            "reponse": msg_repli,
+                            "proposer_formulaire": not est_connecte,
+                            "sujets": sujets,
+                        },
+                        event="done",
+                    )
+
+        resp_sse = StreamingHttpResponse(_generer(), content_type="text/event-stream; charset=utf-8")
+        resp_sse["Cache-Control"] = "no-cache, no-transform"
+        resp_sse["X-Accel-Buffering"] = "no"
+        return _cors(resp_sse)
+
     try:
         reponse = _appel_ollama(messages_llm)
         if not reponse:
@@ -224,13 +324,7 @@ def api_alma_accueil(request):
         return _cors(JsonResponse({
             "ok": True,
             "repli": True,
-            "reponse": (
-                "Bonjour ! Je suis Alma, l'accueil de Néovillage. "
-                "Mon moteur de conversation fait une courte pause, mais tu peux déjà laisser ton nom et ton village "
-                "juste ici pour rester en lien avec le réseau."
-                if not est_connecte
-                else "Bonjour ! Mon moteur de conversation fait une courte pause. Réessaie dans un instant ou écris à info@neovillage.org."
-            ),
+            "reponse": msg_repli,
             "proposer_formulaire": not est_connecte,
             "sujets": sujets,
         }))

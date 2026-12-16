@@ -66,3 +66,66 @@ class NouvelleMunicipale(models.Model):
 
     def __str__(self):
         return f"{self.titre} ({self.emetteur})"
+
+
+class CommentaireSite(models.Model):
+    """Annotation en temps réel posée par un éditeur/superadmin sur neovillage.org ou almanak.neovillage.org.
+
+    Permet de naviguer le site en direct, cliquer sur n'importe quel élément ou section,
+    et consigner une remarque (texte ou dictée vocale) directement exploitable comme retouche
+    #siteneovillage par Yonathan, Alma et Claude.
+    """
+
+    DESIGN = "design"
+    TEXTE = "texte"
+    BUG = "bug"
+    IDEE = "idee"
+    RETIRER = "retirer"
+    CATEGORIES = [
+        (DESIGN, "Design"),
+        (TEXTE, "Texte"),
+        (BUG, "Bug"),
+        (IDEE, "Idée"),
+        (RETIRER, "À retirer"),
+    ]
+
+    OUVERT = "ouvert"
+    RESOLU = "resolu"
+    ARCHIVE = "archive"
+    STATUTS = [
+        (OUVERT, "Ouvert"),
+        (RESOLU, "Résolu"),
+        (ARCHIVE, "Archivé"),
+    ]
+
+    auteur = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="commentaires_site",
+    )
+    domaine = models.CharField(max_length=120, default="neovillage.org", db_index=True)
+    chemin = models.CharField(max_length=300, default="/", db_index=True)
+    selecteur = models.CharField(max_length=300, blank=True, default="")
+    extrait = models.CharField(max_length=240, blank=True, default="")
+    viewport = models.CharField(max_length=64, blank=True, default="")
+    categorie = models.CharField(max_length=24, choices=CATEGORIES, default=IDEE)
+    texte = models.TextField(max_length=2000)
+    statut = models.CharField(max_length=16, choices=STATUTS, default=OUVERT, db_index=True)
+    resolu_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="commentaires_site_resolus",
+    )
+    resolu_le = models.DateTimeField(null=True, blank=True)
+    cree_le = models.DateTimeField(auto_now_add=True)
+    modifie_le = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-cree_le"]
+        verbose_name = "commentaire de revue du site"
+        verbose_name_plural = "commentaires de revue du site"
+
+    def __str__(self):
+        return f"[{self.get_categorie_display()}] {self.domaine}{self.chemin} — {self.texte[:60]}"
