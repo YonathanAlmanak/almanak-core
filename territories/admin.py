@@ -1,6 +1,14 @@
 from django.contrib import admin
 
-from .models import CommentaireSite, ContenuVeille, NouvelleMunicipale, SourceVeille
+from .models import (
+    CommentaireMur,
+    CommentaireSite,
+    ContenuVeille,
+    NouvelleMunicipale,
+    PublicationMur,
+    ResonanceMur,
+    SourceVeille,
+)
 
 
 @admin.register(NouvelleMunicipale)
@@ -32,3 +40,22 @@ class ContenuVeilleAdmin(admin.ModelAdmin):
     list_filter = ("etat", "plateforme", "type", "statut_source")
     search_fields = ("titre", "signature", "lien", "youtube_id")
     readonly_fields = ("cree_le", "modifie_le")
+
+
+@admin.register(PublicationMur)
+class PublicationMurAdmin(admin.ModelAdmin):
+    list_display = ("id", "type", "auteur", "visible_page_publique", "propose_neovillage", "statut_editorial", "cree_le")
+    list_filter = ("type", "visible_page_publique", "propose_neovillage", "statut_editorial", "theme")
+    search_fields = ("titre", "texte", "titre_lien", "lien", "auteur__username")
+    readonly_fields = ("cree_le", "modifie_le", "approuve_le")
+
+
+@admin.register(CommentaireMur)
+class CommentaireMurAdmin(admin.ModelAdmin):
+    list_display = ("id", "publication", "auteur", "cree_le")
+    search_fields = ("texte", "auteur__username")
+
+
+@admin.register(ResonanceMur)
+class ResonanceMurAdmin(admin.ModelAdmin):
+    list_display = ("id", "publication", "auteur", "cree_le")

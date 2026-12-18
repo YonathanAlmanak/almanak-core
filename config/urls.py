@@ -70,6 +70,16 @@ from territories.sources_views import (
     super_admin_sources,
     super_admin_sources_sync_tout,
 )
+from territories.mur_views import (
+    mur_commentaire_supprimer,
+    mur_commenter,
+    mur_media,
+    mur_pionniers,
+    mur_publication_action,
+    mur_publier,
+    mur_reagir,
+    super_admin_mur_action,
+)
 from profiles.super_admin import (
     tableau_comptes,
     detail_membre,
@@ -617,6 +627,15 @@ urlpatterns = [
     path("connexion/mot-de-passe-change/", MotDePasseChangeView.as_view(), name="mdp_termine"),
     path("deconnexion/", DeconnexionView.as_view(), name="deconnexion"),
     path("profil/", profil, name="profil"),
+    path("atelier/", profil, name="atelier"),
+    # Le Mur interne des pionniers parrainés (V1 Mon Almanak)
+    path("mur/", mur_pionniers, name="mur"),
+    path("mur/publier/", mur_publier, name="mur_publier"),
+    path("mur/<int:pk>/reagir/", mur_reagir, name="mur_reagir"),
+    path("mur/<int:pk>/commenter/", mur_commenter, name="mur_commenter"),
+    path("mur/commentaire/<int:pk>/supprimer/", mur_commentaire_supprimer, name="mur_commentaire_supprimer"),
+    path("mur/<int:pk>/action/", mur_publication_action, name="mur_publication_action"),
+    path("mur/media/<int:pk>/", mur_media, name="mur_media"),
     path("onboarding/", onboarding, name="onboarding"),
     path("pionniers/", pionniers, name="pionniers"),
     path("mixer/", mixer, name="mixer"),
@@ -686,6 +705,7 @@ urlpatterns = [
     path("super-admin/sources/synchroniser-tout/", super_admin_sources_sync_tout, name="super_admin_sources_sync_tout"),
     path("super-admin/sources/<int:pk>/action/", super_admin_source_action, name="super_admin_source_action"),
     path("super-admin/sources/contenu/<int:pk>/action/", super_admin_contenu_action, name="super_admin_contenu_action"),
+    path("super-admin/sources/mur/<int:pk>/action/", super_admin_mur_action, name="super_admin_mur_action"),
     path("api/catalogue/", api_catalogue, name="api_catalogue"),
 
     path("api/evenements/", api_evenements),

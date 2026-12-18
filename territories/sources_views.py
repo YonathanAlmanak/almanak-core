@@ -15,7 +15,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from profiles.super_admin import _contexte_commun, journaliser_action_admin, superadmin_requis
 
-from .models import ContenuVeille, SourceVeille
+from .models import ContenuVeille, PublicationMur, SourceVeille
 from .veille_sources import (
     ErreurUrlInterdite,
     PLATEFORMES_VALIDES,
@@ -61,10 +61,18 @@ def super_admin_sources(request):
         .select_related("source")
         .order_by("-date_publication", "-cree_le")[:24]
     )
+    mur_a_approuver = list(
+        PublicationMur.objects.filter(
+            propose_neovillage=True, statut_editorial=PublicationMur.EN_ATTENTE
+        )
+        .select_related("auteur", "auteur__profile")
+        .order_by("-cree_le")[:25]
+    )
 
     ctx.update({
         "sources": sources,
         "en_attente": en_attente,
+        "mur_a_approuver": mur_a_approuver,
         "recents_publies": recents_publies,
         "nb_sources_actives": sum(1 for s in sources if s.actif),
         "nb_total_publies": ContenuVeille.objects.filter(etat=ContenuVeille.PUBLIE, source__actif=True).count(),
@@ -315,6 +323,43 @@ def api_catalogue(request):
         if c.audio_url:
             entree["audio"] = c.audio_url
         sortie.append(entree)
+
+    # Inclut les publications de pionniers du Mur explicitement proposées ET approuvées pour neovillage.org
+    base_url = request.build_absolute_uri("/").rstrip("/")
+    mur_publies = (
+        PublicationMur.objects.filter(
+            propose_neovillage=True,
+            statut_editorial=PublicationMur.PUBLIE_SITE,
+        )
+        .select_related("auteur", "auteur__profile")
+        .order_by("-cree_le")[:30]
+    )
+    for p in mur_publies:
+        prof = getattr(p.auteur, "profile", None)
+        nom = (prof.nom_artiste if prof and prof.nom_artiste else (p.auteur.first_name or p.auteur.username)).strip()
+        village = (prof.village.strip() if prof and prof.village else "")
+        sig = f"{nom} @ {village}" if village else nom
+        img = (
+            f"{base_url}/mur/media/{p.pk}/"
+            if p.image_relatif
+            else (p.image_lien or (f"https://img.youtube.com/vi/{p.youtube_id}/hqdefault.jpg" if p.youtube_id else None))
+        )
+        lien = p.lien or f"{base_url}/p/{p.auteur.username}/#pub-{p.pk}"
+        sortie.append({
+            "source": "youtube" if p.youtube_id else "neovillage",
+            "type": "entrevue" if p.type == PublicationMur.MICRO_OUVERT else "texte",
+            "statut": "original",
+            "titre": p.titre_affiche(),
+            "date": p.cree_le.strftime("%Y-%m-%d"),
+            "resume": (p.texte or "")[:240],
+            "lien": lien,
+            "image": img,
+            "youtube": p.youtube_id or None,
+            "signature": sig,
+            "themes": [p.theme] if p.theme else ["villages"],
+        })
+
+    sortie.sort(key=lambda x: str(x.get("date") or ""), reverse=True)
 
     sources_publiques = [
         {

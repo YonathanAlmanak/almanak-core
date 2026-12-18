@@ -103,6 +103,8 @@ def api_session(request):
     base = request.build_absolute_uri("/").rstrip("/")
     liens = {
         "almanak": f"{base}/profil/",
+        "mur": f"{base}/mur/",
+        "atelier": f"{base}/atelier/",
         "micro_ouvert": f"{base}/questions/",
         "invites": f"{base}/inviter/",
         "notifications": f"{base}/notifications/",

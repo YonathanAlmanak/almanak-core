@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Le Mur des pionniers — NeoVillage{% endblock %}
+
+{% block content %}
+<div style="max-width:620px;margin:1.5rem auto 3rem;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:1.6rem;display:grid;gap:1rem;">
+  <div style="font-size:.76rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);">Espace de confiance · Parrainage</div>
+  <h1 style="margin:0;font-family:'Fraunces',Georgia,serif;font-size:1.55rem;line-height:1.2;">Le Mur interne est réservé aux pionniers parrainés</h1>
+  <p style="margin:0;color:var(--ink-soft);line-height:1.6;">
+    Pour préserver un espace d'échange vivant, calme et humain, l'accès au Mur interne s'ouvre dès qu'un pionnier du réseau te parraine (<em>vouch</em>).
+  </p>
+  <p style="margin:0;color:var(--ink-soft);line-height:1.6;">
+    En attendant, tu peux déjà faire entendre ta voix au <strong>Micro Ouvert</strong>, échanger sur <strong>Le Parvis</strong>, compléter ton <strong>Profil</strong> ou ouvrir ton <strong>Atelier</strong>.
+  </p>
+  <div style="display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.35rem;">
+    <a href="/questions/" style="display:inline-flex;align-items:center;min-height:42px;padding:0 1.15rem;border-radius:999px;background:var(--accent);color:#fff;font-weight:600;text-decoration:none;">🎙️ Micro Ouvert</a>
+    <a href="/parvis/" style="display:inline-flex;align-items:center;min-height:42px;padding:0 1.15rem;border-radius:999px;border:1.5px solid var(--line);color:var(--ink);font-weight:600;text-decoration:none;">💬 Le Parvis</a>
+    <a href="/p/{{ user.username }}/" style="display:inline-flex;align-items:center;min-height:42px;padding:0 1.15rem;border-radius:999px;border:1.5px solid var(--line);color:var(--ink);font-weight:600;text-decoration:none;">👤 Mon Profil</a>
+    <a href="/atelier/" style="display:inline-flex;align-items:center;min-height:42px;padding:0 1.15rem;border-radius:999px;border:1.5px solid var(--line);color:var(--ink-soft);font-weight:600;text-decoration:none;">🧰 Mon atelier</a>
+  </div>
+</div>
+{% endblock %}

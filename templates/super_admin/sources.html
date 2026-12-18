@@ -122,6 +122,46 @@
   </form>
 </section>
 
+{% if mur_a_approuver %}
+<section class="sa-carte" style="border-color:var(--accent);">
+  <h2>🌿 Publications de pionniers proposées pour neovillage.org ({{ mur_a_approuver|length }})</h2>
+  <div class="src-grid">
+    {% for p in mur_a_approuver %}
+    <div class="src-item">
+      {% if p.image_relatif %}
+        <img src="/mur/media/{{ p.pk }}/" alt="" class="src-thumb" loading="lazy">
+      {% elif p.image_lien %}
+        <img src="{{ p.image_lien }}" alt="" class="src-thumb" loading="lazy">
+      {% else %}
+        <div class="src-thumb"></div>
+      {% endif %}
+      <div class="src-grid" style="gap:.35rem;">
+        <div class="src-nom" style="font-size:.98rem;">{{ p.titre_affiche }}</div>
+        <div class="src-meta">
+          <span>{{ p.auteur.first_name|default:p.auteur.username }}</span>
+          <span>· {{ p.cree_le|date:"d/m/Y H:i" }}</span>
+          <span class="sa-pastille sa-pastille--neutre">{{ p.get_type_display }}</span>
+          {% if p.theme %}<span class="sa-pastille sa-pastille--attente_c1">#{{ p.theme }}</span>{% endif %}
+        </div>
+        {% if p.texte %}<p style="margin:0;font-size:.82rem;color:var(--ink-soft);">{{ p.texte|truncatechars:200 }}</p>{% endif %}
+        {% if p.lien %}<div class="src-url"><a href="{{ p.lien }}" target="_blank" rel="noopener">{{ p.lien }}</a></div>{% endif %}
+        <div class="src-actions" style="margin-top:.2rem;">
+          <form method="post" action="/super-admin/sources/mur/{{ p.pk }}/action/">
+            {% csrf_token %}<input type="hidden" name="action" value="publier_site">
+            <button type="submit" class="src-mini-btn src-mini-btn--ok">✓ Publier sur neovillage.org</button>
+          </form>
+          <form method="post" action="/super-admin/sources/mur/{{ p.pk }}/action/">
+            {% csrf_token %}<input type="hidden" name="action" value="ecarter">
+            <button type="submit" class="src-mini-btn src-mini-btn--danger">✕ Écarter</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 {% if en_attente %}
 <section class="sa-carte" style="border-color:#d9931a;">
   <h2>⏳ Nouveaux contenus à approuver ({{ en_attente|length }})</h2>

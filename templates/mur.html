@@ -1,0 +1,421 @@
+{% extends "base.html" %}
+{% block title %}Le Mur — Mon Almanak · NeoVillage{% endblock %}
+
+{% block extra_head %}
+<style>
+  .mur-wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 1.15rem; padding-bottom: 3rem; }
+  .mur-card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    padding: 1.05rem 1.15rem; display: grid; gap: .75rem;
+  }
+  .mur-composer-tabs { display: flex; flex-wrap: wrap; gap: .45rem; }
+  .mur-tab-btn {
+    display: inline-flex; align-items: center; gap: .4rem; min-height: 40px; padding: 0 .95rem;
+    border-radius: 999px; border: 1.5px solid var(--line); background: var(--bg);
+    color: var(--ink); font: 600 .85rem/1 "Work Sans", sans-serif; cursor: pointer;
+  }
+  .mur-tab-btn[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .mur-input, .mur-textarea, .mur-select {
+    width: 100%; padding: .65rem .85rem; border-radius: 12px; border: 1.5px solid var(--line);
+    background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; box-sizing: border-box;
+  }
+  .mur-textarea { min-height: 92px; resize: vertical; line-height: 1.5; }
+  .mur-row { display: flex; flex-wrap: wrap; gap: .55rem .8rem; align-items: center; justify-content: space-between; }
+  .mur-chip {
+    display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .72rem;
+    border-radius: 999px; border: 1px solid var(--line); background: var(--bg);
+    font-size: .82rem; color: var(--ink); cursor: pointer;
+  }
+  .mur-chip input { accent-color: var(--accent); margin: 0; }
+  .mur-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+    min-height: 42px; padding: 0 1.2rem; border-radius: 999px; border: 0;
+    background: var(--accent); color: #fff; font: 600 .88rem/1 "Work Sans", sans-serif;
+    cursor: pointer; text-decoration: none;
+  }
+  .mur-btn--soft { background: var(--bg); color: var(--ink); border: 1.5px solid var(--line); }
+  .mur-btn--mini { min-height: 34px; padding: 0 .8rem; font-size: .8rem; }
+
+  .mur-qdj-strip {
+    background: linear-gradient(135deg, #2d3d2f 0%, #3a4f3d 100%); color: #f6f2e8;
+    border-radius: 14px; padding: .9rem 1.1rem; display: flex; flex-wrap: wrap;
+    gap: .65rem 1rem; align-items: center; justify-content: space-between;
+  }
+  .mur-qdj-strip strong { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .09em; color: var(--logo-or); }
+  .mur-qdj-strip p { margin: .15rem 0 0; font-family: "Fraunces", Georgia, serif; font-size: 1.05rem; }
+
+  .mur-filtres { display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .15rem; scrollbar-width: none; }
+  .mur-filtres::-webkit-scrollbar { display: none; }
+  .mur-filtre {
+    flex: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 .9rem;
+    border-radius: 999px; border: 1px solid var(--line); background: var(--surface);
+    color: var(--ink-soft); font-size: .83rem; font-weight: 600; text-decoration: none;
+  }
+  .mur-filtre.actif { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+
+  .mur-post-head { display: flex; gap: .7rem; align-items: center; justify-content: space-between; }
+  .mur-auteur { display: flex; gap: .65rem; align-items: center; min-width: 0; text-decoration: none; color: inherit; }
+  .mur-avatar {
+    width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none;
+    background: var(--accent); color: #fff; display: grid; place-items: center;
+    font-weight: 700; font-size: .95rem;
+  }
+  .mur-auteur-nom { font-weight: 600; font-size: .95rem; color: var(--ink); }
+  .mur-auteur-meta { font-size: .78rem; color: var(--ink-soft); }
+  .mur-badges { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+  .mur-badge {
+    font-size: .71rem; font-weight: 600; padding: .18rem .55rem; border-radius: 999px;
+    background: var(--bg); border: 1px solid var(--line); color: var(--ink-soft);
+  }
+  .mur-badge--pub { background: #e3f3e8; border-color: #9ecfae; color: #1b5630; }
+  .mur-badge--site { background: #fdf1d6; border-color: #e4c173; color: #754e00; }
+
+  .mur-titre { margin: 0; font-family: "Fraunces", Georgia, serif; font-size: 1.2rem; line-height: 1.25; }
+  .mur-texte { margin: 0; font-size: .96rem; line-height: 1.55; white-space: pre-line; color: var(--ink); }
+  .mur-photo { width: 100%; max-height: 460px; object-fit: cover; border-radius: 12px; background: var(--bg); }
+  .mur-lien-carte {
+    display: grid; grid-template-columns: 140px 1fr; gap: .8rem; align-items: center;
+    border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg);
+    text-decoration: none; color: inherit;
+  }
+  .mur-lien-carte--sans-img { grid-template-columns: 1fr; padding: .75rem .9rem; }
+  .mur-lien-thumb { width: 140px; height: 92px; object-fit: cover; display: block; background: var(--line); }
+  .mur-lien-corps { padding: .6rem .8rem .6rem 0; min-width: 0; }
+  .mur-lien-carte--sans-img .mur-lien-corps { padding: 0; }
+  .mur-lien-titre { font-weight: 600; font-size: .92rem; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .mur-lien-url { font-size: .76rem; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: .2rem; }
+  @media (max-width: 520px) { .mur-lien-carte { grid-template-columns: 1fr; } .mur-lien-thumb { width: 100%; height: 170px; } .mur-lien-corps { padding: 0 .8rem .75rem; } }
+
+  .mur-media-qdj video, .mur-media-qdj audio { width: 100%; border-radius: 12px; background: #14110e; max-height: 420px; }
+  .mur-barre-actions {
+    display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between;
+    padding-top: .55rem; border-top: 1px solid var(--line);
+  }
+  .mur-res-btn {
+    display: inline-flex; align-items: center; gap: .38rem; min-height: 36px; padding: 0 .85rem;
+    border-radius: 999px; border: 1.2px solid var(--line); background: var(--bg); color: var(--ink);
+    font: 600 .83rem/1 "Work Sans", sans-serif; cursor: pointer;
+  }
+  .mur-res-btn.actif { background: #e8f3eb; border-color: var(--accent); color: var(--accent); }
+  .mur-res-txt { font-size: .81rem; color: var(--ink-soft); font-style: italic; }
+
+  .mur-comments { display: grid; gap: .5rem; padding-top: .45rem; border-top: 1px dashed var(--line); }
+  .mur-comment {
+    background: var(--bg); border-radius: 10px; padding: .5rem .75rem; font-size: .88rem;
+    display: flex; gap: .5rem; justify-content: space-between; align-items: flex-start;
+  }
+  .mur-comment strong { font-size: .84rem; color: var(--ink); }
+  .mur-comment p { margin: .15rem 0 0; line-height: 1.4; white-space: pre-line; }
+  .mur-comment-form { display: flex; gap: .45rem; }
+  .mur-comment-form input { flex: 1; min-height: 38px; padding: .4rem .75rem; border-radius: 999px; border: 1.2px solid var(--line); background: var(--bg); color: var(--ink); font-size: 15px; }
+
+  .mur-gerer summary { cursor: pointer; font-size: .8rem; color: var(--ink-soft); list-style: none; }
+  .mur-gerer-menu { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
+  .mur-panneau-cache { display: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mur-wrap">
+
+  {% if question_active %}
+  <div class="mur-qdj-strip">
+    <div style="min-width:0;flex:1;">
+      <strong>🎙️ Micro Ouvert · Question de la semaine</strong>
+      <p>« {{ question_active.texte }} »</p>
+    </div>
+    <a href="/questions/repondre/?q={{ question_active.slug }}" class="mur-btn" style="background:var(--logo-or);color:#1a120c;">Répondre en 1 min →</a>
+  </div>
+  {% endif %}
+
+  <!-- ══ BOÎTE PUBLIER ══ -->
+  <section class="mur-card" aria-label="Publier sur le Mur des pionniers">
+    <div class="mur-row">
+      <div class="mur-composer-tabs" role="tablist">
+        <button type="button" class="mur-tab-btn" role="tab" aria-selected="true" data-mur-tab="texte">📝 Texte</button>
+        <button type="button" class="mur-tab-btn" role="tab" aria-selected="false" data-mur-tab="republication">🔗 Republication</button>
+        <button type="button" class="mur-tab-btn" role="tab" aria-selected="false" data-mur-tab="micro_ouvert">🎬 Vidéo / Micro Ouvert</button>
+      </div>
+      <a href="/atelier/" style="font-size:.82rem;color:var(--ink-soft);text-decoration:none;">Mon atelier →</a>
+    </div>
+
+    <form method="post" action="/mur/publier/" enctype="multipart/form-data" style="display:grid;gap:.7rem;">
+      {% csrf_token %}
+      <input type="hidden" name="type" id="mur-type-input" value="texte">
+
+      <!-- Onglet Republication : URL -->
+      <div id="mur-champ-lien" class="mur-panneau-cache">
+        <input type="url" name="lien" class="mur-input" placeholder="Colle un lien YouTube, Substack, podcast ou article…">
+      </div>
+
+      <!-- Onglet Vidéo / Micro Ouvert -->
+      <div id="mur-champ-micro" class="mur-panneau-cache" style="display:none;gap:.55rem;">
+        <div style="display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;justify-content:space-between;padding:.65rem .8rem;border-radius:12px;background:var(--bg);border:1px dashed var(--line);">
+          <span style="font-size:.86rem;color:var(--ink-soft);">Enregistre une nouvelle capsule vidéo ou vocale (1 min) :</span>
+          <a href="/questions/repondre/" class="mur-btn mur-btn--mini">⏺ Ouvrir le Micro Ouvert →</a>
+        </div>
+        {% if mes_capsules %}
+        <select name="reponse_qdj_id" class="mur-select">
+          <option value="">— Ou relayer une de mes capsules déjà enregistrées —</option>
+          {% for cap in mes_capsules %}
+          <option value="{{ cap.pk }}">{{ cap.created|date:"d/m/Y" }} · {{ cap.question_texte|default:"Micro Ouvert"|truncatechars:70 }}</option>
+          {% endfor %}
+        </select>
+        {% endif %}
+      </div>
+
+      <input type="text" name="titre" class="mur-input" placeholder="Titre (facultatif)" maxlength="180">
+      <textarea name="texte" id="mur-texte-input" class="mur-textarea" placeholder="Partage une pensée, une nouvelle du village ou ce qui t'anime avec les pionniers…"></textarea>
+
+      <div class="mur-row">
+        <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;">
+          <label class="mur-chip" id="mur-champ-photo">
+            <span>📷 Photo</span>
+            <input type="file" name="photo" accept="image/*" style="display:none;" onchange="document.getElementById('mur-photo-nom').textContent = this.files[0] ? this.files[0].name : '';">
+          </label>
+          <span id="mur-photo-nom" style="font-size:.78rem;color:var(--ink-soft);"></span>
+          <select name="theme" class="mur-select" style="width:auto;min-height:36px;padding:.3rem .65rem;font-size:.83rem;">
+            <option value="">Thème (facultatif)</option>
+            {% for code, lib in themes_choix %}
+            <option value="{{ code }}">{{ lib }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="mur-row" style="padding-top:.35rem;border-top:1px dashed var(--line);">
+        <div style="display:flex;flex-wrap:wrap;gap:.45rem;">
+          <label class="mur-chip" title="Par défaut, ta publication reste interne entre pionniers parrainés">
+            <input type="checkbox" name="visible_page_publique" value="1">
+            <span>Visible sur ma page publique</span>
+          </label>
+          <label class="mur-chip" title="Soumet cette publication à la rédaction pour les carrousels publics de neovillage.org">
+            <input type="checkbox" name="propose_neovillage" value="1">
+            <span>Proposer à neovillage.org</span>
+          </label>
+        </div>
+        <button type="submit" class="mur-btn">Publier sur le Mur</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ══ FILTRES DU MUR ══ -->
+  <nav class="mur-filtres" aria-label="Filtrer le Mur">
+    <a href="/mur/" class="mur-filtre {% if filtre == 'tous' %}actif{% endif %}">Tout le Mur</a>
+    <a href="/mur/?filtre=texte" class="mur-filtre {% if filtre == 'texte' %}actif{% endif %}">📝 Textes</a>
+    <a href="/mur/?filtre=republication" class="mur-filtre {% if filtre == 'republication' %}actif{% endif %}">🔗 Republications</a>
+    <a href="/mur/?filtre=micro_ouvert" class="mur-filtre {% if filtre == 'micro_ouvert' %}actif{% endif %}">🎬 Micro Ouvert</a>
+    <a href="/mur/?filtre=mes" class="mur-filtre {% if filtre == 'mes' %}actif{% endif %}">Mes publications</a>
+  </nav>
+
+  <!-- ══ FIL CHRONOLOGIQUE ══ -->
+  {% if not entrees_fil %}
+  <section class="mur-card" style="text-align:center;padding:2rem 1.2rem;">
+    <p style="margin:0;color:var(--ink-soft);">Le Mur des pionniers attend sa première publication. Partage une réflexion, un lien ou une capsule ci-dessus !</p>
+  </section>
+  {% endif %}
+
+  {% for entree in entrees_fil %}
+    {% if entree.kind == 'publication' %}
+      {% with p=entree.pub %}
+      <article class="mur-card" id="pub-{{ p.pk }}">
+        <div class="mur-post-head">
+          <a href="/p/{{ p.auteur.username }}/" class="mur-auteur">
+            {% if entree.auteur_photo %}
+              <img src="{{ entree.auteur_photo }}" alt="" class="mur-avatar">
+            {% else %}
+              <span class="mur-avatar">{{ entree.auteur_nom|slice:":1"|upper }}</span>
+            {% endif %}
+            <div>
+              <div class="mur-auteur-nom">{{ entree.auteur_nom }}</div>
+              <div class="mur-auteur-meta">{% if entree.auteur_village %}{{ entree.auteur_village }} · {% endif %}{{ p.cree_le|date:"j F Y, H:i" }}</div>
+            </div>
+          </a>
+          <div class="mur-badges">
+            <span class="mur-badge">{{ p.get_type_display }}</span>
+            {% if p.statut_editorial == 'publie_site' %}
+              <span class="mur-badge mur-badge--site">Sur neovillage.org</span>
+            {% elif p.propose_neovillage %}
+              <span class="mur-badge mur-badge--site">Proposé au site</span>
+            {% endif %}
+            {% if p.visible_page_publique %}
+              <span class="mur-badge mur-badge--pub">Page publique</span>
+            {% else %}
+              <span class="mur-badge">Interne</span>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if p.titre %}<h2 class="mur-titre">{{ p.titre }}</h2>{% endif %}
+        {% if p.texte %}<p class="mur-texte">{{ p.texte }}</p>{% endif %}
+
+        {% if p.image_relatif %}
+          <img src="/mur/media/{{ p.pk }}/" alt="" class="mur-photo" loading="lazy">
+        {% endif %}
+
+        {% if p.lien %}
+          <a href="{{ p.lien }}" target="_blank" rel="noopener" class="mur-lien-carte {% if not p.image_lien %}mur-lien-carte--sans-img{% endif %}">
+            {% if p.image_lien %}<img src="{{ p.image_lien }}" alt="" class="mur-lien-thumb" loading="lazy">{% endif %}
+            <div class="mur-lien-corps">
+              <div class="mur-lien-titre">{{ p.titre_lien|default:p.lien }}</div>
+              <div class="mur-lien-url">{{ p.lien }}</div>
+            </div>
+          </a>
+        {% endif %}
+
+        {% if p.reponse_qdj %}
+          <div class="mur-media-qdj">
+            {% if p.reponse_qdj.video %}
+              <video controls preload="metadata" playsinline {% if p.reponse_qdj.thumbnail %}poster="{{ p.reponse_qdj.thumbnail.url }}"{% endif %} src="{{ p.reponse_qdj.video.url }}"></video>
+            {% elif p.reponse_qdj.audio %}
+              <audio controls preload="metadata" src="{{ p.reponse_qdj.audio.url }}"></audio>
+            {% elif p.reponse_qdj.corps %}
+              <blockquote style="margin:0;padding:.7rem .9rem;border-left:3px solid var(--accent);background:var(--bg);border-radius:8px;">{{ p.reponse_qdj.corps }}</blockquote>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        <div class="mur-barre-actions">
+          <div style="display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;">
+            <button type="button" class="mur-res-btn {% if entree.moi_resonne %}actif{% endif %}" data-reagir-url="/mur/{{ p.pk }}/reagir/" data-pub-id="{{ p.pk }}">
+              ✦ Résonance
+            </button>
+            <span class="mur-res-txt" id="res-txt-{{ p.pk }}">{{ entree.texte_resonance }}</span>
+          </div>
+
+          {% if entree.est_moi or user.is_superuser %}
+          <details class="mur-gerer">
+            <summary>⚙ Visibilité</summary>
+            <div class="mur-gerer-menu">
+              <form method="post" action="/mur/{{ p.pk }}/action/">
+                {% csrf_token %}<input type="hidden" name="action" value="bascule_public">
+                <button type="submit" class="mur-btn mur-btn--soft mur-btn--mini">{% if p.visible_page_publique %}Retirer de ma page publique{% else %}Afficher sur ma page publique{% endif %}</button>
+              </form>
+              <form method="post" action="/mur/{{ p.pk }}/action/">
+                {% csrf_token %}<input type="hidden" name="action" value="bascule_site">
+                <button type="submit" class="mur-btn mur-btn--soft mur-btn--mini">{% if p.propose_neovillage %}Retirer de neovillage.org{% else %}Proposer à neovillage.org{% endif %}</button>
+              </form>
+              <form method="post" action="/mur/{{ p.pk }}/action/" onsubmit="return confirm('Supprimer cette publication ?');">
+                {% csrf_token %}<input type="hidden" name="action" value="supprimer">
+                <button type="submit" class="mur-btn mur-btn--soft mur-btn--mini" style="color:#8b1e1e;border-color:#d89c9c;">Supprimer</button>
+              </form>
+            </div>
+          </details>
+          {% endif %}
+        </div>
+
+        <div class="mur-comments">
+          {% for c in entree.commentaires %}
+          <div class="mur-comment">
+            <div>
+              <strong><a href="/p/{{ c.auteur_username }}/" style="color:inherit;text-decoration:none;">{{ c.auteur_nom }}</a></strong>
+              <span style="font-size:.74rem;color:var(--ink-soft);"> · {{ c.cree_le|date:"d/m H:i" }}</span>
+              <p>{{ c.texte }}</p>
+            </div>
+            {% if c.peut_supprimer %}
+            <form method="post" action="/mur/commentaire/{{ c.id }}/supprimer/">
+              {% csrf_token %}
+              <button type="submit" aria-label="Supprimer" style="border:0;background:transparent;color:var(--ink-soft);cursor:pointer;font-size:.85rem;">✕</button>
+            </form>
+            {% endif %}
+          </div>
+          {% endfor %}
+
+          <form method="post" action="/mur/{{ p.pk }}/commenter/" class="mur-comment-form">
+            {% csrf_token %}
+            <input type="text" name="texte" maxlength="600" placeholder="Ajouter un court commentaire…" required>
+            <button type="submit" class="mur-btn mur-btn--soft mur-btn--mini">Envoyer</button>
+          </form>
+        </div>
+      </article>
+      {% endwith %}
+    {% else %}
+      {% with r=entree.rep %}
+      <article class="mur-card">
+        <div class="mur-post-head">
+          <a href="/p/{{ r.user.username }}/" class="mur-auteur">
+            {% if entree.auteur_photo %}
+              <img src="{{ entree.auteur_photo }}" alt="" class="mur-avatar">
+            {% else %}
+              <span class="mur-avatar">{{ entree.auteur_nom|slice:":1"|upper }}</span>
+            {% endif %}
+            <div>
+              <div class="mur-auteur-nom">{{ entree.auteur_nom }}</div>
+              <div class="mur-auteur-meta">{% if entree.auteur_village %}{{ entree.auteur_village }} · {% endif %}{{ r.created|date:"j F Y" }}</div>
+            </div>
+          </a>
+          <div class="mur-badges">
+            <span class="mur-badge mur-badge--site">🎙️ Micro Ouvert</span>
+          </div>
+        </div>
+        {% if r.question_texte %}<h2 class="mur-titre">« {{ r.question_texte }} »</h2>{% endif %}
+        <div class="mur-media-qdj">
+          {% if r.video %}
+            <video controls preload="metadata" playsinline {% if r.thumbnail %}poster="{{ r.thumbnail.url }}"{% endif %} src="{{ r.video.url }}"></video>
+          {% elif r.audio %}
+            <audio controls preload="metadata" src="{{ r.audio.url }}"></audio>
+          {% endif %}
+        </div>
+        {% if r.corps %}<p class="mur-texte">{{ r.corps }}</p>{% elif r.citation %}<p class="mur-texte">« {{ r.citation }} »</p>{% endif %}
+        <div class="mur-barre-actions">
+          <a href="/questions/" style="font-size:.84rem;color:var(--accent);font-weight:600;text-decoration:none;">Voir dans le Micro Ouvert →</a>
+          <a href="/questions/repondre/" style="font-size:.84rem;color:var(--ink-soft);text-decoration:none;">Répondre à mon tour →</a>
+        </div>
+      </article>
+      {% endwith %}
+    {% endif %}
+  {% endfor %}
+
+</div>
+
+<script>
+(function () {
+  var tabs = document.querySelectorAll('[data-mur-tab]');
+  var typeInput = document.getElementById('mur-type-input');
+  var champLien = document.getElementById('mur-champ-lien');
+  var champMicro = document.getElementById('mur-champ-micro');
+  var champPhoto = document.getElementById('mur-champ-photo');
+  var texteInput = document.getElementById('mur-texte-input');
+
+  function activerOnglet(t) {
+    if (!typeInput) return;
+    typeInput.value = t;
+    tabs.forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-mur-tab') === t)); });
+    if (champLien) champLien.style.display = (t === 'republication') ? 'block' : 'none';
+    if (champMicro) champMicro.style.display = (t === 'micro_ouvert') ? 'grid' : 'none';
+    if (champPhoto) champPhoto.style.display = (t === 'micro_ouvert') ? 'none' : 'inline-flex';
+    if (texteInput) {
+      texteInput.placeholder = t === 'republication'
+        ? 'Pourquoi partages-tu ce contenu avec les pionniers ?'
+        : (t === 'micro_ouvert' ? 'Un mot pour présenter ta capsule…' : 'Partage une pensée, une nouvelle du village ou ce qui t\'anime avec les pionniers…');
+    }
+  }
+  tabs.forEach(function (b) { b.addEventListener('click', function () { activerOnglet(b.getAttribute('data-mur-tab')); }); });
+
+  // Résonance AJAX sobre sans rechargement
+  function getCsrf() {
+    var el = document.querySelector('input[name="csrfmiddlewaretoken"]');
+    return el ? el.value : '';
+  }
+  document.querySelectorAll('[data-reagir-url]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var url = btn.getAttribute('data-reagir-url');
+      var pid = btn.getAttribute('data-pub-id');
+      fetch(url, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': getCsrf(), 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        credentials: 'same-origin'
+      })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.ok) return;
+        btn.classList.toggle('actif', !!d.actif);
+        var txt = document.getElementById('res-txt-' + pid);
+        if (txt) txt.textContent = d.texte || '';
+      })
+      .catch(function () {});
+    });
+  });
+})();
+</script>
+{% endblock %}

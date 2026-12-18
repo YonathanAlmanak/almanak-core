@@ -254,3 +254,153 @@ class ContenuVeille(models.Model):
 
     def __str__(self):
         return f"[{self.etat}] {self.titre[:60]}"
+
+
+class PublicationMur(models.Model):
+    """Publication sur le Mur interne des pionniers (republication, texte ou capsule Micro Ouvert).
+
+    Confidentialité (Loi 25) :
+    - Interne entre pionniers parrainés par défaut (`visible_page_publique=False`).
+    - L'auteur peut activer/retirer à tout moment l'affichage sur sa page publique (`/p/<username>/`).
+    - Si l'auteur coche `propose_neovillage=True`, la rédaction peut approuver en 1 clic
+      (`statut_editorial='publie_site'`) pour faire remonter la publication dans `/api/catalogue/`
+      et les carrousels de `neovillage.org`.
+    """
+
+    TEXTE = "texte"
+    REPUBLICATION = "republication"
+    MICRO_OUVERT = "micro_ouvert"
+    TYPES = [
+        (TEXTE, "Texte"),
+        (REPUBLICATION, "Republication"),
+        (MICRO_OUVERT, "Vidéo / Micro Ouvert"),
+    ]
+
+    INTERNE = "interne"
+    EN_ATTENTE = "en_attente"
+    PUBLIE_SITE = "publie_site"
+    ECARTE = "ecarte"
+    STATUTS_EDITORIAUX = [
+        (INTERNE, "Interne seulement"),
+        (EN_ATTENTE, "Proposé pour neovillage.org"),
+        (PUBLIE_SITE, "Publié sur neovillage.org"),
+        (ECARTE, "Écarté de neovillage.org"),
+    ]
+
+    auteur = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="publications_mur",
+    )
+    type = models.CharField(max_length=20, choices=TYPES, default=TEXTE, db_index=True)
+    titre = models.CharField(max_length=180, blank=True, default="")
+    texte = models.TextField(max_length=2500, blank=True, default="")
+
+    # Republication (lien YouTube, Substack, article web)
+    lien = models.URLField(max_length=500, blank=True, default="")
+    titre_lien = models.CharField(max_length=220, blank=True, default="")
+    image_lien = models.URLField(max_length=500, blank=True, default="")
+    youtube_id = models.CharField(max_length=24, blank=True, default="", db_index=True)
+
+    # Photo téléversée (stockée hors /media/ dans /opt/almanak/data/mur, EXIF supprimé)
+    image_relatif = models.CharField(max_length=255, blank=True, default="")
+    image_mime = models.CharField(max_length=64, blank=True, default="")
+
+    # Liaison facultative avec une capsule Micro Ouvert (profiles.ReponseQDJ)
+    reponse_qdj = models.ForeignKey(
+        "profiles.ReponseQDJ",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="publications_mur",
+    )
+
+    theme = models.CharField(max_length=24, blank=True, default="", db_index=True)
+
+    # Double clé Loi 25
+    visible_page_publique = models.BooleanField(default=False, db_index=True)
+    propose_neovillage = models.BooleanField(default=False, db_index=True)
+    statut_editorial = models.CharField(
+        max_length=20, choices=STATUTS_EDITORIAUX, default=INTERNE, db_index=True,
+    )
+    approuve_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="publications_mur_approuvees",
+    )
+    approuve_le = models.DateTimeField(null=True, blank=True)
+
+    cree_le = models.DateTimeField(auto_now_add=True, db_index=True)
+    modifie_le = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-cree_le"]
+        verbose_name = "publication du Mur"
+        verbose_name_plural = "publications du Mur"
+
+    def titre_affiche(self) -> str:
+        if self.titre:
+            return self.titre
+        if self.titre_lien:
+            return self.titre_lien
+        if self.texte:
+            premiere = self.texte.strip().splitlines()[0]
+            return premiere[:110] + ("…" if len(premiere) > 110 else "")
+        return "Publication"
+
+    def __str__(self):
+        return f"[{self.get_type_display()}] {self.auteur.username} — {self.titre_affiche()[:50]}"
+
+
+class CommentaireMur(models.Model):
+    """Commentaire court posé par un pionnier parrainé sous une publication du Mur."""
+
+    publication = models.ForeignKey(
+        PublicationMur,
+        on_delete=models.CASCADE,
+        related_name="commentaires",
+    )
+    auteur = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="commentaires_mur",
+    )
+    texte = models.TextField(max_length=600)
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["cree_le"]
+        verbose_name = "commentaire du Mur"
+        verbose_name_plural = "commentaires du Mur"
+
+    def __str__(self):
+        return f"{self.auteur.username} sur #{self.publication_id}"
+
+
+class ResonanceMur(models.Model):
+    """Réaction sobre (Résonance) d'un pionnier sur une publication du Mur — sans compteur d'ego."""
+
+    publication = models.ForeignKey(
+        PublicationMur,
+        on_delete=models.CASCADE,
+        related_name="resonances",
+    )
+    auteur = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="resonances_mur",
+    )
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["publication", "auteur"], name="unique_resonance_mur_auteur"),
+        ]
+        ordering = ["cree_le"]
+        verbose_name = "résonance du Mur"
+        verbose_name_plural = "résonances du Mur"
+
+    def __str__(self):
+        return f"Résonance {self.auteur.username} → #{self.publication_id}"

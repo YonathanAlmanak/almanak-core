@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load mur_tags %}
 {% block title %}{{ profil.nom_artiste|default:pionnier.username }} — {% if micro_ouvert_ui %}NeoVillage{% else %}Almanak{% endif %}{% endblock %}
 
 {% block nav_tabs %}{% if micro_ouvert_ui %}{{ block.super }}{% endif %}{% endblock %}
@@ -700,6 +701,37 @@
       <!-- Phrase identitaire -->
       {% if profil.offre_culturelle %}
       <div class="portrait-accroche">{{ profil.offre_culturelle }}</div>
+      {% endif %}
+
+      <!-- Publications choisies par le pionnier pour sa page publique -->
+      {% if est_moi %}
+      <div style="display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1rem;">
+        <a href="/mur/" style="display:inline-flex;align-items:center;min-height:36px;padding:0 .9rem;border-radius:999px;background:var(--accent);color:#fff;font-size:.83rem;font-weight:600;text-decoration:none;">+ Publier sur le Mur</a>
+        <a href="/atelier/" style="display:inline-flex;align-items:center;min-height:36px;padding:0 .9rem;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:.83rem;font-weight:600;text-decoration:none;">🧰 Mon atelier</a>
+        <a href="/reglages/" style="display:inline-flex;align-items:center;min-height:36px;padding:0 .9rem;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink-soft);font-size:.83rem;font-weight:600;text-decoration:none;">✎ Modifier mon profil</a>
+      </div>
+      {% endif %}
+
+      {% publications_publiques_de pionnier as pubs_mur %}
+      {% if pubs_mur %}
+      <section class="portrait-offres" aria-label="Publications publiques">
+        <h2 class="portrait-offres-titre">Publications de {{ profil.nom_artiste|default:pionnier.first_name|default:pionnier.username }}</h2>
+        {% for p in pubs_mur %}
+        <article class="portrait-offre" id="pub-{{ p.pk }}">
+          {% if p.image_relatif %}
+            <img src="/mur/media/{{ p.pk }}/" alt="" loading="lazy" class="portrait-offre-img">
+          {% elif p.image_lien %}
+            <img src="{{ p.image_lien }}" alt="" loading="lazy" class="portrait-offre-img">
+          {% endif %}
+          <div>
+            <div class="portrait-offre-type">{{ p.get_type_display }} · {{ p.cree_le|date:"j F Y" }}</div>
+            <div class="portrait-offre-nom">{{ p.titre_affiche }}</div>
+            {% if p.texte %}<p class="portrait-offre-desc">{{ p.texte|truncatechars:260 }}</p>{% endif %}
+            {% if p.lien %}<a href="{{ p.lien }}" target="_blank" rel="noopener">Ouvrir le lien →</a>{% endif %}
+          </div>
+        </article>
+        {% endfor %}
+      </section>
       {% endif %}
 
       <!-- Offres culturelles (chantier collaborateur, 30/11/26) -->

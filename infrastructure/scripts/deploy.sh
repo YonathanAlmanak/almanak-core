@@ -43,6 +43,10 @@ chmod 750 "$APP_DIR/data/micro_ouvert"
 mkdir -p "$APP_DIR/data/revue_site"
 chown -R almanak:almanak "$APP_DIR/data/revue_site"
 chmod 750 "$APP_DIR/data/revue_site"
+# Médias privés du Mur des pionniers : servis selon visibilité interne/publique par Django
+mkdir -p "$APP_DIR/data/mur"
+chown -R almanak:almanak "$APP_DIR/data/mur"
+chmod 750 "$APP_DIR/data/mur"
 ln -sfn "$MEDIA_DIR" "$RELEASE/media"
 
 echo "==> Installation des dépendances"

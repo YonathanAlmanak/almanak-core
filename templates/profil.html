@@ -653,6 +653,12 @@
   </div>
   {% endif %}
 </div>
+{% if not profile.is_collaborateur %}
+<div style="max-width:1100px;margin:0 auto 1rem;padding:.7rem 1rem;border-radius:12px;background:var(--surface);border:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between;">
+  <span style="font-size:.88rem;color:var(--ink-soft);">🧰 Tu es dans <strong>Mon atelier</strong> (outils perso). Le fil interactif entre pionniers est sur <strong>Le Mur</strong>.</span>
+  <a href="/mur/" style="display:inline-flex;align-items:center;min-height:34px;padding:0 .9rem;border-radius:999px;background:var(--accent);color:#fff;font-size:.82rem;font-weight:600;text-decoration:none;">Ouvrir Le Mur →</a>
+</div>
+{% endif %}
 
 
 <!-- ══ ZONE 2 — GRILLE DE WIDGETS ════════════════════════════════════════════ -->

@@ -1,0 +1,201 @@
+"""Tests complets du Mur interne des pionniers parrainés (V1 Mon Almanak)."""
+
+import io
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from PIL import Image
+
+from profiles.models import ReponseQDJ, UserProfile, Vouch
+from territories.models import CommentaireMur, PublicationMur
+
+
+def _png_bytes() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (60, 40), color=(46, 74, 51)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+class MurPionniersTests(TestCase):
+    def setUp(self):
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmpdir.cleanup)
+
+        self.superadmin = User.objects.create_user("boss", "boss@example.org", "pass1234", is_superuser=True)
+        UserProfile.objects.create(user=self.superadmin, role=UserProfile.SUPERADMIN, nom_artiste="Yonathan", village="Sainte-Émélie")
+
+        self.pionnier = User.objects.create_user("marie", "marie@example.org", "pass1234", first_name="Marie")
+        UserProfile.objects.create(user=self.pionnier, role=UserProfile.MEMBER, parrain=self.superadmin, village="Val-David")
+
+        self.pionnier2 = User.objects.create_user("luc", "luc@example.org", "pass1234", first_name="Luc")
+        UserProfile.objects.create(user=self.pionnier2, role=UserProfile.MEMBER, village="Sutton")
+        Vouch.objects.create(source=self.superadmin, cible=self.pionnier2)
+
+        # Membre inscrit sans parrain ni vouch
+        self.nouveau_sans_vouch = User.objects.create_user("inconnu", "inc@example.org", "pass1234", first_name="Inconnu")
+        UserProfile.objects.create(user=self.nouveau_sans_vouch, role=UserProfile.MEMBER)
+
+        # Collaborateur non promu pionnier
+        self.collab = User.objects.create_user("invite", "inv@example.org", "pass1234", first_name="Invité")
+        UserProfile.objects.create(user=self.collab, role=UserProfile.COLLABORATEUR, parrain=self.superadmin)
+
+    def test_acces_strictement_reserve_aux_pionniers_parraines(self):
+        # Anonyme -> redirection connexion
+        r_anon = self.client.get("/mur/")
+        self.assertEqual(r_anon.status_code, 302)
+        self.assertIn("/connexion/", r_anon["Location"])
+
+        # Crée une publication interne secrète
+        PublicationMur.objects.create(auteur=self.pionnier, texte="Discussion confidentielle entre pionniers")
+
+        # Nouveau membre sans parrain/vouch : voit l'écran parrainage, JAMAIS le contenu interne
+        self.client.force_login(self.nouveau_sans_vouch)
+        r_nov = self.client.get("/mur/")
+        self.assertEqual(r_nov.status_code, 200)
+        self.assertContains(r_nov, "réservé aux pionniers parrainés")
+        self.assertNotContains(r_nov, "Discussion confidentielle entre pionniers")
+        self.assertEqual(self.client.post("/mur/publier/", {"texte": "Hack"}).status_code, 403)
+
+        # Collaborateur : bloqué du Mur (redirigé par le middleware collaborateur ou écran parrainage)
+        self.client.force_login(self.collab)
+        r_col = self.client.get("/mur/")
+        self.assertIn(r_col.status_code, (200, 302))
+        self.assertNotContains(r_col, "Discussion confidentielle entre pionniers", status_code=r_col.status_code)
+        self.assertIn(self.client.post("/mur/publier/", {"texte": "Hack"}).status_code, (302, 403))
+
+        # Pionnier parrainé (par Vouch) : voit le Mur et ses publications
+        self.client.force_login(self.pionnier2)
+        r_ok = self.client.get("/mur/")
+        self.assertEqual(r_ok.status_code, 200)
+        self.assertContains(r_ok, "Discussion confidentielle entre pionniers")
+
+    def test_publication_photo_privee_puis_visibilite_page_publique_et_suppression(self):
+        with override_settings(MUR_MEDIA_ROOT=self.tmpdir.name):
+            self.client.force_login(self.pionnier)
+            img = SimpleUploadedFile("village.png", _png_bytes(), content_type="image/png")
+            r = self.client.post(
+                "/mur/publier/",
+                {"type": "texte", "titre": "Matin au village", "texte": "Belle neige fraîche.", "photo": img},
+                follow=False,
+            )
+            self.assertEqual(r.status_code, 302)
+            pub = PublicationMur.objects.get(auteur=self.pionnier)
+            self.assertFalse(pub.visible_page_publique)
+            self.assertTrue(pub.image_relatif)
+            chemin_photo = Path(self.tmpdir.name) / pub.image_relatif
+            self.assertTrue(chemin_photo.is_file())
+
+            # Photo interne : 401 anonyme, 403 non-parrainé, 200 pionnier parrainé
+            self.client.logout()
+            self.assertEqual(self.client.get(f"/mur/media/{pub.pk}/").status_code, 401)
+            self.assertNotContains(self.client.get(f"/p/{self.pionnier.username}/"), "Matin au village")
+
+            self.client.force_login(self.nouveau_sans_vouch)
+            self.assertEqual(self.client.get(f"/mur/media/{pub.pk}/").status_code, 403)
+
+            self.client.force_login(self.pionnier2)
+            self.assertEqual(self.client.get(f"/mur/media/{pub.pk}/").status_code, 200)
+
+            # L'auteur bascule en « visible sur ma page publique »
+            self.client.force_login(self.pionnier)
+            self.client.post(f"/mur/{pub.pk}/action/", {"action": "bascule_public"})
+            pub.refresh_from_db()
+            self.assertTrue(pub.visible_page_publique)
+
+            # Maintenant visible par un visiteur anonyme sur /p/marie/ ET photo servie en 200
+            self.client.logout()
+            r_pub = self.client.get(f"/p/{self.pionnier.username}/")
+            self.assertEqual(r_pub.status_code, 200)
+            self.assertContains(r_pub, "Matin au village")
+            self.assertEqual(self.client.get(f"/mur/media/{pub.pk}/").status_code, 200)
+
+            # Suppression par l'auteur nettoie aussi le fichier privé
+            self.client.force_login(self.pionnier)
+            self.client.post(f"/mur/{pub.pk}/action/", {"action": "supprimer"})
+            self.assertFalse(PublicationMur.objects.filter(pk=pub.pk).exists())
+            self.assertFalse(chemin_photo.exists())
+
+    @patch("territories.mur_views.verifier_url_publique", side_effect=lambda u: u)
+    @patch("territories.mur_views.lire_url_publique", return_value=b"<html><head><title>Entrevue Villages</title></head></html>")
+    def test_republication_youtube_ssrf_et_pont_editorial_vers_api_catalogue(self, _mock_lire, _mock_ssrf):
+        self.client.force_login(self.pionnier)
+        r = self.client.post(
+            "/mur/publier/",
+            {
+                "type": "republication",
+                "lien": "https://www.youtube.com/watch?v=RDIUggZ6hSY",
+                "texte": "À écouter absolument !",
+                "theme": "villages",
+                "propose_neovillage": "1",
+            },
+        )
+        self.assertEqual(r.status_code, 302)
+        pub = PublicationMur.objects.get(auteur=self.pionnier)
+        self.assertEqual(pub.youtube_id, "RDIUggZ6hSY")
+        self.assertEqual(pub.titre_lien, "Entrevue Villages")
+        self.assertEqual(pub.statut_editorial, PublicationMur.EN_ATTENTE)
+
+        # Tant que non approuvé par la rédaction, absent de /api/catalogue/
+        self.assertEqual(self.client.get("/api/catalogue/").json()["nb"], 0)
+
+        # Superadmin le voit dans /super-admin/sources/ et l'approuve en 1 clic
+        self.client.force_login(self.superadmin)
+        self.assertContains(self.client.get("/super-admin/sources/"), "Entrevue Villages")
+        self.client.post(f"/super-admin/sources/mur/{pub.pk}/action/", {"action": "publier_site"})
+        cat = self.client.get("/api/catalogue/").json()
+        self.assertEqual(cat["nb"], 1)
+        self.assertEqual(cat["contenus"][0]["youtube"], "RDIUggZ6hSY")
+        self.assertEqual(cat["contenus"][0]["signature"], "Marie @ Val-David")
+
+        # Droit de retrait Loi 25 : Marie retire sa proposition -> disparaît instantanément de /api/catalogue/
+        self.client.force_login(self.pionnier)
+        self.client.post(f"/mur/{pub.pk}/action/", {"action": "bascule_site"})
+        self.assertEqual(self.client.get("/api/catalogue/").json()["nb"], 0)
+
+    def test_republication_bloque_ssrf_local(self):
+        self.client.force_login(self.pionnier)
+        self.client.post(
+            "/mur/publier/",
+            {"type": "republication", "lien": "http://127.0.0.1:8000/admin/", "texte": "Test"},
+        )
+        self.assertEqual(PublicationMur.objects.count(), 0)
+
+    def test_resonance_sobre_commentaires_et_micro_ouvert(self):
+        rep = ReponseQDJ.objects.create(
+            user=self.pionnier, question_id="q-reve", question_texte="Ton rêve pour le village ?",
+            corps="Un four à pain collectif.", publie=True,
+        )
+        pub = PublicationMur.objects.create(
+            auteur=self.pionnier, type=PublicationMur.MICRO_OUVERT, reponse_qdj=rep, texte="Ma capsule du jour !"
+        )
+
+        # Résonance AJAX par Marie puis par Luc
+        self.client.force_login(self.pionnier)
+        r1 = self.client.post(f"/mur/{pub.pk}/reagir/", HTTP_ACCEPT="application/json")
+        self.assertEqual(r1.status_code, 200)
+        self.assertTrue(r1.json()["actif"])
+        self.assertIn("toi", r1.json()["texte"])
+
+        self.client.force_login(self.pionnier2)
+        r2 = self.client.post(f"/mur/{pub.pk}/reagir/", HTTP_ACCEPT="application/json")
+        self.assertEqual(r2.json()["texte"], "Résonne avec toi et Marie")
+
+        # Commentaire court par Luc
+        self.client.post(f"/mur/{pub.pk}/commenter/", {"texte": "Super idée le four à pain !"})
+        c = CommentaireMur.objects.get(publication=pub)
+        self.assertEqual(c.auteur, self.pionnier2)
+        self.assertContains(self.client.get("/mur/"), "Super idée le four à pain !")
+
+        # Marie ne peut pas supprimer le commentaire de Luc (403), Luc oui
+        self.client.force_login(self.pionnier)
+        self.assertEqual(self.client.post(f"/mur/commentaire/{c.pk}/supprimer/").status_code, 403)
+        self.client.force_login(self.pionnier2)
+        self.client.post(f"/mur/commentaire/{c.pk}/supprimer/")
+        self.assertFalse(CommentaireMur.objects.filter(pk=c.pk).exists())
+
+        # Non-régression /atelier/
+        self.assertEqual(self.client.get("/atelier/").status_code, 200)

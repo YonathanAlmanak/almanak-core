@@ -455,25 +455,10 @@
   {% block nav_tabs %}
   {% if user.is_authenticated %}
   <nav class="nav-tabs{% if micro_ouvert_ui %} nav-tabs--nv{% endif %}" aria-label="Navigation principale">
-    {% if micro_ouvert_ui %}
+    <a href="/mur/" class="nav-tab {% if request.resolver_match.url_name == 'mur' %}active{% endif %}">Le Mur</a>
     <a href="/questions/" class="nav-tab {% if request.resolver_match.url_name == 'questions' or request.resolver_match.url_name == 'repondre_qdj' or request.resolver_match.url_name == 'poser_question_village' %}active{% endif %}">Micro Ouvert</a>
-    <a href="/inviter/"   class="nav-tab {% if request.resolver_match.url_name == 'inviter'   %}active{% endif %}">Invités</a>
-    <a href="/profil/"    class="nav-tab {% if request.resolver_match.url_name == 'profil'    %}active{% endif %}">Mon Almanak</a>
-    <a href="/reglages/"  class="nav-tab {% if request.resolver_match.url_name == 'reglages' or request.resolver_match.url_name == 'mes_droits' %}active{% endif %}">Réglages</a>
-    {% else %}
-    <a href="/profil/"    class="nav-tab {% if request.resolver_match.url_name == 'profil'    %}active{% endif %}">Mon Almanak</a>
-    {% if not user_profile.is_collaborateur %}
-    <a href="/pionniers/" class="nav-tab {% if request.resolver_match.url_name == 'pionniers' %}active{% endif %}">Pionniers</a>
-    {% endif %}
-    <a href="/questions/" class="nav-tab {% if request.resolver_match.url_name == 'questions' or request.resolver_match.url_name == 'repondre_qdj' %}active{% endif %}">Questions</a>
-    <a href="/parvis/"    class="nav-tab {% if request.resolver_match.url_name == 'parvis' or request.resolver_match.url_name == 'salon' %}active{% endif %}">Le Parvis</a>
-    <a href="/messages/"  class="nav-tab {% if request.resolver_match.url_name == 'messages' or request.resolver_match.url_name == 'conversation'  %}active{% endif %}">Messages</a>
-    <a href="/inviter/"   class="nav-tab {% if request.resolver_match.url_name == 'inviter' %}active{% endif %}">Inviter</a>
-    {% if user_profile.is_editeur %}
-    <a href="/revue/"     class="nav-tab {% if request.resolver_match.url_name == 'revue' or request.resolver_match.url_name == 'revue_tri' or request.resolver_match.url_name == 'revue_contributions' %}active{% endif %}">Revue</a>
-    {% endif %}
-    <a href="/reglages/"  class="nav-tab {% if request.resolver_match.url_name == 'reglages'  %}active{% endif %}">Réglages</a>
-    {% endif %}
+    <a href="/parvis/" class="nav-tab {% if request.resolver_match.url_name == 'parvis' or request.resolver_match.url_name == 'salon' or request.resolver_match.url_name == 'messages' or request.resolver_match.url_name == 'conversation' %}active{% endif %}">Salons</a>
+    <a href="/p/{{ user.username }}/" class="nav-tab {% if request.resolver_match.url_name == 'profil_public' or request.resolver_match.url_name == 'profil' or request.resolver_match.url_name == 'atelier' %}active{% endif %}">Mon Profil</a>
   </nav>
   {% endif %}
   {% endblock %}
@@ -540,9 +525,29 @@
         <div class="nv-drawer-status"><span class="nv-drawer-dot" aria-hidden="true"></span>Connecté à ton Almanak</div>
       </div>
     </div>
-    <a href="/profil/" class="nv-drawer-link">
+    <a href="/mur/" class="nv-drawer-link">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      Le Mur (Mon Almanak)
+    </a>
+    <a href="/p/{{ user.username }}/" class="nv-drawer-link">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6"/></svg>
-      Mon Almanak
+      Mon Profil public
+    </a>
+    <a href="/atelier/" class="nv-drawer-link">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      Mon atelier (outils perso)
+    </a>
+    <a href="/parvis/" class="nv-drawer-link">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      Salons &amp; Le Parvis
+    </a>
+    <a href="/messages/" class="nv-drawer-link">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM4 6l8 6 8-6"/></svg>
+      Messages privés
+    </a>
+    <a href="/pionniers/" class="nv-drawer-link">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Pionniers
     </a>
     {% if user_profile and not user_profile.is_collaborateur %}
     <a href="/rituel/" class="nv-drawer-link">
@@ -566,6 +571,12 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       Réglages
     </a>
+    {% if user_profile.is_editeur %}
+    <a href="/revue/" class="nv-drawer-link">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h13v14H6a2 2 0 0 1-2-2zM17 9.5h3v8a2 2 0 0 1-2 2M7.5 9h6M7.5 12.5h6"/></svg>
+      Revue &amp; contributions
+    </a>
+    {% endif %}
     {% if user.is_superuser or user_profile.is_superadmin or user_profile.is_editeur %}
     <a href="/revue-site/" class="nv-drawer-link">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
