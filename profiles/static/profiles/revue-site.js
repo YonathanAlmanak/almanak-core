@@ -223,7 +223,7 @@
     state.recorder = null;
     if (ui.btnRec) {
       ui.btnRec.classList.remove("rec");
-      ui.btnRec.textContent = "🎙 Vocal";
+      ui.btnRec.textContent = "🎙 Enregistrer un vocal";
     }
   }
 
@@ -249,9 +249,9 @@
         state.recActif = true;
 
         ui.btnRec.classList.add("rec");
-        ui.btnRec.textContent = "⏹ 00:00";
+        ui.btnRec.textContent = "⏹ Arrêter 00:00";
         state.recTimer = setInterval(function () {
-          if (ui.btnRec) ui.btnRec.textContent = "⏹ " + formaterChrono(Date.now() - state.recDebut);
+          if (ui.btnRec) ui.btnRec.textContent = "⏹ Arrêter " + formaterChrono(Date.now() - state.recDebut);
         }, 500);
 
         rec.ondataavailable = function (ev) {
@@ -691,7 +691,10 @@
     var btnRec = document.createElement("button");
     btnRec.type = "button";
     btnRec.className = "nvr-btn";
-    btnRec.textContent = "🎙 Vocal";
+    btnRec.style.borderColor = "#a8471f";
+    btnRec.style.color = "#a8471f";
+    btnRec.style.fontWeight = "700";
+    btnRec.textContent = "🎙 Enregistrer un vocal";
     btnRec.addEventListener("click", basculerVocal);
     ui.btnRec = btnRec;
 
@@ -869,7 +872,7 @@
     document.body.appendChild(panel);
     ui.panel = panel;
 
-    function basculer(force) {
+    function basculer(force, categorieForcee) {
       state.ouvert = typeof force === "boolean" ? force : !state.ouvert;
       panel.hidden = !state.ouvert;
       fab.classList.toggle("actif", state.ouvert);
@@ -877,9 +880,15 @@
         activerPointeur(false);
         effacerPunaises();
       } else {
+        if (categorieForcee) selCat.value = categorieForcee;
+        if (form.hidden) ouvrirFormulaire(state.cible);
         chargerCommentaires();
       }
     }
+
+    window.ALMANAK_OUVRIR_REVUE = function (cat) {
+      basculer(true, cat || "bug");
+    };
 
     fab.addEventListener("click", function () { basculer(); });
 
