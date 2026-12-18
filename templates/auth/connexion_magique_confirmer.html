@@ -1,0 +1,21 @@
+{% extends "auth/_carte.html" %}
+{% block title %}Connexion directe — Néovillage{% endblock %}
+{% block brand_name %}Bienvenue au Néovillage{% endblock %}
+
+{% block carte %}
+{% if valide %}
+<p class="login-tagline">Bonjour <strong>{{ prenom }}</strong> ! Clique ci-dessous pour ouvrir ta session.</p>
+<div class="login-form">
+  <form method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn-submit" style="background:var(--accent);" autofocus>Confirmer ma connexion →</button>
+  </form>
+</div>
+{% else %}
+<div class="login-error" role="alert">
+  Ce lien de connexion a expiré ou a déjà été utilisé.
+</div>
+<p class="login-text">Demande simplement un nouveau lien ou code à 6 chiffres — ça prend 10 secondes.</p>
+<a href="/connexion/" class="btn-submit" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:var(--accent);">Demander un nouveau lien</a>
+{% endif %}
+{% endblock %}

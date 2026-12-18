@@ -1,0 +1,56 @@
+{% extends "auth/_carte.html" %}
+{% block title %}Code de connexion — Néovillage{% endblock %}
+{% block brand_name %}Vérifie tes courriels{% endblock %}
+
+{% block carte %}
+<p class="login-tagline">
+  Si un compte correspond à cette adresse, un courriel vient de partir avec un <strong>lien en 1 clic</strong> et un <strong>code à 6 chiffres</strong> (valide {{ duree_min }} min).
+</p>
+
+<div class="login-form">
+  {% if erreur %}
+  <div class="login-error" role="alert">{{ erreur }}</div>
+  {% else %}
+  <div class="login-ok" role="status">Pense aussi à vérifier tes courriels indésirables si tu ne le vois pas dans la minute.</div>
+  {% endif %}
+
+  <form method="post" action="/connexion/code/" novalidate>
+    {% csrf_token %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+    {% if identifiant %}
+    <input type="hidden" name="identifiant" value="{{ identifiant }}">
+    <p style="margin:0 0 .9rem;font-size:.86rem;color:var(--ink-soft);text-align:left;">
+      Compte : <strong style="color:var(--ink);">{{ identifiant }}</strong>
+      · <a href="/connexion/{% if next %}?next={{ next|urlencode }}{% endif %}" style="color:var(--accent);">changer</a>
+    </p>
+    {% else %}
+    <label>Courriel ou nom d'utilisateur
+      <input type="text" name="identifiant" required autocomplete="username" autocapitalize="none" spellcheck="false">
+    </label>
+    {% endif %}
+
+    <label>Code à 6 chiffres reçu par courriel
+      <input type="text" name="code" inputmode="numeric" pattern="[0-9\s\-]{6,9}" maxlength="9"
+             autocomplete="one-time-code" autofocus required placeholder="000 000"
+             style="text-align:center;font-size:1.55rem;letter-spacing:.28em;font-weight:600;">
+    </label>
+
+    <button type="submit" class="btn-submit" style="background:var(--accent);">Valider le code et entrer</button>
+  </form>
+
+  {% if identifiant %}
+  <form method="post" action="/connexion/magique/demander/" style="margin-top:.85rem;">
+    {% csrf_token %}
+    <input type="hidden" name="identifiant" value="{{ identifiant }}">
+    <input type="hidden" name="garder_session" value="on">
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <button type="submit" style="background:none;border:0;color:var(--accent);font:500 .86rem 'Work Sans',sans-serif;cursor:pointer;text-decoration:underline;">Renvoyer un nouveau code</button>
+  </form>
+  {% endif %}
+</div>
+
+<p class="login-footer">
+  <a href="/connexion/{% if next %}?next={{ next|urlencode }}{% endif %}">← Retour à la connexion</a>
+</p>
+{% endblock %}

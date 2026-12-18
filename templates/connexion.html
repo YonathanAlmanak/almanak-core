@@ -5,34 +5,63 @@
 {% block carte %}
 <p class="login-tagline">Votre domaine numérique souverain</p>
 
+<!-- Mode principal : connexion sans mot de passe par courriel (lien + code 6 chiffres) -->
 <div class="login-form">
-  {% if form.non_field_errors %}
-  <div class="login-error" role="alert">{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div>
+  {% if magique_erreur %}
+  <div class="login-error" role="alert">{{ magique_erreur }}</div>
   {% endif %}
-  <form method="post" novalidate>
+  <form method="post" action="/connexion/magique/demander/" id="form-magique" novalidate>
     {% csrf_token %}
     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-    <label>Nom d'utilisateur ou courriel
-      <input type="text" name="username" value="{{ form.username.value|default:'' }}"
-             {% if not form.username.value %}autofocus{% endif %} required
-             autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <label>Courriel (ou nom d'utilisateur)
+      <input type="text" name="identifiant" value="{{ magique_identifiant|default:'' }}"
+             {% if not form.errors %}autofocus{% endif %} required
+             placeholder="prenom@exemple.ca"
+             autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false">
     </label>
-    <label class="champ-mdp">Mot de passe
-      <input type="password" name="password" required autocomplete="current-password"
-             {% if form.username.value %}autofocus{% endif %}>
-      <button type="button" class="btn-voir" aria-pressed="false">Afficher</button>
-    </label>
-    <div class="login-row">
+    <div class="login-row" style="margin-bottom:.9rem;">
       <label class="case">
-        <input type="checkbox" name="garder_session" value="on"
-               {% if not form.is_bound or form.garder_session.value %}checked{% endif %}>
-        Garder ma session ouverte
+        <input type="checkbox" name="garder_session" value="on" checked>
+        Garder ma session ouverte (30 jours)
       </label>
-      <a href="/connexion/mot-de-passe-oublie/">Mot de passe oublié ?</a>
     </div>
-    <button type="submit" class="btn-submit">Se connecter</button>
+    <button type="submit" class="btn-submit" style="background:var(--accent);">Recevoir un lien ou code par courriel</button>
+    <p class="login-aide" style="text-align:center;margin:.55rem 0 0;">Aucun mot de passe à retenir · lien 1 clic + code à 6 chiffres.</p>
   </form>
 </div>
+
+<!-- Option discrète : connexion classique avec mot de passe -->
+<details style="margin-top:1.35rem;padding-top:1.1rem;border-top:1px solid var(--line);text-align:left;" {% if form.errors %}open{% endif %}>
+  <summary style="cursor:pointer;font-size:.86rem;font-weight:500;color:var(--ink-soft);text-align:center;list-style:none;">
+    Ou entrer avec mon mot de passe ▾
+  </summary>
+  <div class="login-form" style="margin-top:1rem;">
+    {% if form.non_field_errors %}
+    <div class="login-error" role="alert">{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div>
+    {% endif %}
+    <form method="post" id="form-mdp" novalidate>
+      {% csrf_token %}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      <label>Nom d'utilisateur ou courriel
+        <input type="text" name="username" value="{{ form.username.value|default:'' }}"
+               required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+      </label>
+      <label class="champ-mdp">Mot de passe
+        <input type="password" name="password" required autocomplete="current-password">
+        <button type="button" class="btn-voir" aria-pressed="false">Afficher</button>
+      </label>
+      <div class="login-row">
+        <label class="case">
+          <input type="checkbox" name="garder_session" value="on"
+                 {% if not form.is_bound or form.garder_session.value %}checked{% endif %}>
+          Garder ma session ouverte
+        </label>
+        <a href="/connexion/mot-de-passe-oublie/">Mot de passe oublié ?</a>
+      </div>
+      <button type="submit" class="btn-submit">Se connecter avec mot de passe</button>
+    </form>
+  </div>
+</details>
 
 <p class="login-footer">
   Pas encore de compte ?
@@ -47,10 +76,13 @@
 {% block extra_scripts %}
 {{ block.super }}
 <script>
-// Un seul envoi, même si on clique deux fois (sans bloquer la validation du navigateur)
-document.querySelector('.login-form form').addEventListener('submit', function () {
-  var b = this.querySelector('.btn-submit');
-  setTimeout(function () { b.disabled = true; b.textContent = 'Connexion…'; }, 0);
+['form-magique', 'form-mdp'].forEach(function (id) {
+  var f = document.getElementById(id);
+  if (!f) return;
+  f.addEventListener('submit', function () {
+    var b = f.querySelector('.btn-submit');
+    setTimeout(function () { b.disabled = true; b.textContent = id === 'form-magique' ? 'Envoi du courriel…' : 'Connexion…'; }, 0);
+  });
 });
 </script>
 {% endblock %}

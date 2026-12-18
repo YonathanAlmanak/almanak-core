@@ -24,6 +24,11 @@ from accounts.auth import (
     temp_pass_valide, lien_reinitialisation, trouver_comptes,
 )
 from accounts.session_api import api_session
+from accounts.connexion_magique import (
+    connexion_magique_lien,
+    demander_connexion_magique,
+    verifier_code_connexion,
+)
 from territories.views import (
     revue, revue_tri, revue_decider, revue_valider, api_importer, api_semaine, api_a_trier, api_decisions,
 )
@@ -618,6 +623,9 @@ urlpatterns = [
     path("revue/contributions/<int:pk>/decider/", contributions_decider, name="contributions_decider"),
     path("api/contributions/", api_contributions),
     path("connexion/", ConnexionView.as_view(), name="connexion"),
+    path("connexion/magique/demander/", demander_connexion_magique, name="connexion_magique_demander"),
+    path("connexion/code/", verifier_code_connexion, name="connexion_code"),
+    path("connexion/magique/<str:jeton>/", connexion_magique_lien, name="connexion_magique_lien"),
     path("inscription/", inscription, name="inscription"),
     path("inscription/<str:jeton>/", inscription, name="inscription_invitation"),
     path("activer-profil/<str:jeton>/", activer_profil, name="activer_profil"),
