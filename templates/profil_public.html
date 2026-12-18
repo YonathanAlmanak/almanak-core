@@ -707,8 +707,11 @@
       {% if est_moi %}
       <div style="display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1rem;">
         <a href="/mur/" style="display:inline-flex;align-items:center;min-height:36px;padding:0 .9rem;border-radius:999px;background:var(--accent);color:#fff;font-size:.83rem;font-weight:600;text-decoration:none;">+ Publier sur le Mur</a>
-        <a href="/atelier/" style="display:inline-flex;align-items:center;min-height:36px;padding:0 .9rem;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:.83rem;font-weight:600;text-decoration:none;">🧰 Mon atelier</a>
-        <a href="/reglages/" style="display:inline-flex;align-items:center;min-height:36px;padding:0 .9rem;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink-soft);font-size:.83rem;font-weight:600;text-decoration:none;">✎ Modifier mon profil</a>
+        <a href="/reglages/?section=agence" style="display:inline-flex;align-items:center;min-height:36px;padding:0 .9rem;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:.83rem;font-weight:600;text-decoration:none;">✎ Modifier mon profil</a>
+        <button type="button" onclick="if(window.ALMANAK_OUVRIR_REVUE)window.ALMANAK_OUVRIR_REVUE('bug');" style="display:inline-flex;align-items:center;min-height:36px;padding:0 .9rem;border-radius:999px;border:1px solid #d89c9c;background:var(--surface);color:#a8471f;font-size:.83rem;font-weight:600;cursor:pointer;">🐛 Signaler un bug</button>
+        {% if user.is_superuser or user_profile.is_superadmin %}
+        <a href="/atelier/" style="display:inline-flex;align-items:center;min-height:36px;padding:0 .9rem;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink-soft);font-size:.83rem;font-weight:600;text-decoration:none;">🧰 Mon atelier</a>
+        {% endif %}
       </div>
       {% endif %}
 

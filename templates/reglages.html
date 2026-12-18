@@ -176,17 +176,16 @@
 
 <div class="reglages-grid">
 
-  <!-- Navigation latérale -->
+  <!-- Navigation latérale (épurée V1 : l'essentiel pour les membres, options avancées pour Super Admin) -->
   <nav class="reglages-nav" aria-label="Sections des réglages">
-    {% if not micro_ouvert_ui %}
-      {% if not user_profile.is_collaborateur %}<a href="/reglages/?section=ma_voute" class="reglages-nav-item {% if section_active == 'ma_voute' %}active{% endif %}">Ma voûte</a>{% endif %}
-      <a href="/reglages/?section=agence" class="reglages-nav-item {% if section_active == 'agence' %}active{% endif %}">Profil d'artiste</a>
-      {% if not user_profile.is_collaborateur %}<a href="/reglages/?section=widgets" class="reglages-nav-item {% if section_active == 'widgets' %}active{% endif %}">Mes widgets</a>{% endif %}
-    {% endif %}
-    <a href="/reglages/?section=motdepasse" class="reglages-nav-item {% if section_active == 'motdepasse' %}active{% endif %}">Mot de passe</a>
-    <a href="/mes-droits/" class="reglages-nav-item" style="color:var(--ink-soft);font-size:.82rem;">{% if micro_ouvert_ui %}Mes droits &amp; données{% else %}Mes droits →{% endif %}</a>
+    <a href="/reglages/?section=agence" class="reglages-nav-item {% if section_active == 'agence' %}active{% endif %}">Mon profil public</a>
+    <a href="/reglages/?section=motdepasse" class="reglages-nav-item {% if section_active == 'motdepasse' %}active{% endif %}">Courriel &amp; mot de passe</a>
+    <a href="/mes-droits/" class="reglages-nav-item" style="color:var(--ink-soft);font-size:.82rem;">Mes droits &amp; données</a>
+    <button type="button" class="reglages-nav-item" style="border:0;background:none;cursor:pointer;text-align:left;color:#a8471f;font-weight:600;" onclick="if(window.ALMANAK_OUVRIR_REVUE)window.ALMANAK_OUVRIR_REVUE('bug');">🐛 Signaler un bug</button>
     {% if user.is_superuser or user_profile.is_superadmin %}
-    <a href="/super-admin/" class="reglages-nav-item" style="color:var(--accent);font-weight:600;">⚙ Super Admin →</a>
+      <a href="/reglages/?section=ma_voute" class="reglages-nav-item {% if section_active == 'ma_voute' %}active{% endif %}" style="font-size:.82rem;color:var(--ink-soft);">Stockage avancé</a>
+      <a href="/reglages/?section=widgets" class="reglages-nav-item {% if section_active == 'widgets' %}active{% endif %}" style="font-size:.82rem;color:var(--ink-soft);">Widgets atelier</a>
+      <a href="/super-admin/" class="reglages-nav-item" style="color:var(--accent);font-weight:600;">⚙ Super Admin →</a>
     {% endif %}
   </nav>
 
@@ -206,10 +205,8 @@
     <a href="/api/profil/exporter/" class="btn-primary" style="display:inline-block;text-decoration:none;margin-bottom:1.5rem;">⬇ Exporter mon profil</a>
 
     <p style="color:var(--ink-soft);font-size:.88rem;margin:1rem 0 1.5rem">
-      Ta voûte est hébergée chez Néovillage par défaut. Si tu as déjà ton propre
-      serveur Nextcloud (comme Steve sur cloud.entretablees.ca), tu peux le connecter
-      ici en entrant son adresse et un jeton d'application. Ton Nextcloud reste le tien —
-      Almanak s'y branche avec ta permission.
+      Ton espace est hébergé chez Néovillage par défaut. Si tu gères déjà ton propre
+      serveur Nextcloud, tu peux le connecter ici en entrant son adresse et un jeton d'application.
     </p>
 
     <form method="post" action="/reglages/?section=ma_voute">
@@ -220,7 +217,7 @@
         <label class="form-label" for="id_nc_externe_url">Adresse de ton Nextcloud <span style="font-weight:400;opacity:.7">(optionnel)</span></label>
         <input class="form-input" type="url" name="nc_externe_url" id="id_nc_externe_url"
                value="{{ profile.nc_externe_url }}"
-               placeholder="https://cloud.entretablees.ca">
+               placeholder="https://mon-nextcloud.exemple.ca">
         <span class="form-hint">Laisse vide si tu es hébergé chez Néovillage.</span>
       </div>
 

@@ -9,13 +9,13 @@
     Pour préserver un espace d'échange vivant, calme et humain, l'accès au Mur interne s'ouvre dès qu'un pionnier du réseau te parraine (<em>vouch</em>).
   </p>
   <p style="margin:0;color:var(--ink-soft);line-height:1.6;">
-    En attendant, tu peux déjà faire entendre ta voix au <strong>Micro Ouvert</strong>, échanger sur <strong>Le Parvis</strong>, compléter ton <strong>Profil</strong> ou ouvrir ton <strong>Atelier</strong>.
+    En attendant, tu peux déjà faire entendre ta voix au <strong>Micro Ouvert</strong>, échanger sur <strong>Le Parvis</strong> ou compléter ton <strong>Profil</strong>.
   </p>
   <div style="display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.35rem;">
     <a href="/questions/" style="display:inline-flex;align-items:center;min-height:42px;padding:0 1.15rem;border-radius:999px;background:var(--accent);color:#fff;font-weight:600;text-decoration:none;">🎙️ Micro Ouvert</a>
     <a href="/parvis/" style="display:inline-flex;align-items:center;min-height:42px;padding:0 1.15rem;border-radius:999px;border:1.5px solid var(--line);color:var(--ink);font-weight:600;text-decoration:none;">💬 Le Parvis</a>
     <a href="/p/{{ user.username }}/" style="display:inline-flex;align-items:center;min-height:42px;padding:0 1.15rem;border-radius:999px;border:1.5px solid var(--line);color:var(--ink);font-weight:600;text-decoration:none;">👤 Mon Profil</a>
-    <a href="/atelier/" style="display:inline-flex;align-items:center;min-height:42px;padding:0 1.15rem;border-radius:999px;border:1.5px solid var(--line);color:var(--ink-soft);font-weight:600;text-decoration:none;">🧰 Mon atelier</a>
+    <button type="button" onclick="if(window.ALMANAK_OUVRIR_REVUE)window.ALMANAK_OUVRIR_REVUE('bug');" style="display:inline-flex;align-items:center;min-height:42px;padding:0 1.15rem;border-radius:999px;border:1.5px solid #d89c9c;background:var(--surface);color:#a8471f;font-weight:600;cursor:pointer;">🐛 Signaler un bug</button>
   </div>
 </div>
 {% endblock %}
