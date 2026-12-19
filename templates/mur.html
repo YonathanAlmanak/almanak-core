@@ -86,7 +86,140 @@
   .mur-lien-url { font-size: .76rem; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: .2rem; }
   @media (max-width: 520px) { .mur-lien-carte { grid-template-columns: 1fr; } .mur-lien-thumb { width: 100%; height: 170px; } .mur-lien-corps { padding: 0 .8rem .75rem; } }
 
-  .mur-media-qdj video, .mur-media-qdj audio { width: 100%; border-radius: 12px; background: #14110e; max-height: 420px; }
+  .mur-media-qdj video, .mur-media-qdj audio { width: 100%; border-radius: 12px; background: #14110e; max-height: 320px; }
+
+  /* ── Carrousel horizontal Micro Ouvert + Visionneur swipe façon TikTok ── */
+  .mur-reels-box {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    padding: .95rem 1.05rem 1rem; display: grid; gap: .7rem;
+  }
+  .mur-reels-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+  .mur-reels-titre { margin: 0; font-family: "Fraunces", Georgia, serif; font-size: 1.08rem; color: var(--ink); display: flex; align-items: center; gap: .45rem; }
+  .mur-reels-sous { font-size: .78rem; color: var(--ink-soft); }
+  .mur-reels-nav { display: flex; align-items: center; gap: .35rem; }
+  .mur-reels-arrow {
+    width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); font-size: 1.05rem; line-height: 1;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .mur-reels-arrow:hover { border-color: var(--accent); color: var(--accent); }
+  .mur-reels-track {
+    display: flex; gap: .7rem; overflow-x: auto; scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch; padding: .15rem .1rem .45rem;
+    scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  }
+  .mur-reel-add, .mur-reel-card {
+    flex: 0 0 156px; aspect-ratio: 9/14; border-radius: 14px; position: relative;
+    overflow: hidden; scroll-snap-align: start; text-decoration: none; text-align: left;
+    cursor: pointer; padding: 0; border: 0; font-family: inherit;
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .mur-reel-card:hover, .mur-reel-add:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(24,18,12,.18); }
+  .mur-reel-add {
+    background: linear-gradient(155deg, #2d3d2f 0%, #1c241d 100%); color: #f6f2e8;
+    border: 1.5px dashed var(--logo-or); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: .55rem; padding: .9rem; text-align: center;
+    box-sizing: border-box;
+  }
+  .mur-reel-add-plus {
+    width: 44px; height: 44px; border-radius: 50%; background: var(--logo-or); color: #1a120c;
+    display: grid; place-items: center; font-size: 1.5rem; font-weight: 700; line-height: 1;
+  }
+  .mur-reel-add strong { font-size: .88rem; line-height: 1.25; }
+  .mur-reel-add span { font-size: .74rem; color: #d8ccb8; line-height: 1.3; }
+  .mur-reel-card { background: radial-gradient(circle at 20% 20%, #3d2c20 0%, #17120e 100%); color: #faf6ee; }
+  .mur-reel-card img.mur-reel-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .mur-reel-veil { position: absolute; inset: 0; background: linear-gradient(to top, rgba(16,12,8,.94) 0%, rgba(16,12,8,.35) 50%, rgba(16,12,8,.18) 100%); }
+  .mur-reel-badge {
+    position: absolute; top: 8px; left: 8px; display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 999px; background: rgba(16,12,8,.74); color: #faf6ee;
+    font-size: .72rem; font-weight: 600; backdrop-filter: blur(4px);
+  }
+  .mur-reel-play {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -62%);
+    width: 42px; height: 42px; border-radius: 50%; background: rgba(232,169,72,.92); color: #1a120c;
+    display: grid; place-items: center; font-size: .95rem; box-shadow: 0 4px 14px rgba(0,0,0,.35);
+  }
+  .mur-reel-foot {
+    position: absolute; left: 9px; right: 9px; bottom: 9px; display: grid; gap: 4px;
+  }
+  .mur-reel-quote {
+    font-family: "Fraunces", Georgia, serif; font-style: italic; font-size: .82rem; line-height: 1.22;
+    color: #fffaf0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .mur-reel-who { font-size: .72rem; font-weight: 600; color: #e2cfa9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ── Visionneur plein écran swipe vertical façon TikTok ── */
+  .mur-reel-modal[hidden] { display: none !important; }
+  .mur-reel-modal {
+    position: fixed; inset: 0; z-index: 9999; background: #0d0a08; color: #faf6ee;
+    display: flex; flex-direction: column;
+  }
+  .mur-reel-topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10002;
+    display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+    padding: .75rem 1rem; background: linear-gradient(to bottom, rgba(13,10,8,.85), rgba(13,10,8,0));
+    pointer-events: none;
+  }
+  .mur-reel-topbar > * { pointer-events: auto; }
+  .mur-reel-counter {
+    padding: .3rem .75rem; border-radius: 999px; background: rgba(255,250,240,.14);
+    backdrop-filter: blur(6px); font-size: .8rem; font-weight: 600; color: #faf6ee;
+  }
+  .mur-reel-close {
+    min-height: 38px; padding: 0 .95rem; border-radius: 999px; border: 1px solid rgba(255,250,240,.28);
+    background: rgba(13,10,8,.72); color: #faf6ee; font: 600 .85rem/1 "Work Sans", sans-serif;
+    cursor: pointer; backdrop-filter: blur(6px);
+  }
+  .mur-reel-feed {
+    height: 100dvh; width: 100%; overflow-y: auto; scroll-snap-type: y mandatory;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .mur-reel-feed::-webkit-scrollbar { display: none; }
+  .mur-reel-slide {
+    height: 100dvh; width: 100%; scroll-snap-align: start; scroll-snap-stop: always;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 3.4rem .9rem 1.2rem; box-sizing: border-box; gap: .75rem; position: relative;
+  }
+  .mur-reel-stage {
+    width: 100%; max-width: 440px; flex: 1; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mur-reel-stage video {
+    width: 100%; max-height: 100%; border-radius: 16px; background: #000;
+    object-fit: contain; box-shadow: 0 12px 36px rgba(0,0,0,.55);
+  }
+  .mur-reel-studio-card {
+    width: 100%; max-height: 100%; overflow-y: auto; border-radius: 18px;
+    background: radial-gradient(120% 90% at 85% 0%, rgba(232,169,72,.18) 0%, rgba(232,169,72,0) 60%), #1f1914;
+    border: 1px solid rgba(232,169,72,.28); padding: 1.5rem 1.35rem; box-sizing: border-box;
+    display: grid; gap: 1rem;
+  }
+  .mur-reel-studio-card audio { width: 100%; }
+  .mur-reel-caption {
+    width: 100%; max-width: 440px; display: grid; gap: .4rem; flex: none;
+    background: rgba(255,250,240,.06); border: 1px solid rgba(255,250,240,.12);
+    border-radius: 14px; padding: .75rem .95rem; box-sizing: border-box;
+  }
+  .mur-reel-caption-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+  .mur-reel-caption-auteur { display: flex; align-items: center; gap: .55rem; color: #faf6ee; text-decoration: none; font-weight: 600; font-size: .92rem; }
+  .mur-reel-caption-auteur img, .mur-reel-caption-auteur span.ini {
+    width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: var(--accent);
+    color: #fff; display: grid; place-items: center; font-size: .82rem; flex: none;
+  }
+  .mur-reel-caption-q { margin: 0; font-family: "Fraunces", Georgia, serif; font-style: italic; font-size: .95rem; color: #f3dfb6; }
+  .mur-reel-caption-txt { margin: 0; font-size: .86rem; line-height: 1.45; color: #e8ded0; }
+  .mur-reel-side-nav {
+    position: fixed; right: 16px; top: 50%; transform: translateY(-50%); z-index: 10002;
+    display: flex; flex-direction: column; gap: .55rem;
+  }
+  .mur-reel-side-btn {
+    width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,250,240,.28);
+    background: rgba(13,10,8,.72); color: #faf6ee; font-size: 1.15rem; cursor: pointer;
+    display: grid; place-items: center; backdrop-filter: blur(6px);
+  }
+  .mur-reel-side-btn:hover { background: var(--logo-or); color: #1a120c; border-color: var(--logo-or); }
+  @media (max-width: 640px) { .mur-reel-side-nav { display: none; } }
   .mur-barre-actions {
     display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between;
     padding-top: .55rem; border-top: 1px solid var(--line);
@@ -212,10 +345,57 @@
     <a href="/mur/?filtre=mes" class="mur-filtre {% if filtre == 'mes' %}actif{% endif %}">Mes publications</a>
   </nav>
 
+  <!-- ══ CARROUSEL SWIPE CAPSULES MICRO OUVERT (façon TikTok) ══ -->
+  {% if capsules_micro %}
+  <section class="mur-reels-box" aria-label="Capsules Micro Ouvert">
+    <div class="mur-reels-head">
+      <div>
+        <h2 class="mur-reels-titre">🎬 Capsules Micro Ouvert <span class="mur-badge">{{ capsules_micro|length }}</span></h2>
+        <div class="mur-reels-sous">Glisse horizontalement ou touche une capsule pour swiper en plein écran.</div>
+      </div>
+      <div class="mur-reels-nav">
+        <button type="button" class="mur-reels-arrow" data-reels-scroll="-1" aria-label="Capsules précédentes">‹</button>
+        <button type="button" class="mur-reels-arrow" data-reels-scroll="1" aria-label="Capsules suivantes">›</button>
+        <a href="/questions/" style="font-size:.82rem;color:var(--accent);font-weight:600;text-decoration:none;margin-left:.25rem;">Tout voir →</a>
+      </div>
+    </div>
+    <div class="mur-reels-track" id="mur-reels-track">
+      <a href="/questions/repondre/{% if question_active %}?q={{ question_active.slug }}{% endif %}" class="mur-reel-add">
+        <span class="mur-reel-add-plus">+</span>
+        <strong>Prendre le micro</strong>
+        <span>Vidéo, vocal ou écrit en 1 min</span>
+      </a>
+      {% for cap in capsules_micro %}
+      <button type="button" class="mur-reel-card" data-reel-open="{{ forloop.counter0 }}" aria-label="Ouvrir la capsule de {{ cap.auteur_nom }}">
+        {% if cap.thumb_url %}
+          <img src="{{ cap.thumb_url }}" alt="" class="mur-reel-bg" loading="lazy">
+        {% endif %}
+        <span class="mur-reel-veil"></span>
+        <span class="mur-reel-badge">
+          {% if cap.type == 'video' %}▶ {{ cap.duree }}{% elif cap.type == 'audio' %}🎧 {{ cap.duree }}{% else %}✍ Écrit{% endif %}
+        </span>
+        {% if cap.type == 'video' %}
+          <span class="mur-reel-play" aria-hidden="true">▶</span>
+        {% endif %}
+        <span class="mur-reel-foot">
+          <span class="mur-reel-quote">{% if cap.extrait %}« {{ cap.extrait }} »{% elif cap.question_texte %}« {{ cap.question_texte }} »{% endif %}</span>
+          <span class="mur-reel-who">{{ cap.auteur_nom }}{% if cap.auteur_village %} · {{ cap.auteur_village }}{% endif %}</span>
+        </span>
+      </button>
+      {% endfor %}
+    </div>
+  </section>
+  {{ capsules_micro|json_script:"mur-capsules-data" }}
+  {% endif %}
+
   <!-- ══ FIL CHRONOLOGIQUE ══ -->
-  {% if not entrees_fil %}
+  {% if not entrees_fil and not capsules_micro %}
   <section class="mur-card" style="text-align:center;padding:2rem 1.2rem;">
     <p style="margin:0;color:var(--ink-soft);">Le Mur des pionniers attend sa première publication. Partage une réflexion, un lien ou une capsule ci-dessus !</p>
+  </section>
+  {% elif not entrees_fil and filtre == 'micro_ouvert' %}
+  <section class="mur-card" style="text-align:center;padding:1.4rem 1.2rem;">
+    <p style="margin:0;color:var(--ink-soft);">Toutes les capsules Micro Ouvert sont dans le carrousel ci-dessus. Touche une capsule pour les parcourir en mode swipe plein écran !</p>
   </section>
   {% endif %}
 
@@ -333,43 +513,23 @@
         </div>
       </article>
       {% endwith %}
-    {% else %}
-      {% with r=entree.rep %}
-      <article class="mur-card">
-        <div class="mur-post-head">
-          <a href="/p/{{ r.user.username }}/" class="mur-auteur">
-            {% if entree.auteur_photo %}
-              <img src="{{ entree.auteur_photo }}" alt="" class="mur-avatar">
-            {% else %}
-              <span class="mur-avatar">{{ entree.auteur_nom|slice:":1"|upper }}</span>
-            {% endif %}
-            <div>
-              <div class="mur-auteur-nom">{{ entree.auteur_nom }}</div>
-              <div class="mur-auteur-meta">{% if entree.auteur_village %}{{ entree.auteur_village }} · {% endif %}{{ r.created|date:"j F Y" }}</div>
-            </div>
-          </a>
-          <div class="mur-badges">
-            <span class="mur-badge mur-badge--site">🎙️ Micro Ouvert</span>
-          </div>
-        </div>
-        {% if r.question_texte %}<h2 class="mur-titre">« {{ r.question_texte }} »</h2>{% endif %}
-        <div class="mur-media-qdj">
-          {% if r.video %}
-            <video controls preload="metadata" playsinline {% if r.thumbnail %}poster="{{ r.thumbnail.url }}"{% endif %} src="{{ r.video.url }}"></video>
-          {% elif r.audio %}
-            <audio controls preload="metadata" src="{{ r.audio.url }}"></audio>
-          {% endif %}
-        </div>
-        {% if r.corps %}<p class="mur-texte">{{ r.corps }}</p>{% elif r.citation %}<p class="mur-texte">« {{ r.citation }} »</p>{% endif %}
-        <div class="mur-barre-actions">
-          <a href="/questions/" style="font-size:.84rem;color:var(--accent);font-weight:600;text-decoration:none;">Voir dans le Micro Ouvert →</a>
-          <a href="/questions/repondre/" style="font-size:.84rem;color:var(--ink-soft);text-decoration:none;">Répondre à mon tour →</a>
-        </div>
-      </article>
-      {% endwith %}
     {% endif %}
   {% endfor %}
 
+</div>
+
+<!-- ══ VISIONNEUR PLEIN ÉCRAN SWIPE VERTICAL (FAÇON TIKTOK) ══ -->
+<div id="mur-reel-modal" class="mur-reel-modal" hidden role="dialog" aria-modal="true" aria-label="Capsules Micro Ouvert">
+  <div class="mur-reel-topbar">
+    <span class="mur-reel-counter" id="mur-reel-counter">1 / 1</span>
+    <span style="font-size:.78rem;color:#d6c7ae;">Glisser ↕ pour passer à la suivante</span>
+    <button type="button" class="mur-reel-close" id="mur-reel-close">✕ Fermer</button>
+  </div>
+  <div class="mur-reel-side-nav" aria-label="Navigation entre capsules">
+    <button type="button" class="mur-reel-side-btn" id="mur-reel-prev" aria-label="Capsule précédente">↑</button>
+    <button type="button" class="mur-reel-side-btn" id="mur-reel-next" aria-label="Capsule suivante">↓</button>
+  </div>
+  <div class="mur-reel-feed" id="mur-reel-feed"></div>
 </div>
 
 <script>
@@ -419,6 +579,157 @@
       })
       .catch(function () {});
     });
+  });
+
+  // ── Carrousel horizontal + Visionneur swipe vertical (façon TikTok) ──
+  var track = document.getElementById('mur-reels-track');
+  document.querySelectorAll('[data-reels-scroll]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (!track) return;
+      var dir = parseInt(btn.getAttribute('data-reels-scroll'), 10) || 1;
+      track.scrollBy({ left: dir * 340, behavior: 'smooth' });
+    });
+  });
+
+  var dataEl = document.getElementById('mur-capsules-data');
+  var modal = document.getElementById('mur-reel-modal');
+  var feed = document.getElementById('mur-reel-feed');
+  var counter = document.getElementById('mur-reel-counter');
+  var closeBtn = document.getElementById('mur-reel-close');
+  var prevBtn = document.getElementById('mur-reel-prev');
+  var nextBtn = document.getElementById('mur-reel-next');
+  var capsules = [];
+  if (dataEl) {
+    try { capsules = JSON.parse(dataEl.textContent || '[]'); } catch (e) { capsules = []; }
+  }
+  var construit = false;
+  var indexActif = 0;
+  var observer = null;
+
+  function esc(s) {
+    var d = document.createElement('div');
+    d.textContent = s || '';
+    return d.innerHTML;
+  }
+
+  function stopperMedias(saufSlide) {
+    if (!feed) return;
+    feed.querySelectorAll('video, audio').forEach(function (m) {
+      if (!saufSlide || !saufSlide.contains(m)) {
+        try { m.pause(); } catch (e) {}
+      }
+    });
+  }
+
+  function activerSlide(idx) {
+    if (!feed || !capsules.length) return;
+    indexActif = Math.max(0, Math.min(capsules.length - 1, idx));
+    if (counter) counter.textContent = (indexActif + 1) + ' / ' + capsules.length;
+    var slide = feed.children[indexActif];
+    stopperMedias(slide);
+    if (slide) {
+      var v = slide.querySelector('video');
+      if (v) {
+        var p = v.play();
+        if (p && p.catch) p.catch(function () {});
+      }
+    }
+  }
+
+  function construireFeed() {
+    if (construit || !feed || !capsules.length) return;
+    construit = true;
+    feed.innerHTML = capsules.map(function (c, i) {
+      var mediaHtml = '';
+      if (c.type === 'video' && c.video_url) {
+        mediaHtml = '<video controls playsinline preload="metadata" '
+          + (c.thumb_url ? 'poster="' + esc(c.thumb_url) + '" ' : '')
+          + 'src="' + esc(c.video_url) + '"></video>';
+      } else if (c.type === 'audio' && c.audio_url) {
+        mediaHtml = '<div class="mur-reel-studio-card">'
+          + (c.question_texte ? '<p class="mur-reel-caption-q">« ' + esc(c.question_texte) + ' »</p>' : '')
+          + '<audio controls preload="metadata" src="' + esc(c.audio_url) + '"></audio>'
+          + (c.corps ? '<p class="mur-reel-caption-txt">' + esc(c.corps) + '</p>' : '')
+          + '</div>';
+      } else {
+        mediaHtml = '<div class="mur-reel-studio-card">'
+          + (c.question_texte ? '<p class="mur-reel-caption-q">« ' + esc(c.question_texte) + ' »</p>' : '')
+          + '<p class="mur-reel-caption-txt" style="font-size:1.04rem;line-height:1.55;">' + esc(c.corps || c.extrait) + '</p>'
+          + '</div>';
+      }
+      var avatarHtml = c.auteur_photo
+        ? '<img src="' + esc(c.auteur_photo) + '" alt="">'
+        : '<span class="ini">' + esc((c.auteur_nom || '?').slice(0, 1).toUpperCase()) + '</span>';
+      var sous = (c.auteur_village ? esc(c.auteur_village) + ' · ' : '') + esc(c.date_label);
+      return '<section class="mur-reel-slide" data-slide-idx="' + i + '">'
+        + '<div class="mur-reel-stage">' + mediaHtml + '</div>'
+        + '<div class="mur-reel-caption">'
+        +   '<div class="mur-reel-caption-head">'
+        +     '<a class="mur-reel-caption-auteur" href="/p/' + encodeURIComponent(c.auteur_username) + '/">'
+        +       avatarHtml
+        +       '<span>' + esc(c.auteur_nom) + '<br><small style="font-weight:400;color:#c9b89c;font-size:.76rem;">' + sous + '</small></span>'
+        +     '</a>'
+        +     '<a href="/questions/repondre/" class="mur-btn mur-btn--mini" style="background:var(--logo-or);color:#1a120c;">Répondre →</a>'
+        +   '</div>'
+        +   (c.type === 'video' && c.question_texte ? '<p class="mur-reel-caption-q">« ' + esc(c.question_texte) + ' »</p>' : '')
+        +   (c.type === 'video' && c.extrait ? '<p class="mur-reel-caption-txt">' + esc(c.extrait) + '</p>' : '')
+        + '</div>'
+        + '</section>';
+    }).join('');
+
+    if ('IntersectionObserver' in window) {
+      observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            var idx = parseInt(entry.target.getAttribute('data-slide-idx'), 10);
+            if (!isNaN(idx)) activerSlide(idx);
+          }
+        });
+      }, { root: feed, threshold: 0.65 });
+      Array.prototype.forEach.call(feed.children, function (el) { observer.observe(el); });
+    }
+  }
+
+  function allerSlide(idx) {
+    if (!feed || !capsules.length) return;
+    var cible = Math.max(0, Math.min(capsules.length - 1, idx));
+    var el = feed.children[cible];
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    activerSlide(cible);
+  }
+
+  function ouvrirModal(idx) {
+    if (!modal || !feed || !capsules.length) return;
+    construireFeed();
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    var cible = Math.max(0, Math.min(capsules.length - 1, idx || 0));
+    var el = feed.children[cible];
+    if (el) el.scrollIntoView({ behavior: 'auto', block: 'start' });
+    activerSlide(cible);
+    if (closeBtn) closeBtn.focus();
+  }
+
+  function fermerModal() {
+    if (!modal || modal.hidden) return;
+    stopperMedias(null);
+    modal.hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  document.querySelectorAll('[data-reel-open]').forEach(function (card) {
+    card.addEventListener('click', function () {
+      ouvrirModal(parseInt(card.getAttribute('data-reel-open'), 10) || 0);
+    });
+  });
+  if (closeBtn) closeBtn.addEventListener('click', fermerModal);
+  if (prevBtn) prevBtn.addEventListener('click', function () { allerSlide(indexActif - 1); });
+  if (nextBtn) nextBtn.addEventListener('click', function () { allerSlide(indexActif + 1); });
+  document.addEventListener('keydown', function (e) {
+    if (!modal || modal.hidden) return;
+    if (e.key === 'Escape') fermerModal();
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); allerSlide(indexActif + 1); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); allerSlide(indexActif - 1); }
   });
 })();
 </script>

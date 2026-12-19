@@ -211,7 +211,6 @@ def mur_pionniers(request):
         qs = qs.filter(auteur=request.user)
 
     publications = list(qs[:50])
-    ids_qdj_deja_partages = {p.reponse_qdj_id for p in publications if p.reponse_qdj_id}
 
     entrees_fil = []
     for p in publications:
@@ -240,23 +239,33 @@ def mur_pionniers(request):
             ],
         })
 
-    # Intègre les dernières capsules Micro Ouvert directement dans le Mur pour une vie immédiate
+    # Capsules Micro Ouvert dans un carrousel horizontal + visionneur plein écran swipe (façon TikTok)
+    # pour éviter tout défilement vertical interminable de vidéos dans le Mur.
+    capsules_micro = []
     if filtre in ("tous", "micro_ouvert"):
         qdj_qs = (
             ReponseQDJ.objects.filter(publie=True)
-            .exclude(pk__in=ids_qdj_deja_partages)
             .select_related("user", "user__profile")
-            .order_by("-created")[:15]
+            .order_by("-created")[:20]
         )
         for rep in qdj_qs:
             prof = getattr(rep.user, "profile", None)
-            entrees_fil.append({
-                "kind": "micro_ouvert",
-                "date_tri": rep.created,
-                "rep": rep,
+            type_cap = rep.type_reponse()
+            capsules_micro.append({
+                "id": rep.pk,
+                "type": type_cap,
+                "video_url": rep.video.url if rep.video else "",
+                "audio_url": rep.audio.url if rep.audio else "",
+                "thumb_url": rep.thumbnail.url if rep.thumbnail else (prof.photo.url if (prof and prof.photo) else ""),
+                "question_texte": rep.question_texte or "",
+                "extrait": rep.extrait() or "",
+                "corps": rep.corps or "",
+                "duree": rep.duree_texte or ("Vidéo" if type_cap == "video" else ("Audio" if type_cap == "audio" else "Écrit")),
                 "auteur_nom": _nom_affiche(rep.user),
+                "auteur_username": rep.user.username,
                 "auteur_village": (prof.village if prof else "") or "",
                 "auteur_photo": prof.photo.url if (prof and prof.photo) else "",
+                "date_label": rep.created.strftime("%d/%m/%Y"),
                 "est_moi": rep.user_id == request.user.id,
             })
 
@@ -273,6 +282,7 @@ def mur_pionniers(request):
         "mur.html",
         {
             "entrees_fil": entrees_fil[:50],
+            "capsules_micro": capsules_micro,
             "filtre": filtre,
             "themes_choix": SourceVeille.THEMES_CHOIX,
             "question_active": question_active,

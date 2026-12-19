@@ -199,3 +199,42 @@ class MurPionniersTests(TestCase):
 
         # Non-régression /atelier/
         self.assertEqual(self.client.get("/atelier/").status_code, 200)
+
+    def test_carrousel_capsules_micro_ouvert_separe_du_fil(self):
+        ReponseQDJ.objects.create(
+            user=self.pionnier,
+            question_id="q-swipe",
+            question_texte="Ce qui te donne de l'élan cette semaine ?",
+            corps="Construire le Néovillage ensemble.",
+            publie=True,
+        )
+        self.client.force_login(self.pionnier2)
+        r = self.client.get("/mur/")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'id="mur-reels-track"')
+        self.assertContains(r, 'id="mur-capsules-data"')
+        self.assertContains(r, 'id="mur-reel-modal"')
+        self.assertContains(r, "Construire le Néovillage ensemble.")
+        # Sur le filtre Textes, le carrousel Micro Ouvert est masqué pour rester focalisé
+        r_txt = self.client.get("/mur/?filtre=texte")
+        self.assertNotContains(r_txt, 'id="mur-reels-track"')
+
+    def test_parvis_affiche_membres_et_pont_talk_selon_role(self):
+        from profiles.models import Salon
+        Salon.objects.get_or_create(slug="parvis", defaults={"nom": "Le Parvis", "acces": Salon.TOUS})
+
+        # Un pionnier voit les autres membres, le lien message privé ET le pont Salon Talk
+        self.client.force_login(self.pionnier)
+        r_p = self.client.get("/parvis/")
+        self.assertEqual(r_p.status_code, 200)
+        self.assertContains(r_p, "Au village")
+        self.assertContains(r_p, "Yonathan")
+        self.assertContains(r_p, f'/messages/{self.pionnier2.username}/')
+        self.assertContains(r_p, "atelier.neovillage.org/call/")
+
+        # Un collaborateur voit les membres du Parvis, mais JAMAIS le lien du Salon Talk pionniers
+        self.client.force_login(self.collab)
+        r_c = self.client.get("/parvis/")
+        self.assertEqual(r_c.status_code, 200)
+        self.assertContains(r_c, "Au village")
+        self.assertNotContains(r_c, "atelier.neovillage.org/call/")

@@ -2,61 +2,234 @@
 {% block title %}{{ salon.nom }} — Almanak{% endblock %}
 {% block extra_head %}
 <style>
-  .pv { max-width: 720px; margin: 0 auto; padding: 2rem 1rem 4rem; }
-  .pv-salons { display: flex; gap: .5rem; margin-bottom: 1rem; flex-wrap: wrap; }
-  .pv-salon { padding: .3rem .9rem; border-radius: 999px; border: 1px solid var(--line); text-decoration: none; color: var(--ink-soft); font-size: .85rem; }
+  .pv-shell {
+    max-width: 1020px; margin: 0 auto; padding: 1.4rem 1rem 3.5rem;
+    display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1.4rem; align-items: start;
+  }
+  .pv-main { min-width: 0; }
+  .pv-salons { display: flex; gap: .5rem; margin-bottom: .9rem; flex-wrap: wrap; align-items: center; }
+  .pv-salon {
+    padding: .35rem .9rem; border-radius: 999px; border: 1px solid var(--line);
+    text-decoration: none; color: var(--ink-soft); font-size: .85rem; font-weight: 500;
+  }
   .pv-salon.actif { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .pv h1 { font-family: "Fraunces", Georgia, serif; font-size: 1.7rem; margin: 0 0 .2rem; }
-  .pv-desc { color: var(--ink-soft); font-size: .9rem; margin: 0 0 1.4rem; }
-  .pv-fil { display: flex; flex-direction: column; gap: .7rem; margin-bottom: 1.2rem; }
+  .pv-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; margin-bottom: .35rem; }
+  .pv-head h1 { font-family: "Fraunces", Georgia, serif; font-size: 1.75rem; margin: 0; }
+  .pv-count {
+    display: inline-flex; align-items: center; gap: .4rem; font-size: .82rem; font-weight: 600;
+    color: var(--accent); background: var(--surface); border: 1px solid var(--line);
+    padding: .25rem .7rem; border-radius: 999px;
+  }
+  .pv-desc { color: var(--ink-soft); font-size: .92rem; margin: 0 0 1rem; }
+
+  /* Bandeau d'avatars rapide (toujours visible, surtout utile sur mobile) */
+  .pv-strip {
+    display: flex; align-items: center; gap: .55rem; overflow-x: auto; padding: .55rem .75rem;
+    margin-bottom: 1.1rem; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 14px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .pv-strip::-webkit-scrollbar { display: none; }
+  .pv-strip-item {
+    flex: none; display: flex; flex-direction: column; align-items: center; gap: .25rem;
+    width: 60px; text-decoration: none; color: var(--ink);
+  }
+  .pv-strip-av-wrap { position: relative; }
+  .pv-strip-av {
+    width: 40px; height: 40px; border-radius: 50%; object-fit: cover;
+    background: var(--accent-soft); display: grid; place-items: center;
+    font-weight: 700; font-size: .88rem; color: var(--ink); border: 2px solid var(--surface);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .pv-dot-recent {
+    position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; border-radius: 50%;
+    background: #2f7d46; border: 2px solid var(--surface);
+  }
+  .pv-strip-nom {
+    font-size: .71rem; color: var(--ink-soft); width: 100%; text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .pv-fil { display: flex; flex-direction: column; gap: .75rem; margin-bottom: 1.15rem; }
   .pv-msg { display: flex; gap: .7rem; align-items: flex-start; }
-  .pv-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex-shrink: 0; background: var(--accent-soft); display: flex; align-items: center; justify-content: center; font-weight: 600; color: var(--ink-soft); }
-  .pv-bulle { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .6rem .9rem; flex: 1; min-width: 0; }
+  .pv-avatar {
+    width: 38px; height: 38px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+    background: var(--accent-soft); display: flex; align-items: center; justify-content: center;
+    font-weight: 600; color: var(--ink);
+  }
+  .pv-bulle { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .65rem .95rem; flex: 1; min-width: 0; }
   .pv-bulle.moi { border-color: var(--accent); }
-  .pv-meta { font-size: .75rem; color: var(--ink-soft); margin-bottom: .2rem; }
-  .pv-meta a { color: inherit; font-weight: 600; text-decoration: none; }
-  .pv-badge { font-size: .68rem; padding: .05rem .45rem; border-radius: 999px; border: 1px solid var(--line); margin-left: .3rem; }
-  .pv-corps { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .pv-form { display: flex; gap: .5rem; position: sticky; bottom: 0; background: var(--bg, #f5f0eb); padding: .6rem 0; }
-  .pv-form textarea { flex: 1; resize: vertical; min-height: 44px; padding: .55rem .8rem; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; }
-  .pv-form button { padding: 0 1.2rem; border: none; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
-  .pv-vide { color: var(--ink-soft); font-style: italic; }
+  .pv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .45rem; font-size: .77rem; color: var(--ink-soft); margin-bottom: .25rem; }
+  .pv-meta a { color: var(--ink); font-weight: 600; text-decoration: none; }
+  .pv-meta a.pv-dm-mini { margin-left: auto; font-weight: 500; color: var(--accent); font-size: .74rem; }
+  .pv-badge { font-size: .68rem; padding: .08rem .48rem; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-soft); }
+  .pv-corps { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.48; }
+  .pv-vide {
+    background: var(--surface); border: 1px dashed var(--line); border-radius: 14px;
+    padding: 1.35rem 1.1rem; color: var(--ink-soft); text-align: center; margin: 0;
+  }
+  .pv-form { display: flex; gap: .5rem; position: sticky; bottom: 0; background: var(--bg, #f5f0eb); padding: .65rem 0; }
+  .pv-form textarea { flex: 1; resize: vertical; min-height: 46px; padding: .6rem .85rem; border: 1.5px solid var(--line); border-radius: 12px; font: inherit; background: var(--surface); color: var(--ink); }
+  .pv-form button { padding: 0 1.25rem; border: none; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+
+  /* Colonne latérale : Membres + Pont Salon Talk */
+  .pv-side { display: grid; gap: 1rem; position: sticky; top: 1rem; }
+  .pv-card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    padding: 1rem; display: grid; gap: .75rem;
+  }
+  .pv-card h2 {
+    margin: 0; font-family: "Fraunces", Georgia, serif; font-size: 1.05rem;
+    display: flex; align-items: center; justify-content: space-between; gap: .4rem;
+  }
+  .pv-card-sub { margin: -.35rem 0 0; font-size: .8rem; color: var(--ink-soft); line-height: 1.4; }
+  .pv-membres-liste { display: grid; gap: .5rem; max-height: 360px; overflow-y: auto; padding-right: 2px; }
+  .pv-membre-row {
+    display: flex; align-items: center; gap: .6rem; padding: .3rem .35rem;
+    border-radius: 10px; transition: background .15s ease;
+  }
+  .pv-membre-row:hover { background: var(--bg); }
+  .pv-membre-av {
+    width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none;
+    background: var(--accent-soft); display: grid; place-items: center; font-weight: 700; font-size: .82rem; color: var(--ink);
+  }
+  .pv-membre-info { flex: 1; min-width: 0; text-decoration: none; color: inherit; }
+  .pv-membre-nom { display: block; font-size: .86rem; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pv-membre-vil { display: block; font-size: .74rem; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pv-dm-btn {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); text-decoration: none; font-size: .85rem;
+  }
+  .pv-dm-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .pv-talk-list { display: grid; gap: .5rem; }
+  .pv-talk-msg { background: var(--bg); border-radius: 10px; padding: .5rem .65rem; font-size: .82rem; }
+  .pv-talk-meta { font-size: .72rem; color: var(--ink-soft); font-weight: 600; margin-bottom: .15rem; }
+  .pv-talk-txt { line-height: 1.38; color: var(--ink); overflow-wrap: anywhere; }
+  .pv-talk-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+    min-height: 40px; padding: 0 1rem; border-radius: 999px; background: var(--accent);
+    color: #fff; text-decoration: none; font-size: .85rem; font-weight: 600;
+  }
+  .pv-talk-btn:hover { opacity: .92; }
+
+  @media (max-width: 860px) {
+    .pv-shell { grid-template-columns: 1fr; padding-top: 1rem; }
+    .pv-side { position: static; }
+    .pv-membres-liste { max-height: 260px; }
+  }
 </style>
 {% endblock %}
 {% block content %}
-<div class="pv">
-  {% if salons|length > 1 %}
-  <nav class="pv-salons">
-    {% for s in salons %}<a class="pv-salon {% if s.pk == salon.pk %}actif{% endif %}" href="{% if s.slug == 'parvis' %}/parvis/{% else %}/parvis/{{ s.slug }}/{% endif %}">{{ s.nom }}</a>{% endfor %}
-  </nav>
-  {% endif %}
-  <h1>{{ salon.nom }}</h1>
-  {% if salon.description %}<p class="pv-desc">{{ salon.description }}</p>{% endif %}
+<div class="pv-shell">
+  <main class="pv-main">
+    {% if salons|length > 1 %}
+    <nav class="pv-salons" aria-label="Salons">
+      {% for s in salons %}<a class="pv-salon {% if s.pk == salon.pk %}actif{% endif %}" href="{% if s.slug == 'parvis' %}/parvis/{% else %}/parvis/{{ s.slug }}/{% endif %}">{{ s.nom }}</a>{% endfor %}
+    </nav>
+    {% endif %}
 
-  <div class="pv-fil">
-    {% for m in fil %}
-    <div class="pv-msg">
-      {% if m.auteur.profile.photo %}<img class="pv-avatar" src="{{ m.auteur.profile.photo.url }}" alt="">
-      {% else %}<div class="pv-avatar">{{ m.auteur.first_name|default:m.auteur.username|first|upper }}</div>{% endif %}
-      <div class="pv-bulle {% if m.auteur == user %}moi{% endif %}">
-        <div class="pv-meta">
-          <a href="/p/{{ m.auteur.username }}/">{{ m.auteur.profile.nom_artiste|default:m.auteur.first_name|default:m.auteur.username }}</a>
-          {% if m.auteur.profile.role == 'collaborateur' %}<span class="pv-badge">Collaborateur</span>{% endif %}
-          · {{ m.created|date:"j M, H:i" }}
-        </div>
-        <div class="pv-corps">{{ m.corps }}</div>
-      </div>
+    <div class="pv-head">
+      <h1>{{ salon.nom }}</h1>
+      <span class="pv-count">👥 {{ nb_membres }} membre{{ nb_membres|pluralize }} au village</span>
     </div>
-    {% empty %}
-    <p class="pv-vide">Personne n'a encore parlé ici. Lance la conversation !</p>
-    {% endfor %}
-  </div>
+    {% if salon.description %}<p class="pv-desc">{{ salon.description }}</p>{% endif %}
 
-  <form method="post" class="pv-form">
-    {% csrf_token %}
-    <textarea name="corps" maxlength="2000" required placeholder="Écris au village…"></textarea>
-    <button type="submit">Envoyer</button>
-  </form>
+    <!-- Visages des membres du village -->
+    {% if membres_salon %}
+    <div class="pv-strip" aria-label="Membres présents dans ce salon">
+      {% for mb in membres_salon|slice:":18" %}
+      <a href="/p/{{ mb.username }}/" class="pv-strip-item" title="{{ mb.nom }}{% if mb.village %} · {{ mb.village }}{% endif %}">
+        <span class="pv-strip-av-wrap">
+          {% if mb.photo_url %}<img class="pv-strip-av" src="{{ mb.photo_url }}" alt="">
+          {% else %}<span class="pv-strip-av">{{ mb.nom|first|upper }}</span>{% endif %}
+          {% if mb.recent %}<span class="pv-dot-recent" title="Actif récemment"></span>{% endif %}
+        </span>
+        <span class="pv-strip-nom">{% if mb.est_moi %}Toi{% else %}{{ mb.nom }}{% endif %}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="pv-fil" id="pv-fil">
+      {% for m in fil %}
+      <div class="pv-msg">
+        {% if m.auteur.profile.photo %}<img class="pv-avatar" src="{{ m.auteur.profile.photo.url }}" alt="">
+        {% else %}<div class="pv-avatar">{{ m.auteur.first_name|default:m.auteur.username|first|upper }}</div>{% endif %}
+        <div class="pv-bulle {% if m.auteur == user %}moi{% endif %}">
+          <div class="pv-meta">
+            <a href="/p/{{ m.auteur.username }}/">{{ m.auteur.profile.nom_artiste|default:m.auteur.first_name|default:m.auteur.username }}</a>
+            {% if m.auteur.profile.village %}<span>· {{ m.auteur.profile.village }}</span>{% endif %}
+            {% if m.auteur.profile.role == 'collaborateur' %}<span class="pv-badge">Collaborateur</span>{% endif %}
+            <span>· {{ m.created|date:"j M, H:i" }}</span>
+            {% if m.auteur != user %}
+            <a class="pv-dm-mini" href="/messages/{{ m.auteur.username }}/">Écrire en privé →</a>
+            {% endif %}
+          </div>
+          <div class="pv-corps">{{ m.corps }}</div>
+        </div>
+      </div>
+      {% empty %}
+      <p class="pv-vide">Le Parvis est prêt : {{ nb_membres }} membre{{ nb_membres|pluralize }} peuvent te lire ici. Lance la conversation !</p>
+      {% endfor %}
+    </div>
+
+    <form method="post" class="pv-form">
+      {% csrf_token %}
+      <textarea name="corps" maxlength="2000" required placeholder="Écris au village…"></textarea>
+      <button type="submit">Envoyer</button>
+    </form>
+  </main>
+
+  <aside class="pv-side" aria-label="Membres et Salon Talk">
+    <!-- Annuaire rapide des membres -->
+    <section class="pv-card">
+      <h2>
+        <span>Au village</span>
+        <span style="font-family:inherit;font-size:.78rem;color:var(--ink-soft);font-weight:600;">{{ nb_membres }}</span>
+      </h2>
+      <p class="pv-card-sub">Les personnes réunies dans ce salon. Clique un nom pour voir son portrait ou ✉ pour lui écrire en privé.</p>
+      <div class="pv-membres-liste">
+        {% for mb in membres_salon %}
+        <div class="pv-membre-row">
+          <span class="pv-strip-av-wrap">
+            {% if mb.photo_url %}<img class="pv-membre-av" src="{{ mb.photo_url }}" alt="">
+            {% else %}<span class="pv-membre-av">{{ mb.nom|first|upper }}</span>{% endif %}
+            {% if mb.recent %}<span class="pv-dot-recent" title="Actif récemment"></span>{% endif %}
+          </span>
+          <a href="/p/{{ mb.username }}/" class="pv-membre-info">
+            <span class="pv-membre-nom">{{ mb.nom }}{% if mb.est_moi %} <small style="font-weight:400;color:var(--ink-soft);">(toi)</small>{% endif %}</span>
+            <span class="pv-membre-vil">{% if mb.village %}{{ mb.village }}{% else %}{% if mb.est_collab %}Collaborateur{% else %}Pionnier{% endif %}{% endif %}</span>
+          </a>
+          {% if not mb.est_moi %}
+          <a href="/messages/{{ mb.username }}/" class="pv-dm-btn" title="Envoyer un message privé à {{ mb.nom }}" aria-label="Écrire à {{ mb.nom }}">✉</a>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <a href="/messages/" style="font-size:.82rem;color:var(--accent);font-weight:600;text-decoration:none;">Ouvrir mes messages privés →</a>
+    </section>
+
+    <!-- Pont Salon Talk (pionniers & admins uniquement) -->
+    {% if talk_room_lien %}
+    <section class="pv-card">
+      <h2><span>💬 Salon Talk</span></h2>
+      <p class="pv-card-sub">Le salon d'équipe et d'appels en direct sur <strong>atelier.neovillage.org</strong>.</p>
+      {% if talk_messages %}
+      <div class="pv-talk-list">
+        {% for tm in talk_messages %}
+        <div class="pv-talk-msg">
+          <div class="pv-talk-meta">{{ tm.actor }}{% if tm.timestamp %} · {{ tm.timestamp }}{% endif %}</div>
+          <div class="pv-talk-txt">{{ tm.message|truncatechars:180 }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="pv-card-sub" style="margin:0;font-style:italic;">Retrouve les discussions et appels vidéo du groupe directement dans Talk.</p>
+      {% endif %}
+      <a href="{{ talk_room_lien }}" target="_blank" rel="noopener" class="pv-talk-btn">Rejoindre le salon Talk →</a>
+    </section>
+    {% endif %}
+  </aside>
 </div>
-<script>window.scrollTo(0, document.body.scrollHeight);</script>
 {% endblock %}

@@ -14,13 +14,15 @@ import logging
 import os
 import re
 import secrets
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib import messages as flash
 from django.contrib.auth import login as auth_login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.db import transaction
+from django.db.models import F
 from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
 from django.views.decorators.http import require_POST
 from django.shortcuts import get_object_or_404, redirect, render
@@ -264,6 +266,10 @@ def bienvenue_collaborateur(request):
 
 # ── Salons (Le Parvis) ───────────────────────────────────────────────────────
 
+TALK_PIONNIER_ROOM = "b5zpbo3j"
+TALK_NC_BASE = "https://atelier.neovillage.org"
+
+
 @login_required
 def salon(request, slug="parvis"):
     le_salon = get_object_or_404(Salon, slug=slug)
@@ -277,7 +283,61 @@ def salon(request, slug="parvis"):
     fil = list(le_salon.messages_salon.select_related("auteur__profile").order_by("-created")[:100])
     fil.reverse()
     salons = [s for s in Salon.objects.order_by("id") if s.ouvert_a(request.user)]
-    return render(request, "parvis.html", {"salon": le_salon, "fil": fil, "salons": salons})
+
+    profil_moi = UserProfile.objects.filter(user=request.user).first()
+    est_collaborateur = bool(profil_moi and profil_moi.is_collaborateur())
+
+    # Présence des membres du village (selon le niveau d'accès du salon)
+    membres_qs = UserProfile.objects.filter(user__is_active=True).select_related("user")
+    if le_salon.acces == Salon.PIONNIERS:
+        membres_qs = membres_qs.exclude(role=UserProfile.COLLABORATEUR)
+    membres_qs = membres_qs.order_by(F("user__last_login").desc(nulls_last=True), "-user__date_joined")
+    nb_membres = membres_qs.count()
+    seuil_recent = timezone.now() - timedelta(days=7)
+    membres_salon = []
+    for p in membres_qs[:60]:
+        u = p.user
+        nom = (p.nom_artiste or "").strip() or (u.first_name or "").strip() or u.username
+        membres_salon.append({
+            "nom": nom,
+            "username": u.username,
+            "village": (p.village or "").strip(),
+            "photo_url": p.photo.url if p.photo else "",
+            "est_collab": p.role == UserProfile.COLLABORATEUR,
+            "est_moi": u.pk == request.user.pk,
+            "recent": bool(u.last_login and u.last_login >= seuil_recent),
+        })
+
+    # Pont Salon Talk Nextcloud (strictement réservé aux pionniers / admins, jamais aux collaborateurs)
+    talk_room_lien = ""
+    talk_messages = None
+    if not est_collaborateur:
+        talk_room_lien = f"{TALK_NC_BASE}/call/{TALK_PIONNIER_ROOM}"
+        try:
+            from config.nextcloud import configured as nc_configured, nouvelles_groupe
+            if nc_configured():
+                cle_cache = f"parvis_talk_{TALK_PIONNIER_ROOM}"
+                talk_messages = cache.get(cle_cache)
+                if talk_messages is None:
+                    talk_messages = nouvelles_groupe(TALK_PIONNIER_ROOM, limit=6) or []
+                    cache.set(cle_cache, talk_messages, 60)
+        except Exception:
+            talk_messages = []
+
+    return render(
+        request,
+        "parvis.html",
+        {
+            "salon": le_salon,
+            "fil": fil,
+            "salons": salons,
+            "membres_salon": membres_salon,
+            "nb_membres": nb_membres,
+            "talk_room_lien": talk_room_lien,
+            "talk_messages": talk_messages,
+            "est_collaborateur": est_collaborateur,
+        },
+    )
 
 
 def derniers_messages_parvis(limite=4):

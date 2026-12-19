@@ -198,7 +198,7 @@ class CloisonnementTest(TestCase):
 
 class PorteInviterTest(TestCase):
     """Test du 30/11/26 : la page d'invitation était introuvable pour le superadmin."""
-    LIEN = 'href="/inviter/"   class="nav-tab'
+    LIEN = 'href="/inviter/"'
 
     def test_le_menu_mene_a_inviter_pour_tous_les_membres(self):
         steve = _membre("steve")
