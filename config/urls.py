@@ -61,7 +61,7 @@ from profiles.activation_c1 import activer_profil
 from profiles.questions_village import poser_question_village
 from profiles.carte_neovillage import api_carte_neovillage, carte_neovillage
 from profiles.alma_accueil import api_alma_accueil, api_alma_lead, api_alma_statut
-from profiles.accueil_alma import accueil_alma_page, api_accueil_alma_etape
+from profiles.accueil_alma import accueil_alma_page, api_accueil_alma_etape, telecharger_voute_zip
 from territories.revue_site import (
     api_revue_commentaire_detail,
     api_revue_commentaires,
@@ -647,6 +647,7 @@ urlpatterns = [
     path("mur/media/<int:pk>/", mur_media, name="mur_media"),
     path("onboarding/", onboarding, name="onboarding"),
     path("accueil-alma/", accueil_alma_page, name="accueil_alma"),
+    path("accueil-alma/voute.zip", telecharger_voute_zip, name="accueil_alma_voute_zip"),
     path("api/alma/accueil-guide/", api_accueil_alma_etape, name="api_accueil_alma_etape"),
     path("pionniers/", pionniers, name="pionniers"),
     path("mixer/", mixer, name="mixer"),

@@ -8,14 +8,17 @@ Endpoints :
 
 from __future__ import annotations
 
+import io
 import json
 import logging
 import os
 import re
+import unicodedata
 import urllib.request
+import zipfile
 
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -26,6 +29,7 @@ from config.geocodage import (
     centroide_village_connu,
     resoudre_coordonnees_village,
 )
+from config.modele_voute import fichiers as fichiers_modele_voute
 
 from .inscription import nom_public_utilisateur
 from .models import UserProfile
@@ -123,69 +127,298 @@ ETAPES_ALMA = [
 ETAPES_PAR_ID = {e["id"]: e for e in ETAPES_ALMA}
 
 
-def construire_voute_markdown(user, profile: UserProfile) -> str:
-    """Construit la note Markdown souveraine `Mon profil Almanak.md` à partir du profil."""
-    nom = nom_public_utilisateur(user)
-    jour = timezone.localdate().isoformat()
-    parrain_nom = nom_public_utilisateur(profile.parrain) if profile.parrain_id else ""
+def _cle_concept(texte: str) -> str:
+    """Clé normalisée (sans accents ni casse) pour éviter les doublons de notes atomiques."""
+    decomp = unicodedata.normalize("NFD", (texte or "").strip().lower())
+    sans = "".join(ch for ch in decomp if unicodedata.category(ch) != "Mn")
+    return re.sub(r"[^a-z0-9]+", "", sans)
+
+
+def _nom_fichier_note(texte: str, defaut: str = "Note") -> str:
+    """Nettoie un titre en nom de fichier Markdown sûr (accents français préservés, zéro traversal)."""
+    propre = re.sub(r'[\\/:*?"<>|\r\n\t]+', " ", (texte or "").strip())
+    propre = re.sub(r"\.{2,}", " ", propre)
+    propre = re.sub(r"\s+", " ", propre).strip(" .-")
+    if len(propre) > 58:
+        coupe = propre[:58].rsplit(" ", 1)[0].strip(" .-,;:")
+        propre = coupe or propre[:58].strip()
+    if not propre:
+        return defaut
+    return propre[0].upper() + propre[1:]
+
+
+def _decouper_items(texte: str, *, max_items: int = 8) -> list[str]:
+    """Découpe une liste d'idées/projets/passions en items atomiques propres (1 note = 1 idée)."""
+    brut = (texte or "").strip()
+    if not brut:
+        return []
+    # Si plusieurs lignes ou points-virgules/puces, découpe là-dessus d'abord
+    morceaux = re.split(r"[\r\n;•]+", brut)
+    items: list[str] = []
+    for m in morceaux:
+        m = re.sub(r"^\s*[-*–—\d.)]+\s*", "", m).strip()
+        if not m:
+            continue
+        # Si la ligne ressemble à une énumération courte séparée par virgules (ex. « Permaculture, guitare, bois »)
+        sous = [s.strip() for s in m.split(",") if s.strip()]
+        if len(sous) > 1 and all(len(s) <= 65 for s in sous):
+            items.extend(sous)
+        else:
+            items.append(m)
+    vus = set()
+    propres = []
+    for it in items:
+        it_clean = it.strip(" .;,")
+        cle = _cle_concept(it_clean)
+        if len(it_clean) >= 2 and cle and cle not in vus:
+            vus.add(cle)
+            propres.append(it_clean)
+        if len(propres) >= max_items:
+            break
+    return propres
+
+
+def _frontmatter(type_note: str, tags: list[str], jour: str, extras: dict | None = None) -> str:
     lignes = [
         "---",
-        "type: profil",
-        f"nom: {nom}",
-        f"village: {(profile.village or '').strip()}",
-    ]
-    if parrain_nom:
-        lignes.append(f"parrain: {parrain_nom}")
-    lignes.extend([
-        f"updated: {jour}",
+        f"type: {type_note}",
+        f"tags: [{', '.join(tags)}]",
+        f"created: {jour}",
         "status: actif",
-        "---",
-        "",
-        f"# Portrait & Voûte — {nom}",
-        "",
-    ])
-    sections = [
-        ("Village d'attache", profile.village),
-        ("Qui je suis", profile.bio_courte),
-        ("Casquettes", profile.casquettes),
-        ("Passions & élans", profile.passions),
-        ("Projets actifs & offre", profile.offre_culturelle),
-        ("Expériences de vie", profile.experience),
-        ("Ce que je peux transmettre", profile.peut_enseigner),
-        ("Réseau de confiance recherché", profile.relations_cherchees or profile.je_cherche),
     ]
-    a_contenu = False
-    for titre, val in sections:
-        val_propre = (val or "").strip()
-        if val_propre:
-            a_contenu = True
-            lignes.append(f"## {titre}")
-            lignes.append(val_propre)
-            lignes.append("")
-    if not a_contenu:
-        lignes.append("_En cours de rédaction avec Alma…_")
-        lignes.append("")
+    for k, v in (extras or {}).items():
+        if v:
+            lignes.append(f"{k}: {v}")
+    lignes.append("---")
     return "\n".join(lignes)
 
 
-def _synchroniser_voute_nextcloud(user, profile: UserProfile, md_profil: str) -> bool:
-    """Écrit la note dans la voûte Nextcloud si elle est reliée (non bloquant)."""
+def construire_voute_atomique(user, profile: UserProfile) -> list[dict]:
+    """Génère la mini-voûte atomique conforme aux consignes Intelligence / modele_voute.py.
+
+    Retourne une liste ordonnée de dicts : `{"chemin": "...", "titre": "...", "categorie": "...", "contenu": "..."}`.
+    - `_Hub.md` : vue d'ensemble avec `[[wikiliens]]` uniquement (jamais le détail).
+    - `Mon profil Almanak.md` : fiche générale d'identité + liens vers les notes atomiques.
+    - `2-Projects/<Projet>.md` : 1 note atomique par projet actif.
+    - `3-Casquettes/<Casquette>.md` : 1 note atomique par casquette.
+    - `4-Resources/<Concept>.md` : 1 note atomique par passion ou savoir-faire (dédoublonné).
+    """
+    nom = nom_public_utilisateur(user)
+    jour = timezone.localdate().isoformat()
+    village = (profile.village or "").strip()
+    parrain_nom = nom_public_utilisateur(profile.parrain) if profile.parrain_id else ""
+
+    notes_projets: list[dict] = []
+    notes_casquettes: list[dict] = []
+    notes_ressources: list[dict] = []
+    cles_ressources_vues: set[str] = set()
+
+    # 1. Notes atomiques : Projets actifs -> 2-Projects/
+    for proj in _decouper_items(profile.offre_culturelle, max_items=6):
+        titre = _nom_fichier_note(proj, "Projet")
+        chemin = f"2-Projects/{titre}.md"
+        md = "\n".join([
+            _frontmatter("projet", ["projet", "almanak"], jour, {"auteur": nom, "village": village}),
+            "",
+            f"# {titre}",
+            "",
+            f"Projet actif porté par [[Mon profil Almanak|{nom}]]" + (f" ({village})." if village else "."),
+            "",
+            "## En bref",
+            proj,
+            "",
+            "## Prochaines étapes",
+            "_À compléter._",
+            "",
+            "## Liens",
+            "- [[_Hub|Vue d'ensemble de ma voûte]]",
+            "- [[Mon profil Almanak]]",
+            "",
+        ])
+        notes_projets.append({"chemin": chemin, "titre": titre, "categorie": "2-Projects", "contenu": md})
+
+    # 2. Notes atomiques : Casquettes -> 3-Casquettes/
+    for casq in profile.casquettes_liste()[:6]:
+        titre = _nom_fichier_note(casq, "Casquette")
+        chemin = f"3-Casquettes/{titre}.md"
+        md = "\n".join([
+            _frontmatter("casquette", ["casquette", "almanak"], jour, {"auteur": nom}),
+            "",
+            f"# {titre}",
+            "",
+            f"Rôle récurrent de [[Mon profil Almanak|{nom}]] au sein du Néovillage.",
+            "",
+            "## Projets & activités liés",
+            *([f"- [[2-Projects/{p['titre']}|{p['titre']}]]" for p in notes_projets] or ["_À relier au fil du temps._"]),
+            "",
+            "## Liens",
+            "- [[_Hub|Vue d'ensemble de ma voûte]]",
+            "",
+        ])
+        notes_casquettes.append({"chemin": chemin, "titre": titre, "categorie": "3-Casquettes", "contenu": md})
+
+    # 3. Notes atomiques : Passions & Savoir-faire à transmettre -> 4-Resources/ (dédoublonné)
+    for passion in _decouper_items(profile.passions, max_items=6):
+        cle = _cle_concept(passion)
+        if not cle or cle in cles_ressources_vues:
+            continue
+        cles_ressources_vues.add(cle)
+        titre = _nom_fichier_note(passion, "Intérêt")
+        chemin = f"4-Resources/{titre}.md"
+        md = "\n".join([
+            _frontmatter("concept", ["passion", "almanak"], jour, {"auteur": nom}),
+            "",
+            f"# {titre}",
+            "",
+            f"Élan et sujet d'intérêt de [[Mon profil Almanak|{nom}]].",
+            "",
+            "## Notes & pistes",
+            passion,
+            "",
+            "## Liens",
+            "- [[_Hub|Vue d'ensemble de ma voûte]]",
+            "- [[Mon profil Almanak]]",
+            "",
+        ])
+        notes_ressources.append({"chemin": chemin, "titre": titre, "categorie": "4-Resources", "contenu": md})
+
+    for savoir in _decouper_items(profile.peut_enseigner, max_items=6):
+        cle = _cle_concept(savoir)
+        if not cle or cle in cles_ressources_vues:
+            continue
+        cles_ressources_vues.add(cle)
+        titre = _nom_fichier_note(savoir, "Savoir-faire")
+        chemin = f"4-Resources/{titre}.md"
+        md = "\n".join([
+            _frontmatter("savoir-faire", ["savoir-faire", "partage", "almanak"], jour, {"auteur": nom}),
+            "",
+            f"# {titre}",
+            "",
+            f"Savoir-faire que [[Mon profil Almanak|{nom}]] peut transmettre ou montrer au village.",
+            "",
+            "## Ce que je peux partager",
+            savoir,
+            "",
+            "## Liens",
+            "- [[_Hub|Vue d'ensemble de ma voûte]]",
+            "- [[Mon profil Almanak]]",
+            "",
+        ])
+        notes_ressources.append({"chemin": chemin, "titre": titre, "categorie": "4-Resources", "contenu": md})
+
+    # 4. Fiche générale du pionnier : Mon profil Almanak.md
+    lignes_profil = [
+        _frontmatter("profil", ["profil", "almanak"], jour, {"nom": nom, "village": village, "parrain": parrain_nom}),
+        "",
+        f"# Mon profil Almanak — {nom}",
+        "",
+    ]
+    sections = [
+        ("Village d'attache", village),
+        ("Qui je suis", profile.bio_courte),
+        ("Expériences de vie", profile.experience),
+        ("Réseau de confiance recherché", profile.relations_cherchees or profile.je_cherche),
+    ]
+    a_contenu = False
+    for titre_sec, val in sections:
+        val_propre = (val or "").strip()
+        if val_propre:
+            a_contenu = True
+            lignes_profil.extend([f"## {titre_sec}", val_propre, ""])
+    if notes_casquettes:
+        a_contenu = True
+        lignes_profil.append("## Mes casquettes")
+        lignes_profil.extend([f"- [[3-Casquettes/{n['titre']}|{n['titre']}]]" for n in notes_casquettes])
+        lignes_profil.append("")
+    if notes_projets:
+        a_contenu = True
+        lignes_profil.append("## Mes projets actifs")
+        lignes_profil.extend([f"- [[2-Projects/{n['titre']}|{n['titre']}]]" for n in notes_projets])
+        lignes_profil.append("")
+    if notes_ressources:
+        a_contenu = True
+        lignes_profil.append("## Passions & savoir-faire")
+        lignes_profil.extend([f"- [[4-Resources/{n['titre']}|{n['titre']}]]" for n in notes_ressources])
+        lignes_profil.append("")
+    if not a_contenu:
+        lignes_profil.extend(["_En cours de rédaction avec Alma…_", ""])
+    md_profil = "\n".join(lignes_profil)
+
+    # 5. _Hub.md : vue d'ensemble (uniquement des liens, jamais le détail)
+    lignes_hub = [
+        _frontmatter("hub", ["hub", "almanak"], jour, {"auteur": nom, "village": village}),
+        "",
+        f"# Voûte de {nom}",
+        "",
+        "La vue d'ensemble : des liens, jamais le détail.",
+        "",
+        "- [[Mon profil Almanak]] : fiche générale d'identité et réseau de confiance",
+        "- [[CLAUDE]] : règles d'atomisation pour l'IA (une note = une idée)",
+        "- [[SKILLS]] : ce que tu peux demander à ton IA",
+        "",
+        "## Mes projets (`2-Projects/`)",
+        *([f"- [[2-Projects/{n['titre']}|{n['titre']}]]" for n in notes_projets] or ["_À compléter._"]),
+        "",
+        "## Mes casquettes (`3-Casquettes/`)",
+        *([f"- [[3-Casquettes/{n['titre']}|{n['titre']}]]" for n in notes_casquettes] or ["_À compléter._"]),
+        "",
+        "## Passions & savoir-faire (`4-Resources/`)",
+        *([f"- [[4-Resources/{n['titre']}|{n['titre']}]]" for n in notes_ressources] or ["_À compléter._"]),
+        "",
+    ]
+    md_hub = "\n".join(lignes_hub)
+
+    return [
+        {"chemin": "_Hub.md", "titre": "_Hub.md", "categorie": "Racine", "contenu": md_hub},
+        {"chemin": "Mon profil Almanak.md", "titre": "Mon profil Almanak.md", "categorie": "Racine", "contenu": md_profil},
+        *notes_projets,
+        *notes_casquettes,
+        *notes_ressources,
+    ]
+
+
+def construire_voute_markdown(user, profile: UserProfile) -> str:
+    """Retourne le contenu Markdown principal `Mon profil Almanak.md` (compatibilité)."""
+    notes = construire_voute_atomique(user, profile)
+    for n in notes:
+        if n["chemin"] == "Mon profil Almanak.md":
+            return n["contenu"]
+    return notes[0]["contenu"] if notes else ""
+
+
+def _synchroniser_voute_nextcloud(user, profile: UserProfile, notes: list[dict]) -> bool:
+    """Synchronise la fiche générale et les notes atomiques vers Nextcloud sans jamais écraser une note existante."""
     if not profile.nc_username:
         return False
     try:
         from config.nextcloud import VouteAdapter
         adapter = VouteAdapter(profile)
-        ok_p = adapter.ecrire("Almanak/2-Projects/Mon profil Almanak.md", md_profil)
-        # Met aussi à jour la mémoire Alma dans la voûte si initialisée
-        if profile.voute_initialisee:
-            adapter.ecrire("Almanak/alma-contexte.md", md_profil.replace("type: profil", "type: alma-contexte", 1))
-        return bool(ok_p)
+        ok_p = False
+        for n in notes:
+            chemin = n["chemin"]
+            contenu = n["contenu"]
+            if chemin == "Mon profil Almanak.md":
+                ok_p = bool(adapter.ecrire("Almanak/2-Projects/Mon profil Almanak.md", contenu))
+                if profile.voute_initialisee:
+                    adapter.ecrire("Almanak/alma-contexte.md", contenu.replace("type: profil", "type: alma-contexte", 1))
+            elif chemin == "_Hub.md":
+                # Ne jamais écraser un _Hub.md déjà modifié par le pionnier
+                if adapter._absent("Almanak/_Hub.md"):
+                    adapter.ecrire("Almanak/_Hub.md", contenu)
+            else:
+                # Notes atomiques (2-Projects/, 3-Casquettes/, 4-Resources/) : création non destructive uniquement
+                cible = f"Almanak/{chemin}"
+                if adapter._absent(cible):
+                    adapter.ecrire(cible, contenu)
+        return ok_p
     except Exception as exc:
         logger.warning("Synchro voûte accueil Alma ignorée pour %s : %s", user.username, exc)
         return False
 
 
 def _serialiser_profil(user, profile: UserProfile) -> dict:
+    notes_voute = construire_voute_atomique(user, profile)
+    md_profil = next((n["contenu"] for n in notes_voute if n["chemin"] == "Mon profil Almanak.md"), "")
     return {
         "nom": nom_public_utilisateur(user),
         "username": user.username,
@@ -200,7 +433,8 @@ def _serialiser_profil(user, profile: UserProfile) -> dict:
         "peut_enseigner": profile.peut_enseigner or "",
         "relations_cherchees": profile.relations_cherchees or profile.je_cherche or "",
         "pourcentage": profile.pourcentage_profil(),
-        "voute_md": construire_voute_markdown(user, profile),
+        "voute_md": md_profil,
+        "voute_notes": notes_voute,
         "est_pionnier": not profile.is_collaborateur(),
     }
 
@@ -538,11 +772,11 @@ def api_accueil_alma_etape(request):
     if update_fields:
         profile.save(update_fields=sorted(set(update_fields)))
 
-    # Construit et synchronise la voûte si Nextcloud relié (en fin de parcours ou dès la fin d'étape clé)
-    md = construire_voute_markdown(request.user, profile)
+    # Construit et synchronise la voûte atomique si Nextcloud relié
+    notes_voute = construire_voute_atomique(request.user, profile)
     voute_sync = False
-    if etape_id in ("village", "bio", "reseau") or cible_etape >= 8:
-        voute_sync = _synchroniser_voute_nextcloud(request.user, profile, md)
+    if etape_id in ("village", "bio", "projets", "passions", "experience", "reseau") or cible_etape >= 8:
+        voute_sync = _synchroniser_voute_nextcloud(request.user, profile, notes_voute)
 
     prenom = nom_public_utilisateur(request.user)
     echo = _generer_echo_alma(etape_id, prenom, valeur, passe)
@@ -560,3 +794,41 @@ def api_accueil_alma_etape(request):
         "voute_sync": voute_sync,
         "profil": _serialiser_profil(request.user, profile),
     })
+
+
+@never_cache
+@login_required
+def telecharger_voute_zip(request):
+    """Exporte la mini-voûte atomique du pionnier en .zip prêt pour Obsidian (structure Intelligence)."""
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    nom = nom_public_utilisateur(request.user)
+    jour = timezone.localdate().isoformat()
+    racine = f"Almanak-{re.sub(r'[^a-zA-Z0-9_-]+', '-', request.user.username).strip('-') or 'pionnier'}"
+
+    notes = construire_voute_atomique(request.user, profile)
+    modele = fichiers_modele_voute(nom, jour)
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        # Notes atomiques + _Hub.md + Mon profil Almanak.md
+        for n in notes:
+            zf.writestr(f"{racine}/{n['chemin']}", n["contenu"].encode("utf-8"))
+        # Règles IA (CLAUDE.md, SKILLS.md) issues du modèle officiel
+        for cle_mod in ("CLAUDE.md", "SKILLS.md"):
+            if cle_mod in modele:
+                zf.writestr(f"{racine}/{cle_mod}", modele[cle_mod].encode("utf-8"))
+        # Dossiers complémentaires prêts à l'emploi (1-Inbox & 5-Archives)
+        zf.writestr(
+            f"{racine}/1-Inbox/_Contexte.md",
+            (_frontmatter("contexte", ["inbox", "almanak"], jour) + "\n\n# 1-Inbox\n\nDépose ici tes idées brutes avant de les atomiser avec Alma.\n").encode("utf-8"),
+        )
+        zf.writestr(
+            f"{racine}/5-Archives/_Contexte.md",
+            (_frontmatter("contexte", ["archives", "almanak"], jour) + "\n\n# 5-Archives\n\nProjets terminés ou en pause.\n").encode("utf-8"),
+        )
+
+    resp = HttpResponse(buf.getvalue(), content_type="application/zip")
+    resp["Content-Disposition"] = f'attachment; filename="voute-{racine.lower()}.zip"'
+    resp["Cache-Control"] = "private, no-store"
+    resp["X-Content-Type-Options"] = "nosniff"
+    return resp

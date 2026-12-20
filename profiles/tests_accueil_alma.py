@@ -134,11 +134,35 @@ class ParcoursPionnierEtAccueilAlmaTests(TestCase):
         self.assertEqual(camille.profile.onboarding_etape, 8)
 
         voute_md = dernier["profil"]["voute_md"]
-        self.assertIn("# Portrait & Voûte — Camille", voute_md)
+        self.assertIn("# Mon profil Almanak — Camille", voute_md)
         self.assertIn("Sainte-Émélie-de-l'Énergie", voute_md)
-        self.assertIn("Forêt nourricière", voute_md)
-        self.assertIn("Affûtage", voute_md)
+        self.assertIn("[[2-Projects/", voute_md)
+        self.assertIn("[[3-Casquettes/Artisan|Artisan]]", voute_md)
+        self.assertIn("[[4-Resources/", voute_md)
         self.assertIn("parrain: Yonathan", voute_md)
+
+        # Notes atomiques distinctes : _Hub.md + Mon profil Almanak.md + projets + casquettes + passions/savoir-faire
+        chemins = {n["chemin"] for n in dernier["profil"]["voute_notes"]}
+        self.assertIn("_Hub.md", chemins)
+        self.assertIn("Mon profil Almanak.md", chemins)
+        self.assertIn("3-Casquettes/Artisan.md", chemins)
+        self.assertIn("3-Casquettes/Permaculteur.md", chemins)
+        self.assertTrue(any(c.startswith("2-Projects/") for c in chemins))
+        self.assertTrue(any(c.startswith("4-Resources/") and "nourricière" in c for c in chemins))
+        self.assertTrue(any(c.startswith("4-Resources/") and "Affûtage" in c for c in chemins))
+
+        # Téléchargement ZIP Obsidian complet (structure Intelligence)
+        import zipfile
+        r_zip = self.client.get("/accueil-alma/voute.zip")
+        self.assertEqual(r_zip.status_code, 200)
+        self.assertEqual(r_zip["Content-Type"], "application/zip")
+        with zipfile.ZipFile(io.BytesIO(r_zip.content), "r") as zf:
+            noms_zip = zf.namelist()
+        self.assertTrue(any(n.endswith("/_Hub.md") for n in noms_zip))
+        self.assertTrue(any(n.endswith("/CLAUDE.md") for n in noms_zip))
+        self.assertTrue(any(n.endswith("/SKILLS.md") for n in noms_zip))
+        self.assertTrue(any(n.endswith("/1-Inbox/_Contexte.md") for n in noms_zip))
+        self.assertTrue(any(n.endswith("/3-Casquettes/Artisan.md") for n in noms_zip))
 
     def test_missions_depart_mur_se_cochent_automatiquement_puis_disparaissent(self):
         self.client.post(

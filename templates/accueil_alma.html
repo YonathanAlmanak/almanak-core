@@ -141,20 +141,31 @@
 
   .aa-voute-box {
     background: #1c241d; color: #ece6d8; border-radius: 16px; padding: .95rem 1.05rem;
-    display: grid; gap: .55rem;
+    display: grid; gap: .6rem;
   }
-  .aa-voute-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+  .aa-voute-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
   .aa-voute-head strong { font-size: .78rem; letter-spacing: .07em; text-transform: uppercase; color: var(--logo-or); }
+  .aa-voute-tabs {
+    display: flex; flex-wrap: wrap; gap: .32rem; max-height: 86px; overflow-y: auto;
+  }
+  .aa-voute-tab {
+    border: 1px solid rgba(255,250,240,.2); background: rgba(255,250,240,.06);
+    color: #d9cfb8; border-radius: 999px; padding: .2rem .58rem;
+    font: 600 .7rem/1.25 ui-monospace, SFMono-Regular, Menlo, monospace; cursor: pointer;
+  }
+  .aa-voute-tab.actif { background: var(--logo-or); color: #1a120c; border-color: var(--logo-or); }
   .aa-voute-pre {
     margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .74rem;
-    line-height: 1.45; white-space: pre-wrap; max-height: 220px; overflow-y: auto;
+    line-height: 1.45; white-space: pre-wrap; max-height: 230px; overflow-y: auto;
     color: #dcd4c2; background: rgba(0,0,0,.22); border-radius: 10px; padding: .65rem .75rem;
   }
+  .aa-voute-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
   .aa-voute-dl {
-    justify-self: start; font-size: .78rem; font-weight: 600; color: var(--logo-or);
-    background: none; border: 1px solid rgba(225,164,59,.45); border-radius: 999px;
-    padding: .32rem .75rem; cursor: pointer;
+    display: inline-flex; align-items: center; gap: .35rem; font-size: .78rem; font-weight: 600;
+    color: var(--logo-or); background: none; border: 1px solid rgba(225,164,59,.45);
+    border-radius: 999px; padding: .35rem .8rem; cursor: pointer; text-decoration: none;
   }
+  .aa-voute-dl:hover { background: rgba(225,164,59,.14); }
 
   .aa-fin-card {
     background: linear-gradient(135deg, #2d3d2f 0%, #3b4f3d 100%); color: #f6f2e8;
@@ -236,11 +247,15 @@
 
     <section class="aa-voute-box">
       <div class="aa-voute-head">
-        <strong>📄 Ta voûte · Mon profil Almanak.md</strong>
+        <strong>📄 Ta voûte atomique · <span id="aa-voute-nb">2 notes</span></strong>
         <span id="aa-voute-statut" style="font-size:.72rem;color:#c5b89e;">En direct</span>
       </div>
+      <div class="aa-voute-tabs" id="aa-voute-tabs" role="tablist" aria-label="Notes générées dans ta voûte"></div>
       <pre class="aa-voute-pre" id="aa-voute-pre"></pre>
-      <button type="button" class="aa-voute-dl" id="aa-voute-dl">⬇ Télécharger ma note .md</button>
+      <div class="aa-voute-actions">
+        <a class="aa-voute-dl" href="/accueil-alma/voute.zip">⬇ Télécharger ma voûte (.zip Obsidian)</a>
+        <button type="button" class="aa-voute-dl" id="aa-voute-copy" style="color:#dcd4c2;border-color:rgba(255,250,240,.28);">Copier la note</button>
+      </div>
     </section>
   </aside>
 </div>
@@ -260,6 +275,7 @@
   var csrf = (document.getElementById('aa-csrf') || {}).value || '';
   var historique = [];
   var enCours = false;
+  var noteActiveChemin = '_Hub.md';
 
   var msgsEl = document.getElementById('aa-messages');
   var zoneEl = document.getElementById('aa-input-zone');
@@ -421,8 +437,32 @@
       });
     }
 
+    var notes = profil.voute_notes || [];
+    var nbEl = document.getElementById('aa-voute-nb');
+    if (nbEl) nbEl.textContent = notes.length + (notes.length > 1 ? ' notes' : ' note');
+    var tabsEl = document.getElementById('aa-voute-tabs');
     var pre = document.getElementById('aa-voute-pre');
-    if (pre) pre.textContent = profil.voute_md || '';
+    if (notes.length) {
+      if (!notes.some(function (n) { return n.chemin === noteActiveChemin; })) {
+        noteActiveChemin = notes[0].chemin;
+      }
+      if (tabsEl) {
+        tabsEl.innerHTML = notes.map(function (n) {
+          var actif = n.chemin === noteActiveChemin;
+          return '<button type="button" role="tab" aria-selected="' + actif + '" class="aa-voute-tab' + (actif ? ' actif' : '') + '" data-voute-path="' + esc(n.chemin) + '">' + esc(n.chemin) + '</button>';
+        }).join('');
+        tabsEl.querySelectorAll('[data-voute-path]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            noteActiveChemin = btn.getAttribute('data-voute-path');
+            majApercu();
+          });
+        });
+      }
+      var sel = notes.find(function (n) { return n.chemin === noteActiveChemin; }) || notes[0];
+      if (pre) pre.textContent = sel ? sel.contenu : '';
+    } else if (pre) {
+      pre.textContent = profil.voute_md || '';
+    }
   }
 
   function majProgression() {
@@ -707,16 +747,18 @@
     lierEntreeEnvoi(ensInp, function () { soumettre(false, 'repondre'); });
   }
 
-  // Téléchargement direct de la note Markdown souveraine
-  var dlBtn = document.getElementById('aa-voute-dl');
-  if (dlBtn) {
-    dlBtn.addEventListener('click', function () {
-      var blob = new Blob([profil.voute_md || ''], { type: 'text/markdown;charset=utf-8' });
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'Mon profil Almanak.md';
-      a.click();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  // Copie rapide de la note Markdown affichée
+  var copyBtn = document.getElementById('aa-voute-copy');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', function () {
+      var pre = document.getElementById('aa-voute-pre');
+      var txt = pre ? pre.textContent : '';
+      if (navigator.clipboard && txt) {
+        navigator.clipboard.writeText(txt).then(function () {
+          copyBtn.textContent = 'Copiée ✓';
+          setTimeout(function () { copyBtn.textContent = 'Copier la note'; }, 1600);
+        }).catch(function () {});
+      }
     });
   }
 
