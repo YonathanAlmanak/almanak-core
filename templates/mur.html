@@ -44,6 +44,31 @@
   .mur-qdj-strip strong { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .09em; color: var(--logo-or); }
   .mur-qdj-strip p { margin: .15rem 0 0; font-family: "Fraunces", Georgia, serif; font-size: 1.05rem; }
 
+  /* ── 4 premières missions du pionnier ── */
+  .mur-missions {
+    background: var(--surface); border: 1.5px solid #d9c598; border-radius: 16px;
+    padding: 1rem 1.1rem; display: grid; gap: .75rem;
+  }
+  .mur-missions-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+  .mur-missions-head h2 { margin: 0; font-family: "Fraunces", Georgia, serif; font-size: 1.12rem; color: var(--ink); }
+  .mur-missions-bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .mur-missions-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--logo-or)); }
+  .mur-missions-list { display: grid; gap: .5rem; }
+  .mur-mission-row {
+    display: flex; align-items: center; gap: .7rem; padding: .55rem .7rem;
+    border-radius: 12px; background: var(--bg); border: 1px solid var(--line);
+  }
+  .mur-mission-row.fait { opacity: .68; }
+  .mur-mission-ico {
+    width: 26px; height: 26px; border-radius: 50%; flex: none; display: grid; place-items: center;
+    font-size: .78rem; font-weight: 700; border: 1.5px solid var(--line); color: var(--ink-soft); background: var(--surface);
+  }
+  .mur-mission-row.fait .mur-mission-ico { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .mur-mission-txt { flex: 1; min-width: 0; }
+  .mur-mission-txt strong { display: block; font-size: .89rem; color: var(--ink); }
+  .mur-mission-row.fait .mur-mission-txt strong { text-decoration: line-through; color: var(--ink-soft); }
+  .mur-mission-txt span { display: block; font-size: .78rem; color: var(--ink-soft); line-height: 1.35; }
+
   .mur-filtres { display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .15rem; scrollbar-width: none; }
   .mur-filtres::-webkit-scrollbar { display: none; }
   .mur-filtre {
@@ -251,6 +276,33 @@
 {% block content %}
 <div class="mur-wrap">
 
+  {% if afficher_missions %}
+  <section class="mur-missions" id="mur-missions-card" aria-label="Tes 4 premières missions">
+    <div class="mur-missions-head">
+      <h2>🌱 Tes 4 premiers pas au Néovillage</h2>
+      <div style="display:flex;align-items:center;gap:.6rem;">
+        <span class="mur-badge mur-badge--site">{{ missions_faites }} / {{ missions_depart|length }}</span>
+        <button type="button" id="mur-missions-hide" style="border:0;background:none;padding:0;font-size:.76rem;color:var(--ink-soft);cursor:pointer;text-decoration:underline;">Masquer</button>
+      </div>
+    </div>
+    <div class="mur-missions-bar"><span style="width:{% widthratio missions_faites missions_depart|length 100 %}%"></span></div>
+    <div class="mur-missions-list">
+      {% for m in missions_depart %}
+      <div class="mur-mission-row {% if m.fait %}fait{% endif %}">
+        <span class="mur-mission-ico" aria-hidden="true">{% if m.fait %}✓{% else %}{{ forloop.counter }}{% endif %}</span>
+        <div class="mur-mission-txt">
+          <strong>{{ m.titre }}</strong>
+          <span>{{ m.sous }}</span>
+        </div>
+        {% if not m.fait %}
+        <a href="{{ m.lien }}" class="mur-btn mur-btn--soft mur-btn--mini" {% if m.id == 'mur' %}onclick="var t=document.getElementById('mur-texte-input');if(t){setTimeout(function(){t.focus();},60);}"{% endif %}>{{ m.cta }}</a>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
   {% if question_active %}
   <div class="mur-qdj-strip">
     <div style="min-width:0;flex:1;">
@@ -262,7 +314,7 @@
   {% endif %}
 
   <!-- ══ BOÎTE PUBLIER ══ -->
-  <section class="mur-card" aria-label="Publier sur le Mur des pionniers">
+  <section class="mur-card" id="mur-composer" aria-label="Publier sur le Mur des pionniers">
     <div class="mur-row">
       <div class="mur-composer-tabs" role="tablist">
         <button type="button" class="mur-tab-btn" role="tab" aria-selected="true" data-mur-tab="texte">📝 Texte</button>
@@ -555,6 +607,19 @@
     }
   }
   tabs.forEach(function (b) { b.addEventListener('click', function () { activerOnglet(b.getAttribute('data-mur-tab')); }); });
+
+  // Masquage optionnel de la carte 4 premières missions (mémorisé localement)
+  var mCard = document.getElementById('mur-missions-card');
+  var mHide = document.getElementById('mur-missions-hide');
+  if (mCard && mHide) {
+    try {
+      if (localStorage.getItem('nv_mur_missions_hide') === '1') mCard.style.display = 'none';
+      mHide.addEventListener('click', function () {
+        mCard.style.display = 'none';
+        localStorage.setItem('nv_mur_missions_hide', '1');
+      });
+    } catch (e) {}
+  }
 
   // Résonance AJAX sobre sans rechargement
   function getCsrf() {

@@ -13,6 +13,8 @@ from .models import UserProfile
 # Préfixes permis (le chemin doit commencer par l'un d'eux).
 CHEMINS_PERMIS = (
     "/profil/",
+    "/accueil-alma/",
+    "/api/alma/accueil-guide/",
     "/onboarding/",
     "/bienvenue-collaborateur/",
     "/reglages/",

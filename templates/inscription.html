@@ -55,11 +55,22 @@
                required autocomplete="email" autocapitalize="none" autocorrect="off" placeholder="toi@exemple.ca">
       </label>
 
-      <label class="champ-mdp">Mot de passe <span style="font-weight:400;opacity:.8">(10 caractères minimum)</span>
-        <input type="password" name="password" required minlength="10" autocomplete="new-password"
-               placeholder="Au moins 10 caractères">
-        <button type="button" class="btn-voir" aria-pressed="false">Afficher</button>
-      </label>
+      <p style="margin:.15rem 0 .85rem;font-size:.82rem;color:var(--ink-soft);line-height:1.45;">
+        ✦ Aucun mot de passe à retenir : tu pourras toujours te reconnecter en 1 clic par lien ou code courriel.
+      </p>
+
+      <details style="margin:0 0 1rem;padding:.65rem .8rem;border:1px dashed var(--line);border-radius:8px;background:var(--bg);text-align:left;">
+        <summary style="cursor:pointer;font-size:.84rem;font-weight:600;color:var(--ink-soft);list-style:none;">
+          Optionnel : choisir aussi un mot de passe ▾
+        </summary>
+        <div style="margin-top:.7rem;">
+          <label class="champ-mdp" style="margin-bottom:0;">Mot de passe <span style="font-weight:400;opacity:.8">(facultatif, 10 caractères min.)</span>
+            <input type="password" name="password" minlength="10" autocomplete="new-password"
+                   placeholder="Laisse vide pour connexion par courriel">
+            <button type="button" class="btn-voir" aria-pressed="false">Afficher</button>
+          </label>
+        </div>
+      </details>
 
       <div style="margin:1rem 0 1.15rem;padding:.8rem .9rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:left;">
         <label for="id_consentement_publication" style="display:flex;gap:.65rem;align-items:flex-start;margin:0;color:var(--ink);font-size:.88rem;line-height:1.45;cursor:pointer;">

@@ -1,0 +1,529 @@
+{% extends "base.html" %}
+{% block title %}Accueil avec Alma — Mon Almanak · NeoVillage{% endblock %}
+
+{% block extra_head %}
+<style>
+  .aa-shell {
+    max-width: 1040px; margin: 0 auto; padding: 1.2rem .85rem 3.5rem;
+    display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(290px, .85fr);
+    gap: 1.4rem; align-items: start;
+  }
+  .aa-head {
+    grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center;
+    justify-content: space-between; gap: .75rem 1.2rem;
+  }
+  .aa-brand { display: flex; align-items: center; gap: .75rem; }
+  .aa-orb {
+    width: 44px; height: 44px; border-radius: 50%; flex: none;
+    background: radial-gradient(circle at 32% 30%, #f5cb75 0%, #c87b3c 62%, #2e4a33 100%);
+    box-shadow: 0 0 0 3px rgba(225,164,59,.22), 0 6px 18px rgba(46,74,51,.25);
+    display: grid; place-items: center; color: #1b140e; font-weight: 800; font-size: 1.05rem;
+  }
+  .aa-brand h1 { margin: 0; font-family: "Fraunces", Georgia, serif; font-size: clamp(1.35rem, 3.6vw, 1.75rem); line-height: 1.15; }
+  .aa-brand p { margin: .15rem 0 0; font-size: .86rem; color: var(--ink-soft); }
+  .aa-skip-top { font-size: .85rem; color: var(--ink-soft); text-decoration: none; font-weight: 600; }
+  .aa-skip-top:hover { color: var(--accent); text-decoration: underline; }
+
+  .aa-prog-wrap { grid-column: 1 / -1; display: grid; gap: .35rem; }
+  .aa-prog-meta { display: flex; justify-content: space-between; font-size: .78rem; color: var(--ink-soft); font-weight: 600; }
+  .aa-prog-bar { height: 7px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .aa-prog-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--logo-or)); transition: width .35s ease; }
+
+  /* Colonne conversation Alma */
+  .aa-chat-card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+    padding: 1.15rem; display: grid; gap: 1rem;
+  }
+  .aa-messages { display: grid; gap: .8rem; max-height: 460px; overflow-y: auto; padding-right: 4px; }
+  .aa-bulle {
+    max-width: 92%; padding: .8rem 1rem; border-radius: 16px; font-size: .95rem; line-height: 1.5;
+    animation: aaPop .22s ease both;
+  }
+  @keyframes aaPop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .aa-bulle--alma {
+    justify-self: start; background: var(--bg); border: 1px solid var(--line);
+    border-bottom-left-radius: 4px; color: var(--ink);
+  }
+  .aa-bulle--alma strong.aa-qui {
+    display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .09em;
+    color: var(--accent); margin-bottom: .25rem;
+  }
+  .aa-bulle--moi {
+    justify-self: end; background: var(--accent); color: #fff;
+    border-bottom-right-radius: 4px; white-space: pre-wrap;
+  }
+
+  /* Zone réponse active */
+  .aa-input-zone {
+    border-top: 1px dashed var(--line); padding-top: .95rem; display: grid; gap: .75rem;
+  }
+  .aa-input, .aa-textarea {
+    width: 100%; padding: .72rem .9rem; border-radius: 12px; border: 1.5px solid var(--line);
+    background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; box-sizing: border-box;
+  }
+  .aa-input:focus, .aa-textarea:focus { outline: none; border-color: var(--accent); }
+  .aa-textarea { min-height: 92px; resize: vertical; line-height: 1.48; }
+  .aa-aide { margin: -.25rem 0 0; font-size: .8rem; color: var(--ink-soft); }
+  .aa-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .aa-chip {
+    padding: .36rem .78rem; border-radius: 999px; border: 1.2px solid var(--line);
+    background: var(--bg); color: var(--ink); font-size: .82rem; font-weight: 500; cursor: pointer;
+  }
+  .aa-chip.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .aa-check {
+    display: flex; align-items: flex-start; gap: .55rem; font-size: .85rem; color: var(--ink);
+    padding: .55rem .75rem; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); cursor: pointer;
+  }
+  .aa-check input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); flex: none; }
+
+  .aa-photo-drop {
+    border: 2px dashed var(--line); border-radius: 14px; padding: 1.35rem; text-align: center;
+    cursor: pointer; background: var(--bg); display: grid; place-items: center; gap: .55rem;
+  }
+  .aa-photo-drop:hover { border-color: var(--accent); }
+  .aa-photo-drop img { width: 104px; height: 104px; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent); }
+
+  .aa-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+  .aa-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+    min-height: 44px; padding: 0 1.25rem; border-radius: 999px; border: 0;
+    background: var(--accent); color: #fff; font: 600 .92rem/1 "Work Sans", sans-serif;
+    cursor: pointer; text-decoration: none;
+  }
+  .aa-btn:disabled { opacity: .6; cursor: wait; }
+  .aa-btn--soft { background: var(--bg); color: var(--ink); border: 1.5px solid var(--line); }
+  .aa-passer { border: 0; background: none; color: var(--ink-soft); font: 600 .84rem/1 inherit; cursor: pointer; padding: .4rem; }
+  .aa-passer:hover { color: var(--ink); text-decoration: underline; }
+
+  /* Colonne droite : Portrait vivant + Aperçu Voûte Markdown */
+  .aa-side { display: grid; gap: 1rem; position: sticky; top: 1rem; }
+  .aa-fiche {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+    padding: 1.15rem; display: grid; gap: .8rem;
+  }
+  .aa-fiche-kicker { font-size: .72rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--accent); }
+  .aa-fiche-head { display: flex; align-items: center; gap: .8rem; }
+  .aa-fiche-av {
+    width: 58px; height: 58px; border-radius: 50%; object-fit: cover; flex: none;
+    background: var(--accent-soft); display: grid; place-items: center;
+    font-weight: 700; font-size: 1.2rem; color: var(--ink); border: 2px solid var(--line);
+  }
+  .aa-fiche-nom { font-family: "Fraunces", Georgia, serif; font-size: 1.22rem; font-weight: 600; color: var(--ink); }
+  .aa-fiche-vil { font-size: .84rem; color: var(--ink-soft); }
+  .aa-fiche-tags { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .aa-fiche-tag { font-size: .74rem; padding: .18rem .58rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .aa-fiche-row { border-top: 1px solid var(--line); padding-top: .55rem; font-size: .85rem; line-height: 1.45; }
+  .aa-fiche-row strong { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-soft); margin-bottom: .15rem; }
+
+  .aa-voute-box {
+    background: #1c241d; color: #ece6d8; border-radius: 16px; padding: .95rem 1.05rem;
+    display: grid; gap: .55rem;
+  }
+  .aa-voute-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+  .aa-voute-head strong { font-size: .78rem; letter-spacing: .07em; text-transform: uppercase; color: var(--logo-or); }
+  .aa-voute-pre {
+    margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .74rem;
+    line-height: 1.45; white-space: pre-wrap; max-height: 220px; overflow-y: auto;
+    color: #dcd4c2; background: rgba(0,0,0,.22); border-radius: 10px; padding: .65rem .75rem;
+  }
+  .aa-voute-dl {
+    justify-self: start; font-size: .78rem; font-weight: 600; color: var(--logo-or);
+    background: none; border: 1px solid rgba(225,164,59,.45); border-radius: 999px;
+    padding: .32rem .75rem; cursor: pointer;
+  }
+
+  .aa-fin-card {
+    background: linear-gradient(135deg, #2d3d2f 0%, #3b4f3d 100%); color: #f6f2e8;
+    border-radius: 16px; padding: 1.25rem; display: grid; gap: .8rem;
+  }
+  .aa-fin-card h2 { margin: 0; font-family: "Fraunces", Georgia, serif; font-size: 1.35rem; color: #fff; }
+  .aa-fin-card p { margin: 0; font-size: .9rem; line-height: 1.5; color: #e2dac9; }
+
+  @media (max-width: 860px) {
+    .aa-shell { grid-template-columns: 1fr; }
+    .aa-side { position: static; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="aa-shell">
+  <header class="aa-head">
+    <div class="aa-brand">
+      <span class="aa-orb" aria-hidden="true">✦</span>
+      <div>
+        <h1>Bienvenue au Néovillage, {{ prenom }}</h1>
+        <p>Alma t’aide à bâtir ton portrait et à amorcer ta voûte personnelle (2 min).</p>
+      </div>
+    </div>
+    <a class="aa-skip-top" href="{% if est_pionnier %}/mur/{% else %}/p/{{ user.username }}/{% endif %}">
+      Passer et entrer tout de suite →
+    </a>
+  </header>
+
+  <div class="aa-prog-wrap">
+    <div class="aa-prog-meta">
+      <span id="aa-prog-label">Étape 1 sur 7 · Village d'attache</span>
+      <span id="aa-prog-pct">0 %</span>
+    </div>
+    <div class="aa-prog-bar"><div class="aa-prog-fill" id="aa-prog-fill" style="width:10%"></div></div>
+  </div>
+
+  <!-- ══ CONVERSATION GUIDÉE AVEC ALMA ══ -->
+  <section class="aa-chat-card" aria-label="Accueil guidé par Alma">
+    <div class="aa-messages" id="aa-messages" aria-live="polite"></div>
+
+    <div class="aa-input-zone" id="aa-input-zone"></div>
+
+    <div class="aa-fin-card" id="aa-fin-card" hidden>
+      <h2>Ton portrait et ta voûte sont amorcés !</h2>
+      <p>Tu peux tout modifier en tout temps dans tes Réglages ou reprendre avec Alma quand tu veux. Maintenant, viens rencontrer le village !</p>
+      <div style="display:flex;flex-wrap:wrap;gap:.6rem;">
+        {% if est_pionnier %}
+        <a href="/mur/" class="aa-btn" style="background:var(--logo-or);color:#1a120c;">Entrer sur Le Mur des pionniers →</a>
+        {% else %}
+        <a href="/questions/" class="aa-btn" style="background:var(--logo-or);color:#1a120c;">Découvrir le Micro Ouvert →</a>
+        {% endif %}
+        <a href="/p/{{ user.username }}/" class="aa-btn aa-btn--soft" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.3);">Voir ma page publique</a>
+        <a href="/parvis/" class="aa-btn aa-btn--soft" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.3);">Dire bonjour sur Le Parvis</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ APERÇU VIVANT DU PORTRAIT + VOÛTE MARKDOWN ══ -->
+  <aside class="aa-side" aria-label="Aperçu de ton portrait et de ta voûte">
+    <section class="aa-fiche" id="aa-fiche">
+      <span class="aa-fiche-kicker">Ton portrait en construction</span>
+      <div class="aa-fiche-head">
+        <div id="aa-fiche-avatar-slot"></div>
+        <div style="min-width:0;">
+          <div class="aa-fiche-nom" id="aa-fiche-nom">{{ prenom }}</div>
+          <div class="aa-fiche-vil" id="aa-fiche-vil">Village à préciser…</div>
+        </div>
+      </div>
+      <div class="aa-fiche-tags" id="aa-fiche-tags"></div>
+      <div id="aa-fiche-champs"></div>
+    </section>
+
+    <section class="aa-voute-box">
+      <div class="aa-voute-head">
+        <strong>📄 Ta voûte · Mon profil Almanak.md</strong>
+        <span id="aa-voute-statut" style="font-size:.72rem;color:#c5b89e;">En direct</span>
+      </div>
+      <pre class="aa-voute-pre" id="aa-voute-pre"></pre>
+      <button type="button" class="aa-voute-dl" id="aa-voute-dl">⬇ Télécharger ma note .md</button>
+    </section>
+  </aside>
+</div>
+
+<datalist id="aa-villes-datalist"></datalist>
+<input type="hidden" id="aa-csrf" value="{{ csrf_token }}">
+{{ init_data|json_script:"aa-init-data" }}
+
+<script>
+(function () {
+  var dataEl = document.getElementById('aa-init-data');
+  if (!dataEl) return;
+  var INIT = JSON.parse(dataEl.textContent || '{}');
+  var ETAPES = INIT.etapes || [];
+  var profil = INIT.profil || {};
+  var idx = INIT.etape_depart || 0;
+  var csrf = (document.getElementById('aa-csrf') || {}).value || '';
+
+  var msgsEl = document.getElementById('aa-messages');
+  var zoneEl = document.getElementById('aa-input-zone');
+  var finEl = document.getElementById('aa-fin-card');
+  var progLabel = document.getElementById('aa-prog-label');
+  var progPct = document.getElementById('aa-prog-pct');
+  var progFill = document.getElementById('aa-prog-fill');
+  var datalist = document.getElementById('aa-villes-datalist');
+
+  if (datalist && INIT.municipalites) {
+    INIT.municipalites.forEach(function (v) {
+      var opt = document.createElement('option');
+      opt.value = v;
+      datalist.appendChild(opt);
+    });
+  }
+
+  function esc(s) {
+    var d = document.createElement('div');
+    d.textContent = s || '';
+    return d.innerHTML;
+  }
+
+  function ajouterBulle(qui, texte) {
+    var div = document.createElement('div');
+    div.className = 'aa-bulle ' + (qui === 'alma' ? 'aa-bulle--alma' : 'aa-bulle--moi');
+    if (qui === 'alma') {
+      var lbl = document.createElement('strong');
+      lbl.className = 'aa-qui';
+      lbl.textContent = 'Alma';
+      div.appendChild(lbl);
+    }
+    var span = document.createElement('span');
+    span.textContent = texte;
+    div.appendChild(span);
+    msgsEl.appendChild(div);
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+  }
+
+  function majApercu() {
+    var avSlot = document.getElementById('aa-fiche-avatar-slot');
+    if (avSlot) {
+      avSlot.innerHTML = profil.photo_url
+        ? '<img class="aa-fiche-av" src="' + esc(profil.photo_url) + '" alt="">'
+        : '<span class="aa-fiche-av">' + esc((profil.nom || '?').slice(0, 1).toUpperCase()) + '</span>';
+    }
+    var nomEl = document.getElementById('aa-fiche-nom');
+    if (nomEl) nomEl.textContent = profil.nom || '';
+    var vilEl = document.getElementById('aa-fiche-vil');
+    if (vilEl) vilEl.textContent = profil.village || 'Village à préciser…';
+
+    var tagsEl = document.getElementById('aa-fiche-tags');
+    if (tagsEl) {
+      tagsEl.innerHTML = (profil.casquettes || []).map(function (c) {
+        return '<span class="aa-fiche-tag">' + esc(c) + '</span>';
+      }).join('');
+    }
+
+    var champsEl = document.getElementById('aa-fiche-champs');
+    if (champsEl) {
+      var lignes = [
+        ['Qui je suis', profil.bio_courte],
+        ['Passions & élans', profil.passions],
+        ['Projets actifs', profil.offre_culturelle],
+        ['Expériences & savoir-faire', profil.experience],
+        ['Peut transmettre', profil.peut_enseigner],
+        ['Réseau recherché', profil.relations_cherchees]
+      ].filter(function (pair) { return (pair[1] || '').trim().length > 0; });
+
+      champsEl.innerHTML = lignes.length
+        ? lignes.map(function (p) {
+            return '<div class="aa-fiche-row"><strong>' + esc(p[0]) + '</strong>' + esc(p[1]) + '</div>';
+          }).join('')
+        : '<div class="aa-fiche-row" style="color:var(--ink-soft);font-style:italic;">Tes réponses remplissent automatiquement cette fiche au fil de l’échange.</div>';
+    }
+
+    var pre = document.getElementById('aa-voute-pre');
+    if (pre) pre.textContent = profil.voute_md || '';
+  }
+
+  function majProgression() {
+    var total = ETAPES.length || 1;
+    var fait = Math.min(idx, total);
+    var pct = Math.round((fait / total) * 100);
+    if (idx < total) {
+      progLabel.textContent = 'Étape ' + (idx + 1) + ' sur ' + total + ' · ' + ETAPES[idx].titre;
+    } else {
+      progLabel.textContent = 'Portrait et voûte amorcés ✓';
+    }
+    progPct.textContent = pct + ' %';
+    progFill.style.width = Math.max(8, pct) + '%';
+  }
+
+  function afficherEtape() {
+    majProgression();
+    if (idx >= ETAPES.length) {
+      zoneEl.hidden = true;
+      finEl.hidden = false;
+      return;
+    }
+    var etape = ETAPES[idx];
+    ajouterBulle('alma', etape.question);
+    zoneEl.innerHTML = '';
+
+    if (etape.type === 'village') {
+      zoneEl.innerHTML =
+        '<input type="text" id="aa-val" class="aa-input" list="aa-villes-datalist" maxlength="100" ' +
+          'placeholder="' + esc(etape.placeholder) + '" value="' + esc(profil.village || '') + '">' +
+        '<label class="aa-check">' +
+          '<input type="checkbox" id="aa-consent-carte"' + (profil.consent_carte ? ' checked' : '') + '>' +
+          '<span>Afficher mon village sur la carte publique du réseau (échelle village uniquement, modifiable en tout temps).</span>' +
+        '</label>' +
+        '<p class="aa-aide">' + esc(etape.aide) + '</p>' +
+        '<div class="aa-actions">' +
+          '<button type="button" class="aa-passer" id="aa-btn-passer">Passer pour l’instant</button>' +
+          '<button type="button" class="aa-btn" id="aa-btn-envoyer">Enregistrer &amp; continuer →</button>' +
+        '</div>';
+    } else if (etape.type === 'photo') {
+      var prevHtml = profil.photo_url
+        ? '<img id="aa-photo-prev" src="' + esc(profil.photo_url) + '" alt="">'
+        : '<img id="aa-photo-prev" src="" alt="" hidden>';
+      zoneEl.innerHTML =
+        '<label class="aa-photo-drop">' +
+          prevHtml +
+          '<strong id="aa-photo-txt">' + (profil.photo_url ? 'Changer ma photo' : '📷 Choisir une photo sur mon appareil') + '</strong>' +
+          '<span class="aa-aide" style="margin:0;">' + esc(etape.aide) + '</span>' +
+          '<input type="file" id="aa-photo-file" accept="image/jpeg,image/png,image/webp" style="display:none;">' +
+        '</label>' +
+        '<div class="aa-actions">' +
+          '<button type="button" class="aa-passer" id="aa-btn-passer">Passer pour l’instant</button>' +
+          '<button type="button" class="aa-btn" id="aa-btn-envoyer">Continuer →</button>' +
+        '</div>';
+      var fileInp = document.getElementById('aa-photo-file');
+      fileInp.addEventListener('change', function () {
+        var f = fileInp.files[0];
+        if (!f) return;
+        var prev = document.getElementById('aa-photo-prev');
+        var txt = document.getElementById('aa-photo-txt');
+        txt.textContent = 'Téléversement en cours…';
+        var fd = new FormData();
+        fd.append('photo', f);
+        fetch('/api/profil/photo/', {
+          method: 'POST',
+          headers: { 'X-CSRFToken': csrf },
+          body: fd,
+          credentials: 'same-origin'
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d && d.ok && d.url) {
+            profil.photo_url = d.url;
+            prev.src = d.url;
+            prev.hidden = false;
+            txt.textContent = 'Photo ajoutée ✓ (cliquer pour changer)';
+            majApercu();
+          } else {
+            txt.textContent = (d && d.erreur) || 'Impossible de charger cette photo.';
+          }
+        })
+        .catch(function () { txt.textContent = 'Erreur réseau lors du téléversement.'; });
+      });
+    } else if (etape.type === 'bio') {
+      var selCasquettes = new Set(profil.casquettes || []);
+      var chipsHtml = (INIT.casquettes_suggestions || []).map(function (c) {
+        return '<button type="button" class="aa-chip' + (selCasquettes.has(c) ? ' actif' : '') + '" data-casq="' + esc(c) + '">' + esc(c) + '</button>';
+      }).join('');
+      zoneEl.innerHTML =
+        '<textarea id="aa-val" class="aa-textarea" maxlength="600" placeholder="' + esc(etape.placeholder) + '">' + esc(profil.bio_courte || '') + '</textarea>' +
+        '<div><div class="aa-aide" style="margin:0 0 .4rem;">Tes casquettes (facultatif, clique pour sélectionner) :</div><div class="aa-chips">' + chipsHtml + '</div></div>' +
+        '<div class="aa-actions">' +
+          '<button type="button" class="aa-passer" id="aa-btn-passer">Passer pour l’instant</button>' +
+          '<button type="button" class="aa-btn" id="aa-btn-envoyer">Enregistrer &amp; continuer →</button>' +
+        '</div>';
+      zoneEl.querySelectorAll('[data-casq]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var v = b.getAttribute('data-casq');
+          if (selCasquettes.has(v)) { selCasquettes.delete(v); b.classList.remove('actif'); }
+          else if (selCasquettes.size < 6) { selCasquettes.add(v); b.classList.add('actif'); }
+          profil.casquettes = Array.from(selCasquettes);
+          majApercu();
+        });
+      });
+    } else if (etape.type === 'experience') {
+      zoneEl.innerHTML =
+        '<textarea id="aa-val" class="aa-textarea" maxlength="1500" placeholder="' + esc(etape.placeholder) + '">' + esc(profil.experience || '') + '</textarea>' +
+        '<input type="text" id="aa-enseigner" class="aa-input" maxlength="300" placeholder="Ce que je peux transmettre ou montrer (facultatif)…" value="' + esc(profil.peut_enseigner || '') + '">' +
+        '<p class="aa-aide">' + esc(etape.aide) + '</p>' +
+        '<div class="aa-actions">' +
+          '<button type="button" class="aa-passer" id="aa-btn-passer">Passer pour l’instant</button>' +
+          '<button type="button" class="aa-btn" id="aa-btn-envoyer">Enregistrer &amp; continuer →</button>' +
+        '</div>';
+    } else {
+      var valInit = etape.id === 'passions' ? profil.passions
+        : (etape.id === 'projets' ? profil.offre_culturelle : profil.relations_cherchees);
+      zoneEl.innerHTML =
+        '<textarea id="aa-val" class="aa-textarea" maxlength="1000" placeholder="' + esc(etape.placeholder) + '">' + esc(valInit || '') + '</textarea>' +
+        '<p class="aa-aide">' + esc(etape.aide) + '</p>' +
+        '<div class="aa-actions">' +
+          '<button type="button" class="aa-passer" id="aa-btn-passer">Passer pour l’instant</button>' +
+          '<button type="button" class="aa-btn" id="aa-btn-envoyer">' + (idx === ETAPES.length - 1 ? 'Terminer avec Alma ✦' : 'Enregistrer & continuer →') + '</button>' +
+        '</div>';
+    }
+
+    var inp = document.getElementById('aa-val');
+    if (inp) inp.focus();
+
+    var btnSend = document.getElementById('aa-btn-envoyer');
+    var btnSkip = document.getElementById('aa-btn-passer');
+
+    function soumettre(passer) {
+      var payload = { etape: etape.id, passer: !!passer };
+      var texteMoi = '';
+      if (!passer) {
+        if (etape.type === 'photo') {
+          texteMoi = profil.photo_url ? '📷 Photo ajoutée !' : 'Je l’ajouterai un peu plus tard.';
+          if (!profil.photo_url) payload.passer = true;
+        } else {
+          var v = inp ? inp.value.trim() : '';
+          payload.valeur = v;
+          texteMoi = v || 'Je reviendrai compléter ça plus tard.';
+          if (!v && etape.type !== 'bio') payload.passer = true;
+          if (etape.type === 'village') {
+            var chk = document.getElementById('aa-consent-carte');
+            payload.consent_carte = !!(chk && chk.checked);
+          }
+          if (etape.type === 'bio') {
+            payload.casquettes = profil.casquettes || [];
+            if (!v && payload.casquettes.length) texteMoi = payload.casquettes.join(' · ');
+          }
+          if (etape.type === 'experience') {
+            var ens = document.getElementById('aa-enseigner');
+            payload.peut_enseigner = ens ? ens.value.trim() : '';
+          }
+        }
+      } else {
+        texteMoi = 'Je passerai cette étape pour l’instant.';
+      }
+
+      ajouterBulle('moi', texteMoi);
+      if (btnSend) { btnSend.disabled = true; btnSend.textContent = 'Alma note ça…'; }
+      if (btnSkip) btnSkip.disabled = true;
+
+      fetch('/api/alma/accueil-guide/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        body: JSON.stringify(payload),
+        credentials: 'same-origin'
+      })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.ok) {
+          if (d.profil) profil = d.profil;
+          majApercu();
+          if (d.voute_sync) {
+            var st = document.getElementById('aa-voute-statut');
+            if (st) st.textContent = 'Synchronisée ✓';
+          }
+          if (d.echo) ajouterBulle('alma', d.echo);
+          idx = d.prochain_index;
+          afficherEtape();
+        } else {
+          if (btnSend) { btnSend.disabled = false; btnSend.textContent = 'Réessayer →'; }
+          if (btnSkip) btnSkip.disabled = false;
+        }
+      })
+      .catch(function () {
+        if (btnSend) { btnSend.disabled = false; btnSend.textContent = 'Réessayer →'; }
+        if (btnSkip) btnSkip.disabled = false;
+      });
+    }
+
+    if (btnSend) btnSend.addEventListener('click', function () { soumettre(false); });
+    if (btnSkip) btnSkip.addEventListener('click', function () { soumettre(true); });
+    if (inp && inp.tagName === 'INPUT') {
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); soumettre(false); }
+      });
+    }
+  }
+
+  // Téléchargement direct de la note Markdown souveraine
+  var dlBtn = document.getElementById('aa-voute-dl');
+  if (dlBtn) {
+    dlBtn.addEventListener('click', function () {
+      var blob = new Blob([profil.voute_md || ''], { type: 'text/markdown;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Mon profil Almanak.md';
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    });
+  }
+
+  majApercu();
+  afficherEtape();
+})();
+</script>
+{% endblock %}

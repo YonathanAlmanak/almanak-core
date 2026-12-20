@@ -29,7 +29,7 @@ from django.views.decorators.http import require_POST
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from profiles.medias_prives import resoudre_chemin_sur
-from profiles.models import Invitation, QuestionVillage, ReponseQDJ, UserProfile, Vouch
+from profiles.models import Invitation, MessageSalon, QuestionVillage, ReponseQDJ, UserProfile, Vouch
 from profiles.super_admin import journaliser_action_admin, superadmin_requis
 
 from .models import CommentaireMur, PublicationMur, ResonanceMur, SourceVeille
@@ -277,6 +277,54 @@ def mur_pionniers(request):
         ReponseQDJ.objects.filter(user=request.user, publie=True).order_by("-created")[:10]
     )
 
+    # 4 premières missions du pionnier (auto-cochées depuis la vraie BD, disparaissent à 4/4)
+    mon_profil = UserProfile.objects.filter(user=request.user).first()
+    portrait_pret = bool(
+        mon_profil
+        and (mon_profil.village or "").strip()
+        and (mon_profil.bio_courte or "").strip()
+        and bool(mon_profil.photo)
+    )
+    a_micro = ReponseQDJ.objects.filter(user=request.user).exists()
+    a_parvis = MessageSalon.objects.filter(auteur=request.user).exists()
+    a_mur = PublicationMur.objects.filter(auteur=request.user).exists()
+    missions_depart = [
+        {
+            "id": "portrait",
+            "fait": portrait_pret,
+            "titre": "Bâtir mon portrait avec Alma",
+            "sous": "Village, photo, passions, projets actifs et amorce de ta voûte (2 min).",
+            "lien": "/accueil-alma/",
+            "cta": "Faire avec Alma →",
+        },
+        {
+            "id": "micro",
+            "fait": a_micro,
+            "titre": "Prendre le micro (1 min)",
+            "sous": "Réponds à la question de la semaine en vidéo, vocal ou écrit.",
+            "lien": f"/questions/repondre/?q={question_active.slug}" if question_active else "/questions/repondre/",
+            "cta": "Répondre →",
+        },
+        {
+            "id": "parvis",
+            "fait": a_parvis,
+            "titre": "Dire bonjour sur Le Parvis",
+            "sous": "Découvre les autres membres et laisse un premier mot au village.",
+            "lien": "/parvis/",
+            "cta": "Le Parvis →",
+        },
+        {
+            "id": "mur",
+            "fait": a_mur,
+            "titre": "Partager un premier mot ou lien ici",
+            "sous": "Une pensée, une découverte YouTube/Substack ou une photo sur Le Mur.",
+            "lien": "#mur-composer",
+            "cta": "Publier ↓",
+        },
+    ]
+    missions_faites = sum(1 for m in missions_depart if m["fait"])
+    afficher_missions = missions_faites < len(missions_depart)
+
     return render(
         request,
         "mur.html",
@@ -287,6 +335,9 @@ def mur_pionniers(request):
             "themes_choix": SourceVeille.THEMES_CHOIX,
             "question_active": question_active,
             "mes_capsules": mes_capsules,
+            "missions_depart": missions_depart,
+            "missions_faites": missions_faites,
+            "afficher_missions": afficher_missions,
         },
     )
 

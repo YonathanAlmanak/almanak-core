@@ -8,6 +8,7 @@ Fonctionne :
 import re
 import unicodedata
 
+from django.conf import settings
 from django.contrib import messages as flash
 from django.contrib.auth import login as auth_login
 from django.contrib.auth.models import User
@@ -16,6 +17,8 @@ from django.core.validators import validate_email
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+
+from config.geocodage import centroide_village_connu, resoudre_coordonnees_village
 
 from .consentements import enregistrer_consentement_publication
 from .models import (
@@ -159,10 +162,18 @@ def inscription(request, jeton=None):
         validate_email(courriel)
     except ValidationError:
         return err("Cette adresse courriel ne semble pas valide.")
-    if len(password) < 10:
-        return err("Choisis un mot de passe d'au moins 10 caractères.")
+    if password and len(password) < 10:
+        return err("Choisis un mot de passe d'au moins 10 caractères (ou laisse vide pour te connecter par courriel).")
     if User.objects.filter(email__iexact=courriel).exists():
-        return err("Ce courriel est déjà lié à un compte. Connecte-toi ou utilise « Mot de passe oublié ? ».")
+        return err("Ce courriel est déjà lié à un compte. Connecte-toi par courriel ou avec ton mot de passe.")
+
+    # Géolocalisation douce à l'échelle du village (référentiel hors-ligne d'abord, zéro blocage)
+    coords = None
+    if village:
+        try:
+            coords = centroide_village_connu(village) or resoudre_coordonnees_village(village)
+        except Exception:
+            coords = None
 
     with transaction.atomic():
         inv_verrou = None
@@ -185,15 +196,22 @@ def inscription(request, jeton=None):
         user = User.objects.create_user(
             username=username,
             email=courriel,
-            password=password,
+            password=password or None,
             first_name=prenom,
             last_name=nom_complet,
         )
+        if not password:
+            user.set_unusable_password()
+            user.save(update_fields=["password"])
         profile, _ = UserProfile.objects.get_or_create(user=user)
-        profile.role = UserProfile.COLLABORATEUR
+        # Une personne invitée par un pionnier entre directement comme pionnier parrainé (accès Mur V1).
+        # Une inscription autonome sans invitation reste en statut collaborateur jusqu'à son premier vouch.
+        profile.role = UserProfile.MEMBER if inv_verrou is not None else UserProfile.COLLABORATEUR
         profile.nom_artiste = prenom
         profile.village = village
-        profile.onboarding_etape = 1
+        if coords:
+            profile.lat, profile.lon = coords
+        profile.onboarding_etape = 0
         if inv_verrou is not None:
             profile.parrain = inv_verrou.parrain
             profile.entente_acceptee_le = timezone.now()
@@ -220,5 +238,8 @@ def inscription(request, jeton=None):
             )
 
     auth_login(request, user, backend="accounts.auth.NomOuCourrielBackend")
-    flash.success(request, f"Bienvenue dans NeoVillage, {prenom} ✦ Complète ta fiche ou prends le micro.")
-    return redirect("/profil/")
+    if getattr(settings, "MICRO_OUVERT_UI_SIMPLIFIEE", False):
+        flash.success(request, f"Bienvenue dans NeoVillage, {prenom} ✦ Complète ta fiche ou prends le micro.")
+        return redirect("/profil/")
+    flash.success(request, f"Bienvenue au Néovillage, {prenom} ✦ Alma t'accueille pour bâtir ton portrait en 2 minutes.")
+    return redirect("/accueil-alma/")
