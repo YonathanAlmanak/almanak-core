@@ -238,8 +238,5 @@ def inscription(request, jeton=None):
             )
 
     auth_login(request, user, backend="accounts.auth.NomOuCourrielBackend")
-    if getattr(settings, "MICRO_OUVERT_UI_SIMPLIFIEE", False):
-        flash.success(request, f"Bienvenue dans NeoVillage, {prenom} ✦ Complète ta fiche ou prends le micro.")
-        return redirect("/profil/")
-    flash.success(request, f"Bienvenue au Néovillage, {prenom} ✦ Alma t'accueille pour bâtir ton portrait en 2 minutes.")
+    flash.success(request, f"Bienvenue au Néovillage, {prenom} ✦ Ajoute ta photo et Alma t'accompagne pour bâtir ton profil.")
     return redirect("/accueil-alma/")

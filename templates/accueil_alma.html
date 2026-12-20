@@ -163,7 +163,7 @@
 
   <div class="aa-prog-wrap">
     <div class="aa-prog-meta">
-      <span id="aa-prog-label">Étape 1 sur 7 · Village d'attache</span>
+      <span id="aa-prog-label">Étape 1 sur 7 · Ta photo de profil</span>
       <span id="aa-prog-pct">0 %</span>
     </div>
     <div class="aa-prog-bar"><div class="aa-prog-fill" id="aa-prog-fill" style="width:10%"></div></div>
@@ -359,7 +359,7 @@
         '</label>' +
         '<div class="aa-actions">' +
           '<button type="button" class="aa-passer" id="aa-btn-passer">Passer pour l’instant</button>' +
-          '<button type="button" class="aa-btn" id="aa-btn-envoyer">Continuer →</button>' +
+          '<button type="button" class="aa-btn" id="aa-btn-envoyer">' + (profil.photo_url ? 'Commencer les questions avec Alma →' : 'Continuer →') + '</button>' +
         '</div>';
       var fileInp = document.getElementById('aa-photo-file');
       fileInp.addEventListener('change', function () {
@@ -383,6 +383,8 @@
             prev.src = d.url;
             prev.hidden = false;
             txt.textContent = 'Photo ajoutée ✓ (cliquer pour changer)';
+            var btn = document.getElementById('aa-btn-envoyer');
+            if (btn) btn.textContent = 'Parfait, commencer les questions avec Alma →';
             majApercu();
           } else {
             txt.textContent = (d && d.erreur) || 'Impossible de charger cette photo.';

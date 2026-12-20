@@ -100,8 +100,8 @@ class ParcoursPionnierEtAccueilAlmaTests(TestCase):
         camille = User.objects.get(email="camille@example.org")
 
         etapes = [
-            {"etape": "village", "valeur": "Sainte-Émélie-de-l'Énergie", "consent_carte": True},
             {"etape": "photo", "passer": True},
+            {"etape": "village", "valeur": "Sainte-Émélie-de-l'Énergie", "consent_carte": True},
             {"etape": "bio", "valeur": "Artisane bois et permacultrice au village.", "casquettes": ["Artisan", "Permaculteur"]},
             {"etape": "passions", "valeur": "Forêt nourricière, menuiserie, musique trad"},
             {"etape": "projets", "valeur": "Atelier communautaire de réparation et d'ébénisterie"},

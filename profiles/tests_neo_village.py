@@ -76,7 +76,7 @@ class InscriptionAutonomeTest(TestCase):
             "courriel": "jonathan@exemple.org",
             "password": "un-mot-de-passe-solide",
         })
-        self.assertRedirects(r, "/profil/", fetch_redirect_response=False)
+        self.assertRedirects(r, "/accueil-alma/", fetch_redirect_response=False)
 
         u = User.objects.get(email="jonathan@exemple.org")
         self.assertEqual(u.first_name, "Jonathan")
@@ -106,7 +106,7 @@ class InscriptionAutonomeTest(TestCase):
                 "courriel": courriel,
                 "password": f"mot-de-passe-long-{idx}",
             })
-            self.assertRedirects(r, "/profil/", fetch_redirect_response=False)
+            self.assertRedirects(r, "/accueil-alma/", fetch_redirect_response=False)
         usernames = list(User.objects.order_by("id").values_list("username", flat=True))
         self.assertEqual(len(set(usernames)), 2)
         self.assertEqual(usernames[0], "emilie")
@@ -167,7 +167,7 @@ class InscriptionSurInvitationTest(TestCase):
             "courriel": "marie@exemple.org",
             "password": "mot-de-passe-marie-123",
         })
-        self.assertRedirects(r, "/profil/", fetch_redirect_response=False)
+        self.assertRedirects(r, "/accueil-alma/", fetch_redirect_response=False)
 
         marie = User.objects.get(email="marie@exemple.org")
         self.assertEqual(marie.profile.parrain, self.jonathan)
@@ -235,7 +235,7 @@ class ParrainageRecursifTest(TestCase):
             "courriel": courriel,
             "password": f"mot-de-passe-{prenom.lower()}-123",
         })
-        self.assertRedirects(r_inscr, "/profil/", fetch_redirect_response=False)
+        self.assertRedirects(r_inscr, "/accueil-alma/", fetch_redirect_response=False)
         return User.objects.get(email=courriel)
 
     def test_chaine_parrainage_recursif_3_niveaux_et_confidentialite(self):
@@ -661,7 +661,7 @@ class ConsentementInscriptionEtTracabiliteTest(TestCase):
             "password": "mot-de-passe-nadia-123",
             # consentement_publication volontairement absent
         })
-        self.assertRedirects(r, "/profil/", fetch_redirect_response=False)
+        self.assertRedirects(r, "/accueil-alma/", fetch_redirect_response=False)
         nadia = User.objects.get(email="nadia@exemple.org")
         self.assertFalse(a_consentement_publication(nadia))
         self.assertEqual(ConsentementPublication.objects.filter(user=nadia).count(), 0)
@@ -685,7 +685,7 @@ class ConsentementInscriptionEtTracabiliteTest(TestCase):
             "password": "mot-de-passe-hugo-123",
             "consentement_publication": "1",
         })
-        self.assertRedirects(r, "/profil/", fetch_redirect_response=False)
+        self.assertRedirects(r, "/accueil-alma/", fetch_redirect_response=False)
         hugo = User.objects.get(email="hugo@exemple.org")
         self.assertTrue(a_consentement_publication(hugo))
 

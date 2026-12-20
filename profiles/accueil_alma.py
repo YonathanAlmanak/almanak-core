@@ -48,24 +48,24 @@ CASQUETTES_SUGGESTIONS = [
 
 ETAPES_ALMA = [
     {
-        "id": "village",
-        "ordre": 1,
-        "titre": "Village d'attache",
-        "champ_principal": "village",
-        "question": "Pour commencer, dans quel village ou territoire es-tu enraciné(e) ?",
-        "placeholder": "Ex. : Sainte-Émélie-de-l'Énergie, Rawdon, Sutton…",
-        "aide": "Seul le nom du village est utilisé (jamais ton adresse civique).",
-        "type": "village",
-    },
-    {
         "id": "photo",
-        "ordre": 2,
-        "titre": "Ton visage",
+        "ordre": 1,
+        "titre": "Ta photo de profil",
         "champ_principal": "photo",
-        "question": "Un visage, ça crée tout de suite la confiance entre voisins. Veux-tu ajouter une photo qui te représente ?",
+        "question": "Pour commencer en toute simplicité : ajoute une photo de profil qui te représente !",
         "placeholder": "",
         "aide": "JPEG, PNG ou WebP (5 Mo max). Les métadonnées EXIF/GPS sont retirées automatiquement.",
         "type": "photo",
+    },
+    {
+        "id": "village",
+        "ordre": 2,
+        "titre": "Village d'attache",
+        "champ_principal": "village",
+        "question": "Dans quel village ou territoire es-tu enraciné(e) ?",
+        "placeholder": "Ex. : Sainte-Émélie-de-l'Énergie, Rawdon, Sutton…",
+        "aide": "Seul le nom du village est utilisé (jamais ton adresse civique).",
+        "type": "village",
     },
     {
         "id": "bio",
@@ -277,10 +277,14 @@ def accueil_alma_page(request):
     prenom = nom_public_utilisateur(request.user)
     parrain_nom = nom_public_utilisateur(profile.parrain) if profile.parrain_id else ""
 
-    # Détermine l'étape de départ (reprend à la première case encore vide, sinon étape 0)
+    # Détermine l'étape de départ : TOUJOURS la photo en premier si absente, puis première case vide
     etape_depart = 0
-    if profile.village and profile.photo and profile.bio_courte:
-        if not profile.passions:
+    if profile.photo:
+        if not profile.village:
+            etape_depart = 1
+        elif not profile.bio_courte:
+            etape_depart = 2
+        elif not profile.passions:
             etape_depart = 3
         elif not profile.offre_culturelle:
             etape_depart = 4
@@ -288,10 +292,6 @@ def accueil_alma_page(request):
             etape_depart = 5
         elif not (profile.relations_cherchees or profile.je_cherche):
             etape_depart = 6
-    elif profile.village and not profile.photo:
-        etape_depart = 1
-    elif profile.village and profile.photo and not profile.bio_courte:
-        etape_depart = 2
 
     intro_parrain = (
         f"C'est {parrain_nom} qui t'ouvre la porte du village. "
@@ -301,11 +301,16 @@ def accueil_alma_page(request):
     etapes_initiales = []
     for e in ETAPES_ALMA:
         copie = dict(e)
-        if copie["id"] == "village":
+        if copie["id"] == "photo":
             copie["question"] = (
                 f"Salut {prenom} ! Je suis Alma, ton alliée au Néovillage. "
-                f"{intro_parrain}On va prendre 2 petites minutes ensemble pour bâtir ton portrait "
-                "et amorcer ta voûte personnelle. Pour commencer : dans quel village ou territoire es-tu enraciné(e) ?"
+                f"{intro_parrain}Pour commencer tout simplement, ajoute une photo de profil qui te représente — "
+                "ensuite je te pose quelques courtes questions pour bâtir ton profil public et amorcer ta voûte !"
+            )
+        elif copie["id"] == "village" and profile.village:
+            copie["question"] = (
+                f"Je vois que tu as indiqué {profile.village} comme village d'attache. "
+                "Est-ce bien ton ancrage, et veux-tu que ton village apparaisse sur la carte du réseau ?"
             )
         etapes_initiales.append(copie)
 
