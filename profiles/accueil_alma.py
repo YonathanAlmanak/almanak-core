@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import urllib.request
 
 from django.contrib.auth.decorators import login_required
@@ -226,30 +227,43 @@ def _echo_alma_repli(etape_id: str, prenom: str, valeur: str, passe: bool) -> st
     return "C'est noté dans ta voûte !"
 
 
-def _generer_echo_alma(etape_id: str, prenom: str, valeur: str, passe: bool) -> str:
-    """Demande un écho court (1 phrase) à Alma via Ollama avec timeout serré (5 s) + repli garanti."""
-    repli = _echo_alma_repli(etape_id, prenom, valeur, passe)
-    if passe or not (valeur or "").strip():
-        return repli
+RE_QUESTION_ALMA = re.compile(
+    r"^\s*(comment|pourquoi|c['’]est quoi|qu['’]est-ce|peux-tu|tu peux|est-ce|qui\b|o[uù]\b|quel|combien|aide|explique|dis-moi|as-tu|y a-t-il|donne-moi|propose|reformule)",
+    re.IGNORECASE,
+)
+
+
+def _est_question_dialogue(texte: str, mode: str) -> bool:
+    """Détecte si le membre dialogue/pose une question à Alma plutôt que de remplir la rubrique."""
+    if mode == "discuter":
+        return True
+    propre = (texte or "").strip()
+    if not propre:
+        return False
+    if propre.endswith("?") and len(propre) <= 180:
+        return True
+    if RE_QUESTION_ALMA.match(propre) and len(propre) <= 220:
+        return True
+    return False
+
+
+def _appel_ollama_accueil(messages: list[dict], *, num_predict: int = 95, timeout: int = 15) -> str:
+    """Appel borné au modèle local Ollama (même configuration que alma_accueil.py)."""
     if os.environ.get("ALMA_ONBOARDING_LLM", "1") == "0":
-        return repli
+        return ""
     ollama_url = os.environ.get("ALMA_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
     modele = os.environ.get("ALMA_ACCUEIL_MODEL", "qwen2.5:3b")
-    prompt_sys = (
-        "Tu es Alma, l'hôtesse chaleureuse du Néovillage (Québec). "
-        "Tutoie toujours, parle simplement et humainement en français du Québec. "
-        "Réponds en UNE SEULE courte phrase chaleureuse (max 24 mots) qui accuse réception "
-        "de ce que la personne vient de partager pour son portrait. "
-        "Ne pose AUCUNE question, n'invente aucun fait et n'utilise pas de markdown."
-    )
+    threads = int(os.environ.get("ALMA_ACCUEIL_THREADS", "6"))
     payload = {
         "model": modele,
-        "messages": [
-            {"role": "system", "content": prompt_sys},
-            {"role": "user", "content": f"Prénom : {prenom}. Rubrique : {etape_id}. Réponse : {valeur[:350]}"},
-        ],
+        "messages": messages,
         "stream": False,
-        "options": {"temperature": 0.35, "num_predict": 55, "num_ctx": 1024},
+        "options": {
+            "temperature": 0.35,
+            "num_predict": num_predict,
+            "num_ctx": 2048,
+            "num_thread": threads,
+        },
     }
     try:
         req = urllib.request.Request(
@@ -257,16 +271,97 @@ def _generer_echo_alma(etape_id: str, prenom: str, valeur: str, passe: bool) -> 
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
             headers={"Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=5) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8", errors="replace"))
         txt = ((data.get("message") or {}).get("content") or "").strip()
-        # Nettoie guillemets superflus et vérifie qu'il n'y a pas de troncature absurde
-        txt = txt.strip("«»\"' ").replace("\n", " ")
-        if 12 <= len(txt) <= 220:
-            return txt
+        txt = txt.strip("«»\"' ").replace("\n\n", "\n")
+        return txt
     except Exception:
-        pass
+        return ""
+
+
+def _generer_echo_alma(etape_id: str, prenom: str, valeur: str, passe: bool) -> str:
+    """Demande un écho court et humain à Alma (1–2 phrases) avec repli instantané garanti."""
+    repli = _echo_alma_repli(etape_id, prenom, valeur, passe)
+    if passe or not (valeur or "").strip():
+        return repli
+    prompt_sys = (
+        "Tu es Alma, l'hôtesse chaleureuse du Néovillage (Québec). "
+        "Tutoie toujours, parle simplement et humainement en français du Québec. "
+        "Réponds en 1 ou 2 courtes phrases chaleureuses (max 32 mots) qui rebondissent "
+        "concrètement sur ce que la personne vient de partager pour son portrait. "
+        "Ne pose AUCUNE question, n'invente aucun fait et n'utilise pas de markdown."
+    )
+    txt = _appel_ollama_accueil(
+        [
+            {"role": "system", "content": prompt_sys},
+            {"role": "user", "content": f"Prénom : {prenom}. Rubrique : {etape_id}. Réponse : {valeur[:400]}"},
+        ],
+        num_predict=75,
+        timeout=12,
+    )
+    if 12 <= len(txt) <= 280:
+        return txt
     return repli
+
+
+def _generer_dialogue_alma(
+    prenom: str,
+    profile: UserProfile,
+    etape: dict | None,
+    message_membre: str,
+    historique: list[dict],
+) -> str:
+    """Réponse conversationnelle réelle d'Alma quand le membre dialogue ou pose une question."""
+    contexte_profil = []
+    if profile.village:
+        contexte_profil.append(f"Village : {profile.village}")
+    if profile.bio_courte:
+        contexte_profil.append(f"Bio : {profile.bio_courte}")
+    if profile.passions:
+        contexte_profil.append(f"Passions : {profile.passions}")
+    if profile.offre_culturelle:
+        contexte_profil.append(f"Projets : {profile.offre_culturelle}")
+    if profile.experience:
+        contexte_profil.append(f"Expérience : {profile.experience}")
+    resume_profil = " | ".join(contexte_profil) or "Profil en cours de création."
+
+    rubrique_txt = (
+        f"Rubrique en cours : {etape['titre']} ({etape['question']})"
+        if etape
+        else "L'accueil initial est terminé, la personne discute librement avec toi."
+    )
+
+    prompt_sys = (
+        "Tu es Alma, l'alliée numérique chaleureuse du Néovillage (né à Sainte-Émélie-de-l'Énergie, Québec). "
+        "Tutoie toujours en français du Québec naturel, sobre et concret. "
+        "Repères vrais : Almanak est l'espace souverain des pionniers (Le Mur interne, Micro Ouvert en 1 min vidéo/vocal/écrit, Le Parvis entre membres, profil public /p/<nom>/ et voûte personnelle Markdown). "
+        "Respect strict de la Loi 25 : rien n'est public sans accord, seul le nom du village est affiché (jamais d'adresse civique), tu peux modifier ou retirer tes infos en tout temps. "
+        "Ne parle pas de Bidoo sauf si la personne le demande. N'invente jamais de faits. "
+        f"Tu parles à {prenom}. {resume_profil}. {rubrique_txt} "
+        "Réponds directement à son message en 2 à 4 phrases maximum, de façon utile et conviviale."
+    )
+
+    messages = [{"role": "system", "content": prompt_sys}]
+    for item in (historique or [])[-6:]:
+        role = "assistant" if item.get("qui") == "alma" else "user"
+        txt = (item.get("texte") or "").strip()[:350]
+        if txt:
+            messages.append({"role": role, "content": txt})
+    messages.append({"role": "user", "content": message_membre[:600]})
+
+    reponse = _appel_ollama_accueil(messages, num_predict=150, timeout=18)
+    if reponse:
+        return reponse
+    if etape:
+        return (
+            f"Bonne question {prenom} ! Tu gardes le plein contrôle sur tout ce que tu partages ici "
+            f"(modifiable en tout temps dans tes Réglages). Quand tu es prêt(e), réponds simplement pour « {etape['titre']} » ou clique sur Passer."
+        )
+    return (
+        f"Je t'écoute, {prenom} ! Tu peux cliquer sur n'importe quelle rubrique de ta fiche à droite "
+        "pour la modifier avec moi, ou entrer directement sur Le Mur et Le Parvis."
+    )
 
 
 @never_cache
@@ -337,19 +432,44 @@ def accueil_alma_page(request):
 @login_required
 @require_POST
 def api_accueil_alma_etape(request):
-    """Enregistre la réponse d'une étape de l'accueil guidé par Alma et renvoie son écho."""
+    """Enregistre une étape de l'accueil guidé OU répond en vrai dialogue avec Alma."""
     try:
         corps = json.loads(request.body.decode("utf-8") or "{}")
     except (ValueError, UnicodeDecodeError):
         return JsonResponse({"ok": False, "erreur": "Requête JSON invalide."}, status=400)
 
     etape_id = (corps.get("etape") or "").strip()
-    if etape_id not in ETAPES_PAR_ID:
-        return JsonResponse({"ok": False, "erreur": "Étape inconnue."}, status=400)
-
+    mode = (corps.get("mode") or "repondre").strip().lower()
     passe = bool(corps.get("passer", False))
     valeur = (corps.get("valeur") or "").strip()
+    historique = corps.get("historique") if isinstance(corps.get("historique"), list) else []
+
+    if etape_id != "libre" and etape_id not in ETAPES_PAR_ID:
+        return JsonResponse({"ok": False, "erreur": "Étape inconnue."}, status=400)
+
     profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    prenom = nom_public_utilisateur(request.user)
+
+    # Mode dialogue libre ou question posée à Alma en cours de route :
+    # Alma répond vraiment sans écraser le profil ni sauter l'étape !
+    if etape_id == "libre" or (not passe and _est_question_dialogue(valeur, mode)):
+        etape_courante = ETAPES_PAR_ID.get(etape_id)
+        reponse = _generer_dialogue_alma(prenom, profile, etape_courante, valeur, historique)
+        idx_courant = (
+            next(i for i, e in enumerate(ETAPES_ALMA) if e["id"] == etape_id)
+            if etape_courante
+            else len(ETAPES_ALMA)
+        )
+        return JsonResponse({
+            "ok": True,
+            "dialogue_seulement": True,
+            "echo": reponse,
+            "termine": etape_id == "libre",
+            "prochain_index": idx_courant,
+            "voute_sync": False,
+            "profil": _serialiser_profil(request.user, profile),
+        })
+
     etape = ETAPES_PAR_ID[etape_id]
     update_fields = []
 
@@ -433,6 +553,7 @@ def api_accueil_alma_etape(request):
 
     return JsonResponse({
         "ok": True,
+        "dialogue_seulement": False,
         "echo": echo,
         "termine": termine,
         "prochain_index": idx_courant + 1 if not termine else len(ETAPES_ALMA),

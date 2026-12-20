@@ -103,17 +103,41 @@
   }
   .aa-fiche-kicker { font-size: .72rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--accent); }
   .aa-fiche-head { display: flex; align-items: center; gap: .8rem; }
+  .aa-fiche-av-btn {
+    position: relative; border: 0; padding: 0; background: none; cursor: pointer; flex: none;
+    border-radius: 50%; display: block;
+  }
+  .aa-fiche-av-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   .aa-fiche-av {
-    width: 58px; height: 58px; border-radius: 50%; object-fit: cover; flex: none;
+    width: 60px; height: 60px; border-radius: 50%; object-fit: cover; flex: none;
     background: var(--accent-soft); display: grid; place-items: center;
-    font-weight: 700; font-size: 1.2rem; color: var(--ink); border: 2px solid var(--line);
+    font-weight: 700; font-size: 1.25rem; color: var(--ink); border: 2px solid var(--line);
+    transition: border-color .15s ease, transform .15s ease;
+  }
+  .aa-fiche-av-btn:hover .aa-fiche-av { border-color: var(--accent); transform: scale(1.03); }
+  .aa-fiche-av-cam {
+    position: absolute; right: -2px; bottom: -2px; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--accent); color: #fff; border: 2px solid var(--surface);
+    display: grid; place-items: center; font-size: .68rem; line-height: 1;
+  }
+  .aa-fiche-photo-lien {
+    display: inline-flex; align-items: center; gap: .3rem; margin-top: .2rem;
+    border: 0; background: none; padding: 0; color: var(--accent); font: 600 .78rem/1.2 inherit;
+    cursor: pointer; text-decoration: underline;
   }
   .aa-fiche-nom { font-family: "Fraunces", Georgia, serif; font-size: 1.22rem; font-weight: 600; color: var(--ink); }
   .aa-fiche-vil { font-size: .84rem; color: var(--ink-soft); }
   .aa-fiche-tags { display: flex; flex-wrap: wrap; gap: .35rem; }
   .aa-fiche-tag { font-size: .74rem; padding: .18rem .58rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-  .aa-fiche-row { border-top: 1px solid var(--line); padding-top: .55rem; font-size: .85rem; line-height: 1.45; }
-  .aa-fiche-row strong { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-soft); margin-bottom: .15rem; }
+  .aa-fiche-row {
+    border-top: 1px solid var(--line); padding: .55rem .4rem .2rem; font-size: .85rem; line-height: 1.45;
+    cursor: pointer; border-radius: 8px; transition: background .15s ease;
+  }
+  .aa-fiche-row:hover { background: var(--bg); }
+  .aa-fiche-row strong { display: flex; justify-content: space-between; align-items: center; font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-soft); margin-bottom: .15rem; }
+  .aa-fiche-row strong span.aa-edit-hint { font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--accent); opacity: .85; }
+  .aa-kbd-hint { font-size: .74rem; color: var(--ink-soft); }
+  .aa-typing { font-style: italic; color: var(--ink-soft); }
 
   .aa-voute-box {
     background: #1c241d; color: #ece6d8; border-radius: 16px; padding: .95rem 1.05rem;
@@ -177,7 +201,7 @@
 
     <div class="aa-fin-card" id="aa-fin-card" hidden>
       <h2>Ton portrait et ta voûte sont amorcés !</h2>
-      <p>Tu peux tout modifier en tout temps dans tes Réglages ou reprendre avec Alma quand tu veux. Maintenant, viens rencontrer le village !</p>
+      <p>Tu peux continuer à dialoguer avec Alma juste ci-dessous, cliquer sur ta photo ou n’importe quelle section à droite pour l’ajuster, ou entrer tout de suite dans le village.</p>
       <div style="display:flex;flex-wrap:wrap;gap:.6rem;">
         {% if est_pionnier %}
         <a href="/mur/" class="aa-btn" style="background:var(--logo-or);color:#1a120c;">Entrer sur Le Mur des pionniers →</a>
@@ -195,12 +219,17 @@
     <section class="aa-fiche" id="aa-fiche">
       <span class="aa-fiche-kicker">Ton portrait en construction</span>
       <div class="aa-fiche-head">
-        <div id="aa-fiche-avatar-slot"></div>
+        <button type="button" class="aa-fiche-av-btn" id="aa-fiche-avatar-btn" title="Ajouter ou changer ma photo de profil" aria-label="Ajouter ou changer ma photo de profil">
+          <span id="aa-fiche-avatar-slot"></span>
+          <span class="aa-fiche-av-cam" aria-hidden="true">📷</span>
+        </button>
         <div style="min-width:0;">
           <div class="aa-fiche-nom" id="aa-fiche-nom">{{ prenom }}</div>
           <div class="aa-fiche-vil" id="aa-fiche-vil">Village à préciser…</div>
+          <button type="button" class="aa-fiche-photo-lien" id="aa-fiche-photo-lien">📷 Ajouter une photo de profil</button>
         </div>
       </div>
+      <input type="file" id="aa-quick-photo" accept="image/jpeg,image/png,image/webp" style="display:none;">
       <div class="aa-fiche-tags" id="aa-fiche-tags"></div>
       <div id="aa-fiche-champs"></div>
     </section>
@@ -229,6 +258,8 @@
   var profil = INIT.profil || {};
   var idx = INIT.etape_depart || 0;
   var csrf = (document.getElementById('aa-csrf') || {}).value || '';
+  var historique = [];
+  var enCours = false;
 
   var msgsEl = document.getElementById('aa-messages');
   var zoneEl = document.getElementById('aa-input-zone');
@@ -237,6 +268,9 @@
   var progPct = document.getElementById('aa-prog-pct');
   var progFill = document.getElementById('aa-prog-fill');
   var datalist = document.getElementById('aa-villes-datalist');
+  var quickPhotoInp = document.getElementById('aa-quick-photo');
+  var avatarBtn = document.getElementById('aa-fiche-avatar-btn');
+  var photoLienBtn = document.getElementById('aa-fiche-photo-lien');
 
   if (datalist && INIT.municipalites) {
     INIT.municipalites.forEach(function (v) {
@@ -252,7 +286,7 @@
     return d.innerHTML;
   }
 
-  function ajouterBulle(qui, texte) {
+  function ajouterBulle(qui, texte, optTyping) {
     var div = document.createElement('div');
     div.className = 'aa-bulle ' + (qui === 'alma' ? 'aa-bulle--alma' : 'aa-bulle--moi');
     if (qui === 'alma') {
@@ -262,10 +296,80 @@
       div.appendChild(lbl);
     }
     var span = document.createElement('span');
+    if (optTyping) span.className = 'aa-typing';
     span.textContent = texte;
     div.appendChild(span);
     msgsEl.appendChild(div);
     msgsEl.scrollTop = msgsEl.scrollHeight;
+    if (!optTyping) {
+      historique.push({ qui: qui, texte: texte });
+      if (historique.length > 12) historique.shift();
+    }
+    return div;
+  }
+
+  function televerserPhoto(file, onOk, onErr) {
+    if (!file) return;
+    var fd = new FormData();
+    fd.append('photo', file);
+    fetch('/api/profil/photo/', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrf },
+      body: fd,
+      credentials: 'same-origin'
+    })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d && d.ok && d.url) {
+        profil.photo_url = d.url;
+        majApercu();
+        if (onOk) onOk(d.url);
+      } else if (onErr) {
+        onErr((d && d.erreur) || 'Impossible de charger cette photo.');
+      }
+    })
+    .catch(function () { if (onErr) onErr('Erreur réseau lors du téléversement.'); });
+  }
+
+  // Clic sur l'avatar (ex. le « J ») ou le lien photo à droite -> ajoute/change la photo en tout temps
+  function ouvrirSelecteurPhotoRapide() {
+    if (quickPhotoInp) quickPhotoInp.click();
+  }
+  if (avatarBtn) avatarBtn.addEventListener('click', ouvrirSelecteurPhotoRapide);
+  if (photoLienBtn) photoLienBtn.addEventListener('click', ouvrirSelecteurPhotoRapide);
+  if (quickPhotoInp) {
+    quickPhotoInp.addEventListener('change', function () {
+      var f = quickPhotoInp.files[0];
+      if (!f) return;
+      if (photoLienBtn) photoLienBtn.textContent = 'Téléversement de ta photo…';
+      televerserPhoto(
+        f,
+        function (url) {
+          var pPrev = document.getElementById('aa-photo-prev');
+          var pTxt = document.getElementById('aa-photo-txt');
+          if (pPrev) { pPrev.src = url; pPrev.hidden = false; }
+          if (pTxt) pTxt.textContent = 'Photo ajoutée ✓ (cliquer pour changer)';
+          var btn = document.getElementById('aa-btn-envoyer');
+          if (btn && idx === 0 && ETAPES[0] && ETAPES[0].type === 'photo') {
+            btn.textContent = 'Parfait, commencer les questions avec Alma →';
+          }
+          ajouterBulle('alma', 'Super photo ! Je viens de l’ajouter à ton portrait.');
+        },
+        function (err) {
+          if (photoLienBtn) photoLienBtn.textContent = err;
+        }
+      );
+      quickPhotoInp.value = '';
+    });
+  }
+
+  function allerEtapeParId(etapeId) {
+    var cible = ETAPES.findIndex(function (e) { return e.id === etapeId; });
+    if (cible < 0) return;
+    idx = cible;
+    finEl.hidden = true;
+    zoneEl.hidden = false;
+    afficherEtape(true);
   }
 
   function majApercu() {
@@ -274,6 +378,9 @@
       avSlot.innerHTML = profil.photo_url
         ? '<img class="aa-fiche-av" src="' + esc(profil.photo_url) + '" alt="">'
         : '<span class="aa-fiche-av">' + esc((profil.nom || '?').slice(0, 1).toUpperCase()) + '</span>';
+    }
+    if (photoLienBtn) {
+      photoLienBtn.textContent = profil.photo_url ? '📷 Changer ma photo' : '📷 Ajouter une photo de profil';
     }
     var nomEl = document.getElementById('aa-fiche-nom');
     if (nomEl) nomEl.textContent = profil.nom || '';
@@ -290,19 +397,28 @@
     var champsEl = document.getElementById('aa-fiche-champs');
     if (champsEl) {
       var lignes = [
-        ['Qui je suis', profil.bio_courte],
-        ['Passions & élans', profil.passions],
-        ['Projets actifs', profil.offre_culturelle],
-        ['Expériences & savoir-faire', profil.experience],
-        ['Peut transmettre', profil.peut_enseigner],
-        ['Réseau recherché', profil.relations_cherchees]
-      ].filter(function (pair) { return (pair[1] || '').trim().length > 0; });
+        ['village', 'Village', profil.village],
+        ['bio', 'Qui je suis', profil.bio_courte],
+        ['passions', 'Passions & élans', profil.passions],
+        ['projets', 'Projets actifs', profil.offre_culturelle],
+        ['experience', 'Expériences & savoir-faire', profil.experience],
+        ['reseau', 'Réseau recherché', profil.relations_cherchees]
+      ].filter(function (item) { return (item[2] || '').trim().length > 0; });
 
       champsEl.innerHTML = lignes.length
         ? lignes.map(function (p) {
-            return '<div class="aa-fiche-row"><strong>' + esc(p[0]) + '</strong>' + esc(p[1]) + '</div>';
+            return '<div class="aa-fiche-row" data-jump-etape="' + esc(p[0]) + '" title="Cliquer pour modifier avec Alma">'
+              + '<strong><span>' + esc(p[1]) + '</span><span class="aa-edit-hint">Modifier</span></strong>'
+              + esc(p[2])
+              + '</div>';
           }).join('')
-        : '<div class="aa-fiche-row" style="color:var(--ink-soft);font-style:italic;">Tes réponses remplissent automatiquement cette fiche au fil de l’échange.</div>';
+        : '<div class="aa-fiche-row" style="color:var(--ink-soft);font-style:italic;cursor:default;">Tes réponses remplissent automatiquement cette fiche au fil de l’échange.</div>';
+
+      champsEl.querySelectorAll('[data-jump-etape]').forEach(function (row) {
+        row.addEventListener('click', function () {
+          allerEtapeParId(row.getAttribute('data-jump-etape'));
+        });
+      });
     }
 
     var pre = document.getElementById('aa-voute-pre');
@@ -322,15 +438,73 @@
     progFill.style.width = Math.max(8, pct) + '%';
   }
 
-  function afficherEtape() {
+  function lierEntreeEnvoi(el, callback) {
+    if (!el) return;
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        callback();
+      }
+    });
+  }
+
+  function afficherDialogueLibre() {
+    zoneEl.hidden = false;
+    zoneEl.innerHTML =
+      '<textarea id="aa-val" class="aa-textarea" style="min-height:66px;" maxlength="600" placeholder="Dialogue libre avec Alma (ex. : pose une question sur le Néovillage, demande une idée de bio…)"></textarea>' +
+      '<div class="aa-actions">' +
+        '<span class="aa-kbd-hint">Entrée pour envoyer · Maj+Entrée saut de ligne</span>' +
+        '<button type="button" class="aa-btn" id="aa-btn-envoyer">Envoyer à Alma ↵</button>' +
+      '</div>';
+    var inp = document.getElementById('aa-val');
+    var btn = document.getElementById('aa-btn-envoyer');
+    function envoyerLibre() {
+      if (enCours || !inp) return;
+      var txt = inp.value.trim();
+      if (!txt) return;
+      enCours = true;
+      inp.value = '';
+      ajouterBulle('moi', txt);
+      var typing = ajouterBulle('alma', 'Alma réfléchit…', true);
+      if (btn) btn.disabled = true;
+      fetch('/api/alma/accueil-guide/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        body: JSON.stringify({ etape: 'libre', mode: 'discuter', valeur: txt, historique: historique }),
+        credentials: 'same-origin'
+      })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (typing && typing.parentNode) typing.parentNode.removeChild(typing);
+        if (d && d.echo) ajouterBulle('alma', d.echo);
+      })
+      .catch(function () {
+        if (typing && typing.parentNode) typing.parentNode.removeChild(typing);
+        ajouterBulle('alma', 'Petit souci réseau, réessaie dans un instant !');
+      })
+      .finally(function () {
+        enCours = false;
+        if (btn) btn.disabled = false;
+        if (inp) inp.focus();
+      });
+    }
+    if (btn) btn.addEventListener('click', envoyerLibre);
+    lierEntreeEnvoi(inp, envoyerLibre);
+  }
+
+  function afficherEtape(forcerQuestion) {
     majProgression();
     if (idx >= ETAPES.length) {
-      zoneEl.hidden = true;
       finEl.hidden = false;
+      afficherDialogueLibre();
       return;
     }
+    finEl.hidden = true;
+    zoneEl.hidden = false;
     var etape = ETAPES[idx];
-    ajouterBulle('alma', etape.question);
+    if (forcerQuestion !== false) {
+      ajouterBulle('alma', etape.question);
+    }
     zoneEl.innerHTML = '';
 
     if (etape.type === 'village') {
@@ -341,10 +515,13 @@
           '<input type="checkbox" id="aa-consent-carte"' + (profil.consent_carte ? ' checked' : '') + '>' +
           '<span>Afficher mon village sur la carte publique du réseau (échelle village uniquement, modifiable en tout temps).</span>' +
         '</label>' +
-        '<p class="aa-aide">' + esc(etape.aide) + '</p>' +
+        '<p class="aa-aide">' + esc(etape.aide) + ' · Tu peux aussi poser une question à Alma (terminée par ?).</p>' +
         '<div class="aa-actions">' +
-          '<button type="button" class="aa-passer" id="aa-btn-passer">Passer pour l’instant</button>' +
-          '<button type="button" class="aa-btn" id="aa-btn-envoyer">Enregistrer &amp; continuer →</button>' +
+          '<button type="button" class="aa-passer" id="aa-btn-passer">Passer</button>' +
+          '<div style="display:flex;gap:.45rem;flex-wrap:wrap;">' +
+            '<button type="button" class="aa-btn aa-btn--soft" id="aa-btn-discuter" style="min-height:40px;padding:0 .95rem;font-size:.84rem;">💬 Question à Alma</button>' +
+            '<button type="button" class="aa-btn" id="aa-btn-envoyer">Envoyer ↵</button>' +
+          '</div>' +
         '</div>';
     } else if (etape.type === 'photo') {
       var prevHtml = profil.photo_url
@@ -368,29 +545,17 @@
         var prev = document.getElementById('aa-photo-prev');
         var txt = document.getElementById('aa-photo-txt');
         txt.textContent = 'Téléversement en cours…';
-        var fd = new FormData();
-        fd.append('photo', f);
-        fetch('/api/profil/photo/', {
-          method: 'POST',
-          headers: { 'X-CSRFToken': csrf },
-          body: fd,
-          credentials: 'same-origin'
-        })
-        .then(function (r) { return r.json(); })
-        .then(function (d) {
-          if (d && d.ok && d.url) {
-            profil.photo_url = d.url;
-            prev.src = d.url;
+        televerserPhoto(
+          f,
+          function (url) {
+            prev.src = url;
             prev.hidden = false;
             txt.textContent = 'Photo ajoutée ✓ (cliquer pour changer)';
             var btn = document.getElementById('aa-btn-envoyer');
             if (btn) btn.textContent = 'Parfait, commencer les questions avec Alma →';
-            majApercu();
-          } else {
-            txt.textContent = (d && d.erreur) || 'Impossible de charger cette photo.';
-          }
-        })
-        .catch(function () { txt.textContent = 'Erreur réseau lors du téléversement.'; });
+          },
+          function (err) { txt.textContent = err; }
+        );
       });
     } else if (etape.type === 'bio') {
       var selCasquettes = new Set(profil.casquettes || []);
@@ -399,10 +564,13 @@
       }).join('');
       zoneEl.innerHTML =
         '<textarea id="aa-val" class="aa-textarea" maxlength="600" placeholder="' + esc(etape.placeholder) + '">' + esc(profil.bio_courte || '') + '</textarea>' +
-        '<div><div class="aa-aide" style="margin:0 0 .4rem;">Tes casquettes (facultatif, clique pour sélectionner) :</div><div class="aa-chips">' + chipsHtml + '</div></div>' +
+        '<div><div class="aa-aide" style="margin:0 0 .4rem;">Tes casquettes (facultatif) · Entrée pour envoyer, Maj+Entrée pour saut de ligne</div><div class="aa-chips">' + chipsHtml + '</div></div>' +
         '<div class="aa-actions">' +
-          '<button type="button" class="aa-passer" id="aa-btn-passer">Passer pour l’instant</button>' +
-          '<button type="button" class="aa-btn" id="aa-btn-envoyer">Enregistrer &amp; continuer →</button>' +
+          '<button type="button" class="aa-passer" id="aa-btn-passer">Passer</button>' +
+          '<div style="display:flex;gap:.45rem;flex-wrap:wrap;">' +
+            '<button type="button" class="aa-btn aa-btn--soft" id="aa-btn-discuter" style="min-height:40px;padding:0 .95rem;font-size:.84rem;">💬 Question à Alma</button>' +
+            '<button type="button" class="aa-btn" id="aa-btn-envoyer">Envoyer ↵</button>' +
+          '</div>' +
         '</div>';
       zoneEl.querySelectorAll('[data-casq]').forEach(function (b) {
         b.addEventListener('click', function () {
@@ -417,31 +585,41 @@
       zoneEl.innerHTML =
         '<textarea id="aa-val" class="aa-textarea" maxlength="1500" placeholder="' + esc(etape.placeholder) + '">' + esc(profil.experience || '') + '</textarea>' +
         '<input type="text" id="aa-enseigner" class="aa-input" maxlength="300" placeholder="Ce que je peux transmettre ou montrer (facultatif)…" value="' + esc(profil.peut_enseigner || '') + '">' +
-        '<p class="aa-aide">' + esc(etape.aide) + '</p>' +
+        '<p class="aa-aide">' + esc(etape.aide) + ' · Entrée pour envoyer, Maj+Entrée pour saut de ligne.</p>' +
         '<div class="aa-actions">' +
-          '<button type="button" class="aa-passer" id="aa-btn-passer">Passer pour l’instant</button>' +
-          '<button type="button" class="aa-btn" id="aa-btn-envoyer">Enregistrer &amp; continuer →</button>' +
+          '<button type="button" class="aa-passer" id="aa-btn-passer">Passer</button>' +
+          '<div style="display:flex;gap:.45rem;flex-wrap:wrap;">' +
+            '<button type="button" class="aa-btn aa-btn--soft" id="aa-btn-discuter" style="min-height:40px;padding:0 .95rem;font-size:.84rem;">💬 Question à Alma</button>' +
+            '<button type="button" class="aa-btn" id="aa-btn-envoyer">Envoyer ↵</button>' +
+          '</div>' +
         '</div>';
     } else {
       var valInit = etape.id === 'passions' ? profil.passions
         : (etape.id === 'projets' ? profil.offre_culturelle : profil.relations_cherchees);
       zoneEl.innerHTML =
         '<textarea id="aa-val" class="aa-textarea" maxlength="1000" placeholder="' + esc(etape.placeholder) + '">' + esc(valInit || '') + '</textarea>' +
-        '<p class="aa-aide">' + esc(etape.aide) + '</p>' +
+        '<p class="aa-aide">' + esc(etape.aide) + ' · Entrée pour envoyer, Maj+Entrée pour saut de ligne.</p>' +
         '<div class="aa-actions">' +
-          '<button type="button" class="aa-passer" id="aa-btn-passer">Passer pour l’instant</button>' +
-          '<button type="button" class="aa-btn" id="aa-btn-envoyer">' + (idx === ETAPES.length - 1 ? 'Terminer avec Alma ✦' : 'Enregistrer & continuer →') + '</button>' +
+          '<button type="button" class="aa-passer" id="aa-btn-passer">Passer</button>' +
+          '<div style="display:flex;gap:.45rem;flex-wrap:wrap;">' +
+            '<button type="button" class="aa-btn aa-btn--soft" id="aa-btn-discuter" style="min-height:40px;padding:0 .95rem;font-size:.84rem;">💬 Question à Alma</button>' +
+            '<button type="button" class="aa-btn" id="aa-btn-envoyer">' + (idx === ETAPES.length - 1 ? 'Terminer avec Alma ✦' : 'Envoyer ↵') + '</button>' +
+          '</div>' +
         '</div>';
     }
 
     var inp = document.getElementById('aa-val');
+    var ensInp = document.getElementById('aa-enseigner');
     if (inp) inp.focus();
 
     var btnSend = document.getElementById('aa-btn-envoyer');
     var btnSkip = document.getElementById('aa-btn-passer');
+    var btnChat = document.getElementById('aa-btn-discuter');
 
-    function soumettre(passer) {
-      var payload = { etape: etape.id, passer: !!passer };
+    function soumettre(passer, mode) {
+      if (enCours) return;
+      var modeEnvoi = mode || 'repondre';
+      var payload = { etape: etape.id, passer: !!passer, mode: modeEnvoi, historique: historique };
       var texteMoi = '';
       if (!passer) {
         if (etape.type === 'photo') {
@@ -449,6 +627,10 @@
           if (!profil.photo_url) payload.passer = true;
         } else {
           var v = inp ? inp.value.trim() : '';
+          if (modeEnvoi === 'discuter' && !v) {
+            if (inp) inp.focus();
+            return;
+          }
           payload.valeur = v;
           texteMoi = v || 'Je reviendrai compléter ça plus tard.';
           if (!v && etape.type !== 'bio') payload.passer = true;
@@ -461,17 +643,19 @@
             if (!v && payload.casquettes.length) texteMoi = payload.casquettes.join(' · ');
           }
           if (etape.type === 'experience') {
-            var ens = document.getElementById('aa-enseigner');
-            payload.peut_enseigner = ens ? ens.value.trim() : '';
+            payload.peut_enseigner = ensInp ? ensInp.value.trim() : '';
           }
         }
       } else {
         texteMoi = 'Je passerai cette étape pour l’instant.';
       }
 
+      enCours = true;
       ajouterBulle('moi', texteMoi);
-      if (btnSend) { btnSend.disabled = true; btnSend.textContent = 'Alma note ça…'; }
+      var typing = ajouterBulle('alma', 'Alma écrit…', true);
+      if (btnSend) { btnSend.disabled = true; }
       if (btnSkip) btnSkip.disabled = true;
+      if (btnChat) btnChat.disabled = true;
 
       fetch('/api/alma/accueil-guide/', {
         method: 'POST',
@@ -481,6 +665,7 @@
       })
       .then(function (r) { return r.json(); })
       .then(function (d) {
+        if (typing && typing.parentNode) typing.parentNode.removeChild(typing);
         if (d && d.ok) {
           if (d.profil) profil = d.profil;
           majApercu();
@@ -489,26 +674,37 @@
             if (st) st.textContent = 'Synchronisée ✓';
           }
           if (d.echo) ajouterBulle('alma', d.echo);
-          idx = d.prochain_index;
-          afficherEtape();
+          if (d.dialogue_seulement) {
+            // Reste sur l'étape courante et vide le champ pour poursuivre le dialogue
+            if (inp) { inp.value = ''; inp.focus(); }
+            if (btnSend) btnSend.disabled = false;
+            if (btnSkip) btnSkip.disabled = false;
+            if (btnChat) btnChat.disabled = false;
+          } else {
+            idx = d.prochain_index;
+            afficherEtape(true);
+          }
         } else {
-          if (btnSend) { btnSend.disabled = false; btnSend.textContent = 'Réessayer →'; }
+          if (btnSend) btnSend.disabled = false;
           if (btnSkip) btnSkip.disabled = false;
+          if (btnChat) btnChat.disabled = false;
         }
       })
       .catch(function () {
-        if (btnSend) { btnSend.disabled = false; btnSend.textContent = 'Réessayer →'; }
+        if (typing && typing.parentNode) typing.parentNode.removeChild(typing);
+        ajouterBulle('alma', 'Petit accroc réseau, réessaie simplement !');
+        if (btnSend) btnSend.disabled = false;
         if (btnSkip) btnSkip.disabled = false;
-      });
+        if (btnChat) btnChat.disabled = false;
+      })
+      .finally(function () { enCours = false; });
     }
 
-    if (btnSend) btnSend.addEventListener('click', function () { soumettre(false); });
-    if (btnSkip) btnSkip.addEventListener('click', function () { soumettre(true); });
-    if (inp && inp.tagName === 'INPUT') {
-      inp.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') { e.preventDefault(); soumettre(false); }
-      });
-    }
+    if (btnSend) btnSend.addEventListener('click', function () { soumettre(false, 'repondre'); });
+    if (btnSkip) btnSkip.addEventListener('click', function () { soumettre(true, 'repondre'); });
+    if (btnChat) btnChat.addEventListener('click', function () { soumettre(false, 'discuter'); });
+    lierEntreeEnvoi(inp, function () { soumettre(false, 'repondre'); });
+    lierEntreeEnvoi(ensInp, function () { soumettre(false, 'repondre'); });
   }
 
   // Téléchargement direct de la note Markdown souveraine
@@ -525,7 +721,7 @@
   }
 
   majApercu();
-  afficherEtape();
+  afficherEtape(true);
 })();
 </script>
 {% endblock %}

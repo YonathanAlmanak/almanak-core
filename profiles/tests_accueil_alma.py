@@ -172,3 +172,40 @@ class ParcoursPionnierEtAccueilAlmaTests(TestCase):
         r4 = self.client.get("/mur/")
         self.assertEqual(r4.status_code, 200)
         self.assertNotContains(r4, 'id="mur-missions-card"')
+
+    @patch.dict(os.environ, {"ALMA_ONBOARDING_LLM": "0"})
+    def test_dialogue_libre_et_question_en_cours_de_route_ne_saute_pas_l_etape(self):
+        self.client.post(
+            f"/inscription/{self.inv.jeton}/",
+            {"prenom": "Camille", "village": "Rawdon", "courriel": "camille@example.org", "password": ""},
+        )
+        camille = User.objects.get(email="camille@example.org")
+
+        # Pose une question à Alma pendant l'étape bio : reste sur bio (index 2), n'écrase pas bio_courte
+        r_q = self.client.post(
+            "/api/alma/accueil-guide/",
+            data=json.dumps({"etape": "bio", "valeur": "Qui pourra voir ma bio publique ?"}),
+            content_type="application/json",
+        )
+        self.assertEqual(r_q.status_code, 200)
+        d = r_q.json()
+        self.assertTrue(d["ok"])
+        self.assertTrue(d["dialogue_seulement"])
+        self.assertEqual(d["prochain_index"], 2)
+        camille.profile.refresh_from_db()
+        self.assertEqual(camille.profile.bio_courte, "")
+
+        # Dialogue libre après les 7 étapes
+        r_l = self.client.post(
+            "/api/alma/accueil-guide/",
+            data=json.dumps({"etape": "libre", "mode": "discuter", "valeur": "C'est quoi la suite sur Le Mur ?"}),
+            content_type="application/json",
+        )
+        self.assertEqual(r_l.status_code, 200)
+        self.assertTrue(r_l.json()["dialogue_seulement"])
+        self.assertTrue(r_l.json()["termine"])
+
+        # Vérifie que le bouton avatar cliquable est présent sur la page
+        r_page = self.client.get("/accueil-alma/")
+        self.assertContains(r_page, 'id="aa-fiche-avatar-btn"')
+        self.assertContains(r_page, 'id="aa-quick-photo"')
