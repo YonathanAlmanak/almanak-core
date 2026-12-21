@@ -458,6 +458,7 @@
     <a href="/mur/" class="nav-tab {% if request.resolver_match.url_name == 'mur' %}active{% endif %}">Le Mur</a>
     <a href="/questions/" class="nav-tab {% if request.resolver_match.url_name == 'questions' or request.resolver_match.url_name == 'repondre_qdj' or request.resolver_match.url_name == 'poser_question_village' %}active{% endif %}">Micro Ouvert</a>
     <a href="/parvis/" class="nav-tab {% if request.resolver_match.url_name == 'parvis' or request.resolver_match.url_name == 'salon' or request.resolver_match.url_name == 'messages' or request.resolver_match.url_name == 'conversation' %}active{% endif %}">Salons</a>
+    <a href="/calendrier/" class="nav-tab {% if request.resolver_match.url_name == 'calendrier' or request.resolver_match.url_name == 'proposer_evenement' or request.resolver_match.url_name == 'detail_evenement' %}active{% endif %}">Calendrier</a>
     <a href="/p/{{ user.username }}/" class="nav-tab {% if request.resolver_match.url_name == 'profil_public' or request.resolver_match.url_name == 'profil' or request.resolver_match.url_name == 'atelier' %}active{% endif %}">Mon Profil</a>
   </nav>
   {% endif %}
@@ -536,6 +537,10 @@
     <a href="/parvis/" class="nv-drawer-link">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
       Salons
+    </a>
+    <a href="/calendrier/" class="nv-drawer-link">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>
+      Calendrier
     </a>
     <a href="/p/{{ user.username }}/" class="nv-drawer-link">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6"/></svg>
