@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Appel indisponible — Almanak{% endblock %}
+{% block extra_head %}
+<style>
+  .ai-shell { max-width: 480px; margin: 3rem auto; padding: 0 1rem; text-align: center; }
+  .ai-shell h1 { font-family: "Fraunces", Georgia, serif; font-size: 1.5rem; margin: 0 0 .75rem; }
+  .ai-shell p { color: var(--ink-soft); line-height: 1.55; }
+  .ai-btn {
+    display: inline-flex; align-items: center; gap: .4rem;
+    padding: .55rem 1.3rem; border-radius: 999px; background: var(--accent);
+    color: #fff; text-decoration: none; font-weight: 600; font-size: .9rem; margin-top: .75rem;
+  }
+</style>
+{% endblock %}
+{% block content %}
+<div class="ai-shell">
+  <h1>Appel vidéo indisponible</h1>
+  {% if erreur %}
+  <p>Un problème technique empêche de lancer l'appel avec <strong>{{ cible_nom }}</strong> pour le moment. Réessaie dans quelques minutes.</p>
+  {% else %}
+  <p><strong>{{ cible_nom }}</strong> n'a pas encore de compte Talk sur Almanak. L'appel vidéo sera disponible quand son espace sera configuré.</p>
+  {% endif %}
+  <a href="javascript:history.back()" class="ai-btn">Retour</a>
+</div>
+{% endblock %}

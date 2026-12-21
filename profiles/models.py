@@ -518,12 +518,21 @@ class Salon(models.Model):
     slug = models.SlugField(unique=True)
     acces = models.CharField(max_length=20, choices=ACCES, default=TOUS)
     description = models.CharField(max_length=200, blank=True)
+    talk_token = models.CharField(max_length=100, blank=True,
+                                  help_text="Token de la conversation Nextcloud Talk liée")
+    cree_par = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
+                                 related_name='salons_crees')
 
     def ouvert_a(self, user):
         if self.acces == self.TOUS:
             return True
         profile = UserProfile.objects.filter(user=user).first()
         return not (profile and profile.is_collaborateur())
+
+    def talk_url(self):
+        if self.talk_token:
+            return f"https://atelier.neovillage.org/call/{self.talk_token}"
+        return ""
 
     def __str__(self):
         return self.nom

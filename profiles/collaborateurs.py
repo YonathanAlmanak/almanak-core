@@ -311,15 +311,16 @@ def salon(request, slug="parvis"):
     # Pont Salon Talk Nextcloud (strictement réservé aux pionniers / admins, jamais aux collaborateurs)
     talk_room_lien = ""
     talk_messages = None
-    if not est_collaborateur:
-        talk_room_lien = f"{TALK_NC_BASE}/call/{TALK_PIONNIER_ROOM}"
+    talk_token = le_salon.talk_token or (TALK_PIONNIER_ROOM if le_salon.slug == "parvis" else "")
+    if not est_collaborateur and talk_token:
+        talk_room_lien = f"{TALK_NC_BASE}/call/{talk_token}"
         try:
             from config.nextcloud import configured as nc_configured, nouvelles_groupe
             if nc_configured():
-                cle_cache = f"parvis_talk_{TALK_PIONNIER_ROOM}"
+                cle_cache = f"parvis_talk_{talk_token}"
                 talk_messages = cache.get(cle_cache)
                 if talk_messages is None:
-                    talk_messages = nouvelles_groupe(TALK_PIONNIER_ROOM, limit=6) or []
+                    talk_messages = nouvelles_groupe(talk_token, limit=6) or []
                     cache.set(cle_cache, talk_messages, 60)
         except Exception:
             talk_messages = []

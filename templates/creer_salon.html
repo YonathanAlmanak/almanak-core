@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Ouvrir un salon — Almanak{% endblock %}
+{% block extra_head %}
+<style>
+  .cs-shell { max-width: 540px; margin: 2rem auto; padding: 0 1rem; }
+  .cs-shell h1 { font-family: "Fraunces", Georgia, serif; font-size: 1.75rem; margin: 0 0 .5rem; }
+  .cs-shell p.intro { color: var(--ink-soft); font-size: .92rem; margin: 0 0 1.5rem; line-height: 1.5; }
+  .cs-form { display: grid; gap: 1rem; }
+  .cs-field label { display: block; font-weight: 600; font-size: .88rem; margin-bottom: .3rem; }
+  .cs-field input, .cs-field textarea, .cs-field select {
+    width: 100%; padding: .6rem .85rem; border: 1.5px solid var(--line); border-radius: 12px;
+    font: inherit; background: var(--surface); color: var(--ink);
+  }
+  .cs-field textarea { resize: vertical; min-height: 80px; }
+  .cs-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+    min-height: 44px; padding: 0 1.5rem; border: none; border-radius: 999px;
+    background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; font-size: .92rem;
+  }
+  .cs-btn:hover { opacity: .92; }
+  .cs-err { color: #a33; font-size: .88rem; font-weight: 600; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cs-shell">
+  <h1>Ouvrir un salon</h1>
+  <p class="intro">Crée un espace de discussion et d'appels vidéo pour ta communauté. Ton salon sera visible dans le Parvis.</p>
+
+  {% if erreur %}<p class="cs-err">{{ erreur }}</p>{% endif %}
+
+  <form method="post" class="cs-form">
+    {% csrf_token %}
+    <div class="cs-field">
+      <label for="nom">Nom du salon</label>
+      <input type="text" id="nom" name="nom" maxlength="80" required placeholder="Ex : Cercle poésie, Atelier bois, Jam du jeudi">
+    </div>
+    <div class="cs-field">
+      <label for="description">Description courte</label>
+      <textarea id="description" name="description" maxlength="200" placeholder="De quoi parle-t-on dans ce salon ?"></textarea>
+    </div>
+    <div class="cs-field">
+      <label for="acces">Qui peut y accéder ?</label>
+      <select id="acces" name="acces">
+        <option value="tous">Tout le monde</option>
+        <option value="pionniers">Pionniers seulement</option>
+      </select>
+    </div>
+    <button type="submit" class="cs-btn">Ouvrir le salon</button>
+  </form>
+</div>
+{% endblock %}

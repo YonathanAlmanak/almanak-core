@@ -763,6 +763,77 @@ def sur_la_table(limit=8):
         return []
 
 
+def creer_conversation_talk(nom, room_type=2, invite=""):
+    """Crée une conversation Nextcloud Talk.
+
+    room_type : 1 = one-to-one, 2 = groupe, 3 = publique
+    invite    : nc_username du destinataire (obligatoire pour one-to-one)
+
+    Retourne (token, None) si réussi, (None, message) sinon.
+    """
+    if not configured():
+        return None, "Nextcloud non configuré."
+    try:
+        data = {"roomType": room_type, "roomName": nom}
+        if invite:
+            data["invite"] = invite
+            data["source"] = "users"
+        r = requests.post(
+            f"{NC_MEMBRES_URL}/ocs/v2.php/apps/spreed/api/v4/room",
+            json=data, auth=_AUTH, headers=_OCS, timeout=10,
+        )
+        payload = r.json().get("ocs", {})
+        token = payload.get("data", {}).get("token")
+        if token:
+            return token, None
+        msg = payload.get("meta", {}).get("message", r.text[:200])
+        return None, msg
+    except Exception as exc:
+        logger.warning("creer_conversation_talk %s : %s", nom, exc)
+        return None, str(exc)
+
+
+def ajouter_participant_talk(room_token, nc_username):
+    """Ajoute un membre à une conversation Talk. Retourne True/False."""
+    if not configured():
+        return False
+    try:
+        r = requests.post(
+            f"{NC_MEMBRES_URL}/ocs/v2.php/apps/spreed/api/v4/room/{room_token}/participants",
+            json={"newParticipant": nc_username, "source": "users"},
+            auth=_AUTH, headers=_OCS, timeout=10,
+        )
+        return r.status_code in (200, 201)
+    except Exception as exc:
+        logger.warning("ajouter_participant_talk %s/%s : %s", room_token, nc_username, exc)
+        return False
+
+
+def envoyer_message_talk(room_token, message):
+    """Envoie un message dans une conversation Talk. Retourne True/False."""
+    if not configured():
+        return False
+    try:
+        r = requests.post(
+            f"{NC_MEMBRES_URL}/ocs/v2.php/apps/spreed/api/v1/chat/{room_token}",
+            json={"message": message},
+            auth=_AUTH, headers=_OCS, timeout=10,
+        )
+        return r.status_code in (200, 201)
+    except Exception as exc:
+        logger.warning("envoyer_message_talk %s : %s", room_token, exc)
+        return False
+
+
+def conversation_one_to_one(nc_username):
+    """Crée ou retrouve une conversation Talk 1-à-1 avec un membre.
+
+    Talk retourne la conversation existante si elle existe déjà.
+    Retourne (token, None) ou (None, message).
+    """
+    return creer_conversation_talk("", room_type=1, invite=nc_username)
+
+
 def nouvelles_groupe(salon_token, limit=10):
     """
     Derniers messages texte du salon Talk désigné.

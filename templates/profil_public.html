@@ -995,6 +995,9 @@
             {% if peut_ecrire %}
             <a href="/messages/{{ pionnier.username }}/" class="btn-portrait-primaire">💬 Envoyer un message</a>
             {% endif %}
+            {% if talk_dm %}
+            <a href="/appel/{{ pionnier.username }}/" class="btn-portrait-secondaire">📞 Appel vidéo</a>
+            {% endif %}
             {% if not user_profile.is_collaborateur %}
             <button class="btn-vouch {% if j_ai_vouche %}btn-vouch--actif{% endif %}" id="btn-vouch" onclick="toggleVouch()">
               <span id="vouch-texte">{% if j_ai_vouche %}✓ Tu as vouchi{% else %}✦ Vouch{% endif %}</span>

@@ -123,11 +123,10 @@
 {% block content %}
 <div class="pv-shell">
   <main class="pv-main">
-    {% if salons|length > 1 %}
     <nav class="pv-salons" aria-label="Salons">
       {% for s in salons %}<a class="pv-salon {% if s.pk == salon.pk %}actif{% endif %}" href="{% if s.slug == 'parvis' %}/parvis/{% else %}/parvis/{{ s.slug }}/{% endif %}">{{ s.nom }}</a>{% endfor %}
+      <a class="pv-salon" href="/salon/creer/" title="Ouvrir un nouveau salon">+</a>
     </nav>
-    {% endif %}
 
     <div class="pv-head">
       <h1>{{ salon.nom }}</h1>
@@ -202,6 +201,7 @@
             <span class="pv-membre-vil">{% if mb.village %}{{ mb.village }}{% else %}{% if mb.est_collab %}Collaborateur{% else %}Pionnier{% endif %}{% endif %}</span>
           </a>
           {% if not mb.est_moi %}
+          <a href="/appel/{{ mb.username }}/" class="pv-dm-btn" title="Appel vidéo avec {{ mb.nom }}" aria-label="Appeler {{ mb.nom }}">📞</a>
           <a href="/messages/{{ mb.username }}/" class="pv-dm-btn" title="Envoyer un message privé à {{ mb.nom }}" aria-label="Écrire à {{ mb.nom }}">✉</a>
           {% endif %}
         </div>

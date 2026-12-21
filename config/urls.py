@@ -87,6 +87,7 @@ from territories.mur_views import (
     super_admin_mur_action,
 )
 from profiles.rituel import api_rituel, rituel_page
+from profiles.talk import creer_salon, proposer_appel, api_salons_talk
 from profiles.super_admin import (
     tableau_comptes,
     detail_membre,
@@ -590,6 +591,9 @@ urlpatterns = [
     path("bienvenue-collaborateur/", bienvenue_collaborateur, name="bienvenue_collaborateur"),
     path("parvis/", salon, name="parvis"),
     path("parvis/<slug:slug>/", salon, name="salon"),
+    path("salon/creer/", creer_salon, name="creer_salon"),
+    path("appel/<str:username>/", proposer_appel, name="proposer_appel"),
+    path("api/talk/salons/", api_salons_talk, name="api_salons_talk"),
     path("offre/", offre, name="offre"),
     path("depot/", deposer, name="deposer"),
     path("depot/<int:pk>/", depot_page, name="depot_page"),
