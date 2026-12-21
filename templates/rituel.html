@@ -1,0 +1,1739 @@
+{% extends "base.html" %}
+{% block title %}Mon rituel du jour — Almanak{% endblock %}
+
+{% block extra_head %}
+<style>
+  .rituel-page {
+    max-width: 680px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+  .rituel-page [hidden] { display: none !important; }
+
+  /* ── En-tête apaisant ── */
+  .rituel-head {
+    display: flex;
+    flex-direction: column;
+    gap: .9rem;
+    padding-bottom: .25rem;
+  }
+  .rituel-head-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .rituel-salut {
+    margin: 0;
+    font-family: "Fraunces", Georgia, serif;
+    font-size: clamp(1.45rem, 4.5vw, 1.85rem);
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--ink);
+  }
+  .rituel-sous-titre {
+    margin: .3rem 0 0;
+    font-size: .9rem;
+    color: var(--ink-soft);
+  }
+
+  /* Navigation date discrète */
+  .rituel-date-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: .2rem .35rem;
+  }
+  .rituel-date-btn {
+    min-width: 34px;
+    min-height: 34px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink-soft);
+    font: inherit;
+    font-size: 1rem;
+    cursor: pointer;
+    display: inline-grid;
+    place-items: center;
+    transition: background .15s, color .15s;
+  }
+  .rituel-date-btn:hover { background: var(--accent-soft); color: var(--ink); }
+  .rituel-date-label {
+    font-size: .82rem;
+    font-weight: 500;
+    color: var(--ink);
+    padding: 0 .45rem;
+    white-space: nowrap;
+  }
+  .rituel-date-auj {
+    border: 0;
+    background: var(--or-pale);
+    color: #7a5514;
+    border-radius: 999px;
+    padding: .25rem .6rem;
+    font: 600 .75rem/1 "Work Sans", sans-serif;
+    cursor: pointer;
+  }
+
+  /* Sélecteur Matin / Soir */
+  .rituel-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .4rem;
+    padding: .3rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+  .rituel-tab {
+    min-height: 46px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink-soft);
+    font: 600 .92rem/1.2 "Work Sans", sans-serif;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    padding: .5rem .8rem;
+    transition: background .18s, color .18s, box-shadow .18s;
+  }
+  .rituel-tab:hover { color: var(--ink); }
+  .rituel-tab[aria-selected="true"] {
+    background: var(--logo-vert);
+    color: #f9f7ee;
+    box-shadow: 0 2px 8px rgba(28, 42, 31, .14);
+  }
+  .rituel-tab-badge {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--logo-or);
+    display: none;
+  }
+  .rituel-tab.est-valide .rituel-tab-badge { display: inline-block; }
+
+  /* ── Bandeau continuité de la veille ── */
+  .rituel-relais {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .85rem;
+    flex-wrap: wrap;
+    padding: 1rem 1.15rem;
+    border-radius: 14px;
+    background: var(--accent-soft);
+    border: 1px solid #c3d3be;
+    color: var(--ink);
+  }
+  .rituel-relais-kicker {
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: .25rem;
+  }
+  .rituel-relais-texte {
+    margin: 0;
+    font-size: .95rem;
+    line-height: 1.45;
+    font-weight: 500;
+  }
+  .rituel-btn-doux {
+    min-height: 38px;
+    padding: .4rem .85rem;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--accent);
+    font: 600 .8rem/1.2 "Work Sans", sans-serif;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s, color .15s;
+  }
+  .rituel-btn-doux:hover { background: var(--accent); color: #fff; }
+
+  /* ── Carte dominante : LA priorité principale ── */
+  .rituel-hero-card {
+    background: #1c2a1f;
+    color: #f4f0e4;
+    border-radius: 18px;
+    border-left: 4px solid var(--logo-or);
+    padding: 1.5rem 1.45rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    box-shadow: 0 8px 26px rgba(28, 42, 31, .12);
+  }
+  .rituel-kicker-or {
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--logo-or);
+    margin: 0;
+  }
+  .rituel-question-hero {
+    margin: .2rem 0 0;
+    font-family: "Fraunces", Georgia, serif;
+    font-size: clamp(1.12rem, 3.6vw, 1.32rem);
+    font-weight: 600;
+    line-height: 1.35;
+    color: #f9f7ee;
+  }
+  .rituel-champ-hero label {
+    display: block;
+    font-size: .82rem;
+    font-weight: 500;
+    color: rgba(244, 240, 228, .82);
+    margin-bottom: .38rem;
+  }
+  .rituel-champ-hero textarea,
+  .rituel-champ-hero input[type="text"] {
+    width: 100%;
+    padding: .75rem .9rem;
+    border-radius: 12px;
+    border: 1.5px solid #3a4f3c;
+    background: #253326;
+    color: #f9f7ee;
+    font: inherit;
+    font-size: max(16px, 1rem);
+    line-height: 1.45;
+    outline: none;
+    transition: border-color .15s;
+  }
+  .rituel-champ-hero textarea { min-height: 76px; resize: vertical; }
+  .rituel-champ-hero textarea.rituel-resultat-area { min-height: 58px; }
+  .rituel-champ-hero textarea::placeholder,
+  .rituel-champ-hero input::placeholder { color: rgba(244, 240, 228, .45); }
+  .rituel-champ-hero textarea:focus,
+  .rituel-champ-hero input:focus { border-color: var(--logo-or); }
+  .rituel-suggestion-escalier {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .7rem;
+    flex-wrap: wrap;
+    padding: .6rem .85rem;
+    border-radius: 10px;
+    background: rgba(225, 164, 59, .12);
+    border: 1px solid rgba(225, 164, 59, .3);
+    font-size: .84rem;
+    color: #f4e6c2;
+  }
+  .rituel-btn-or-outline {
+    min-height: 34px;
+    padding: .3rem .75rem;
+    border-radius: 999px;
+    border: 1px solid var(--logo-or);
+    background: transparent;
+    color: var(--logo-or);
+    font: 600 .78rem/1 "Work Sans", sans-serif;
+    cursor: pointer;
+  }
+  .rituel-btn-or-outline:hover { background: var(--logo-or); color: #1c2a1f; }
+
+  /* ── Cartes secondaires apaisantes ── */
+  .rituel-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 1.3rem 1.35rem;
+    display: flex;
+    flex-direction: column;
+    gap: .95rem;
+  }
+  .rituel-card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .75rem;
+    flex-wrap: wrap;
+  }
+  .rituel-card h2 {
+    margin: 0;
+    font-family: "Fraunces", Georgia, serif;
+    font-size: 1.12rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .rituel-aide {
+    margin: 0;
+    font-size: .86rem;
+    color: var(--ink-soft);
+    line-height: 1.45;
+  }
+  .rituel-compteur {
+    font-size: .78rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: .18rem .6rem;
+    white-space: nowrap;
+  }
+
+  /* Champs standards */
+  .rituel-champ { display: flex; flex-direction: column; gap: .35rem; }
+  .rituel-champ label {
+    font-size: .88rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .rituel-champ small { font-weight: 400; color: var(--ink-soft); }
+  .rituel-input,
+  .rituel-textarea {
+    width: 100%;
+    padding: .65rem .85rem;
+    min-height: 44px;
+    border-radius: 10px;
+    border: 1.5px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+    font-size: max(16px, .95rem);
+    line-height: 1.5;
+    outline: none;
+    transition: border-color .15s;
+  }
+  .rituel-textarea { min-height: 86px; resize: vertical; }
+  .rituel-input:focus,
+  .rituel-textarea:focus { border-color: var(--accent); }
+
+  /* Listes épurées (secondaires, en attente, idées) */
+  .rituel-liste {
+    display: flex;
+    flex-direction: column;
+    gap: .45rem;
+  }
+  .rituel-ligne-item {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    padding: .55rem .75rem;
+    border-radius: 10px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    font-size: .92rem;
+    color: var(--ink);
+  }
+  .rituel-ligne-texte {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .rituel-ligne-suppr {
+    min-width: 34px;
+    min-height: 34px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 1rem;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .rituel-ligne-suppr:hover { background: var(--line); color: var(--ink); }
+
+  .rituel-ajout-row {
+    display: flex;
+    gap: .5rem;
+    align-items: stretch;
+  }
+  .rituel-ajout-row .rituel-input { flex: 1; min-width: 0; }
+  .rituel-btn-ajout {
+    min-height: 44px;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: 10px;
+    background: var(--accent);
+    color: #fff;
+    font: 600 .9rem/1 "Work Sans", sans-serif;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .rituel-btn-ajout:hover { background: #2f4c35; }
+  .rituel-btn-ajout:disabled { opacity: .45; cursor: not-allowed; }
+
+  .rituel-cap-atteint {
+    margin: 0;
+    padding: .55rem .8rem;
+    border-radius: 10px;
+    background: var(--or-pale);
+    border: 1px solid #e8d5a3;
+    font-size: .83rem;
+    color: #6b4e12;
+  }
+
+  /* Blocs pliables discrets */
+  .rituel-details {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .rituel-details > summary {
+    padding: 1rem 1.3rem;
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    font-weight: 600;
+    font-size: .92rem;
+    color: var(--ink);
+    user-select: none;
+  }
+  .rituel-details > summary::-webkit-details-marker { display: none; }
+  .rituel-details > summary::after {
+    content: "▾";
+    color: var(--ink-soft);
+    transition: transform .18s;
+  }
+  .rituel-details[open] > summary::after { transform: rotate(180deg); }
+  .rituel-details-corps {
+    padding: .25rem 1.3rem 1.25rem;
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .rituel-details--compact {
+    border-radius: 12px;
+    background: var(--bg);
+  }
+  .rituel-details--compact > summary {
+    padding: .65rem .9rem;
+    font-size: .84rem;
+    font-weight: 500;
+    color: var(--ink-soft);
+  }
+  .rituel-details--compact .rituel-details-corps {
+    padding: .6rem .9rem .85rem;
+  }
+
+  /* Saboteur rappel discret */
+  .rituel-rappel-saboteur {
+    margin: 0;
+    padding: .55rem .8rem;
+    border-radius: 10px;
+    background: var(--or-pale);
+    border: 1px solid #e8d5a3;
+    font-size: .83rem;
+    color: #6b4e12;
+  }
+
+  /* Pioche Tout-doux */
+  .rituel-pioche-liste {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45rem;
+  }
+  .rituel-pioche-chip {
+    min-height: 36px;
+    padding: .35rem .75rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font: 500 .82rem/1.25 "Work Sans", sans-serif;
+    cursor: pointer;
+    text-align: left;
+  }
+  .rituel-pioche-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+  /* ── Debrief : miroir & pastilles de statut neutres ── */
+  .rituel-miroir-priorite {
+    padding: 1rem 1.1rem;
+    border-radius: 12px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--logo-or);
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+  }
+  .rituel-miroir-titre {
+    font-family: "Fraunces", Georgia, serif;
+    font-size: 1.08rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .rituel-miroir-resultat {
+    font-size: .86rem;
+    color: var(--ink-soft);
+  }
+
+  .rituel-statuts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45rem;
+  }
+  .rituel-pill {
+    min-height: 40px;
+    padding: .4rem .85rem;
+    border-radius: 999px;
+    border: 1.5px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-soft);
+    font: 600 .84rem/1 "Work Sans", sans-serif;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .rituel-pill:hover { border-color: var(--ink-soft); color: var(--ink); }
+  .rituel-pill.actif[data-statut="termine"],
+  .rituel-pill.actif[data-obs="positif"] {
+    background: #e4ead9;
+    border-color: #3b5d42;
+    color: #214027;
+  }
+  .rituel-pill.actif[data-statut="en_cours"] {
+    background: #fdf6e3;
+    border-color: #d69c34;
+    color: #704e10;
+  }
+  .rituel-pill.actif[data-statut="reporte"] {
+    background: #ece7dc;
+    border-color: #9e9684;
+    color: #464238;
+  }
+  .rituel-pill.actif[data-statut="bloque"],
+  .rituel-pill.actif[data-obs="saboteur"],
+  .rituel-pill.actif[data-obs="interruption"] {
+    background: #f5e8df;
+    border-color: #c2805e;
+    color: #7c3f21;
+  }
+
+  .rituel-sec-debrief {
+    padding: .8rem .9rem;
+    border-radius: 12px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: .6rem;
+  }
+  .rituel-sec-debrief-nom {
+    font-size: .92rem;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .rituel-sec-debrief .rituel-pill {
+    min-height: 36px;
+    padding: .3rem .72rem;
+    font-size: .78rem;
+  }
+
+  /* ── Bouton principal & retour apaisant ── */
+  .rituel-actions-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .9rem;
+    flex-wrap: wrap;
+    padding-top: .2rem;
+  }
+  .rituel-btn-principal {
+    min-height: 48px;
+    padding: .7rem 1.5rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font: 600 .96rem/1 "Work Sans", sans-serif;
+    cursor: pointer;
+    transition: background .15s, transform .1s;
+  }
+  .rituel-btn-principal:hover { background: #2e4a33; }
+  .rituel-btn-principal:active { transform: scale(.99); }
+  .rituel-btn-principal:disabled { opacity: .55; cursor: not-allowed; }
+  .rituel-feedback {
+    font-size: .86rem;
+    color: var(--accent);
+    font-weight: 500;
+    min-height: 1.2em;
+  }
+  .rituel-feedback.erreur { color: #8c3d1e; }
+
+  /* ── Parking d'idées discret ── */
+  .rituel-parking {
+    background: var(--surface);
+    border: 1px dashed #c8bfa3;
+    border-radius: 16px;
+    padding: 1.15rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: .8rem;
+  }
+  .rituel-parking-titre {
+    margin: 0;
+    font-size: .82rem;
+    font-weight: 700;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .rituel-idees-liste {
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+  }
+  .rituel-idee-item {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .42rem .7rem;
+    border-radius: 8px;
+    background: var(--bg);
+    font-size: .88rem;
+    color: var(--ink);
+  }
+
+  /* ── Agenda du jour & Note voûte (lecture seule) ── */
+  .rituel-agenda-bandeau {
+    padding: .75rem 1rem;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+  }
+  .rituel-agenda-titre {
+    font-size: .74rem;
+    font-weight: 700;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .rituel-agenda-item {
+    font-size: .86rem;
+    color: var(--ink);
+  }
+
+  .rituel-voute-badge {
+    font-size: .74rem;
+    font-weight: 600;
+    padding: .18rem .58rem;
+    border-radius: 999px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+  .rituel-voute-badge.du-jour {
+    background: var(--accent-soft);
+    border-color: #b6d4ba;
+    color: #25432b;
+  }
+  .rituel-voute-badge.avert {
+    background: var(--or-pale);
+    border-color: #e8d5a3;
+    color: #7a5514;
+  }
+  .rituel-voute-md {
+    font-size: .89rem;
+    line-height: 1.55;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    gap: .45rem;
+  }
+  .rituel-voute-md h3,
+  .rituel-voute-md h4 {
+    margin: .5rem 0 .15rem;
+    font-family: "Fraunces", Georgia, serif;
+    font-size: 1rem;
+    color: var(--ink);
+  }
+  .rituel-voute-md p { margin: 0; }
+  .rituel-voute-md ul { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: .25rem; }
+
+  .rituel-volet[hidden] { display: none; }
+
+  @media (max-width: 600px) {
+    .rituel-hero-card { padding: 1.2rem 1.1rem; }
+    .rituel-card { padding: 1.1rem 1.05rem; }
+    .rituel-relais { flex-direction: column; align-items: stretch; }
+    .rituel-relais .rituel-btn-doux { align-self: flex-start; }
+    .rituel-details > summary { padding: .9rem 1.05rem; }
+    .rituel-details-corps { padding: .25rem 1.05rem 1.05rem; }
+    .rituel-actions-bar { flex-direction: column; align-items: stretch; }
+    .rituel-btn-principal { width: 100%; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="rituel-csrf" hidden>{% csrf_token %}</div>
+
+<div class="rituel-page" id="rituel-app">
+  <!-- ── En-tête ── -->
+  <header class="rituel-head">
+    <div class="rituel-head-top">
+      <div>
+        <h1 class="rituel-salut" id="rituel-salut">Bonjour, {{ prenom_rituel }}</h1>
+        <p class="rituel-sous-titre" id="rituel-sous-titre">Quelques minutes pour retrouver ton cap et protéger ton attention.</p>
+      </div>
+      <div class="rituel-date-nav" aria-label="Choisir une journée">
+        <button type="button" class="rituel-date-btn" id="rituel-jour-prec" aria-label="Jour précédent">‹</button>
+        <span class="rituel-date-label" id="rituel-date-label">Aujourd'hui</span>
+        <button type="button" class="rituel-date-btn" id="rituel-jour-suiv" aria-label="Jour suivant">›</button>
+        <button type="button" class="rituel-date-auj" id="rituel-jour-auj" hidden>Aujourd'hui</button>
+      </div>
+    </div>
+
+    <div class="rituel-tabs" role="tablist" aria-label="Volet du rituel">
+      <button type="button" class="rituel-tab" id="tab-matin" role="tab"
+              aria-selected="{% if moment_initial == 'matin' %}true{% else %}false{% endif %}"
+              aria-controls="volet-matin">
+        <span aria-hidden="true">☀️</span>
+        <span>Briefing du matin</span>
+        <span class="rituel-tab-badge" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="rituel-tab" id="tab-soir" role="tab"
+              aria-selected="{% if moment_initial == 'soir' %}true{% else %}false{% endif %}"
+              aria-controls="volet-soir">
+        <span aria-hidden="true">🌙</span>
+        <span>Debrief du soir</span>
+        <span class="rituel-tab-badge" aria-hidden="true"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ════════════════════════════════════════════════════════════════════════
+       VOLET 1 — BRIEFING DU MATIN
+       ════════════════════════════════════════════════════════════════════════ -->
+  <section class="rituel-volet" id="volet-matin" role="tabpanel" aria-labelledby="tab-matin"
+           {% if moment_initial != 'matin' %}hidden{% endif %}>
+    <div style="display:flex;flex-direction:column;gap:1.15rem">
+
+      <!-- Continuité du dernier debrief -->
+      <div class="rituel-relais" id="matin-relais" hidden>
+        <div style="flex:1;min-width:0">
+          <div class="rituel-relais-kicker" id="matin-relais-kicker">Depuis ton dernier debrief</div>
+          <p class="rituel-relais-texte" id="matin-relais-texte"></p>
+        </div>
+        <button type="button" class="rituel-btn-doux" id="matin-relais-reprendre">Reprendre comme priorité</button>
+      </div>
+
+      <!-- Agenda du jour (lecture seule iCal si configuré) -->
+      <div class="rituel-agenda-bandeau" id="matin-agenda" hidden>
+        <div class="rituel-agenda-titre">À ton agenda aujourd'hui</div>
+        <div id="matin-agenda-liste"></div>
+      </div>
+
+      <!-- CARTE DOMINANTE — LA priorité principale (The One Thing) -->
+      <div class="rituel-hero-card">
+        <div>
+          <p class="rituel-kicker-or">La priorité du jour</p>
+          <p class="rituel-question-hero">Quelle est LA chose que tu peux accomplir aujourd'hui qui rendra le reste plus facile ou moins nécessaire ?</p>
+        </div>
+
+        <div class="rituel-suggestion-escalier" id="matin-escalier-wrap" hidden>
+          <span id="matin-escalier-texte"></span>
+          <button type="button" class="rituel-btn-or-outline" id="matin-escalier-btn">Utiliser</button>
+        </div>
+
+        <div class="rituel-champ-hero">
+          <label for="brief-priorite">Ma priorité principale</label>
+          <textarea id="brief-priorite" maxlength="240"
+                    placeholder="Une seule priorité claire, réaliste pour aujourd'hui…"></textarea>
+        </div>
+
+        <div class="rituel-champ-hero">
+          <label for="brief-resultat">Résultat concret attendu</label>
+          <textarea id="brief-resultat" class="rituel-resultat-area" rows="2" maxlength="300"
+                    placeholder="À quoi sauras-tu concrètement que c'est accompli ?"></textarea>
+        </div>
+      </div>
+
+      <!-- Engagements secondaires indispensables (max 3) -->
+      <div class="rituel-card">
+        <div class="rituel-card-head">
+          <h2>Engagements secondaires indispensables</h2>
+          <span class="rituel-compteur" id="brief-sec-compteur">0 / 3</span>
+        </div>
+        <p class="rituel-aide">Seulement ce qui compte vraiment aujourd'hui, au-delà de ta priorité principale.</p>
+
+        <div class="rituel-liste" id="brief-sec-liste"></div>
+
+        <div class="rituel-ajout-row" id="brief-sec-form">
+          <input type="text" class="rituel-input" id="brief-sec-input" maxlength="200" autocomplete="off"
+                 placeholder="Ajouter un engagement indispensable…">
+          <button type="button" class="rituel-btn-ajout" id="brief-sec-add">Ajouter</button>
+        </div>
+        <p class="rituel-cap-atteint" id="brief-sec-cap" hidden>Trois engagements secondaires suffisent pour garder un cap clair.</p>
+
+        <!-- Pioche lecture seule depuis Tout-doux Liste (si voûte liée) -->
+        <details class="rituel-details rituel-details--compact" id="brief-toutdoux-details" hidden>
+          <summary>Piocher dans ma Tout-doux Liste (voûte)</summary>
+          <div class="rituel-details-corps">
+            <div class="rituel-pioche-liste" id="brief-toutdoux-liste"></div>
+          </div>
+        </details>
+      </div>
+
+      <!-- Bloc secondaire pliable : en attente, distractions, posture -->
+      <details class="rituel-details" id="brief-clarte-details">
+        <summary>Garder le champ libre (en attente, distractions, posture)</summary>
+        <div class="rituel-details-corps">
+          <div class="rituel-champ">
+            <label for="brief-attente-input">Éléments en attente ou blocages <small>(facultatif)</small></label>
+            <div class="rituel-liste" id="brief-attente-liste"></div>
+            <div class="rituel-ajout-row">
+              <input type="text" class="rituel-input" id="brief-attente-input" maxlength="200" autocomplete="off"
+                     placeholder="Ce qui dépend d'autrui ou bloque aujourd'hui…">
+              <button type="button" class="rituel-btn-ajout" id="brief-attente-add">+</button>
+            </div>
+          </div>
+
+          <div class="rituel-champ">
+            <label for="brief-distractions">Distractions à tenir à distance <small>(facultatif)</small></label>
+            <p class="rituel-rappel-saboteur" id="brief-saboteur-rappel" hidden></p>
+            <input type="text" class="rituel-input" id="brief-distractions" maxlength="300" autocomplete="off"
+                   placeholder="Sujets à remettre à plus tard, pièges d'attention…">
+          </div>
+
+          <div class="rituel-champ">
+            <label for="brief-posture">Posture ou habitude à cultiver aujourd'hui <small>(facultatif)</small></label>
+            <input type="text" class="rituel-input" id="brief-posture" maxlength="200" autocomplete="off"
+                   placeholder="Ex. : finir avant d'ouvrir une nouvelle piste, respirer avant de répondre…">
+          </div>
+        </div>
+      </details>
+
+      <div class="rituel-actions-bar">
+        <button type="button" class="rituel-btn-principal" id="brief-enregistrer">Fixer mon cap</button>
+        <span class="rituel-feedback" id="brief-feedback" role="status" aria-live="polite"></span>
+      </div>
+
+      <!-- Référence lecture seule : note brief-du-jour.md dans la voûte -->
+      <details class="rituel-details" id="voute-brief-details" hidden>
+        <summary>
+          <span>Note de ta voûte · brief-du-jour.md</span>
+          <span class="rituel-voute-badge" id="voute-brief-badge"></span>
+        </summary>
+        <div class="rituel-details-corps">
+          <div class="rituel-voute-md" id="voute-brief-corps"></div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════════════════
+       VOLET 2 — DEBRIEF DU SOIR
+       ════════════════════════════════════════════════════════════════════════ -->
+  <section class="rituel-volet" id="volet-soir" role="tabpanel" aria-labelledby="tab-soir"
+           {% if moment_initial != 'soir' %}hidden{% endif %}>
+    <div style="display:flex;flex-direction:column;gap:1.15rem">
+
+      <!-- Miroir Matin → Soir -->
+      <div class="rituel-card">
+        <div class="rituel-card-head">
+          <h2>Faire le point sur le cap du jour</h2>
+        </div>
+
+        <div id="debrief-miroir-present" hidden>
+          <div class="rituel-miroir-priorite">
+            <div class="rituel-miroir-titre" id="debrief-miroir-titre"></div>
+            <div class="rituel-miroir-resultat" id="debrief-miroir-resultat" hidden></div>
+          </div>
+        </div>
+        <p class="rituel-aide" id="debrief-miroir-vide">
+          Aucun briefing n'a été fixé ce matin — tu peux quand même faire le point sereinement sur ta journée.
+        </p>
+
+        <div class="rituel-champ">
+          <label>Où en est ta priorité principale ?</label>
+          <div class="rituel-statuts" id="debrief-statut-priorite" role="group" aria-label="Statut de la priorité principale">
+            <button type="button" class="rituel-pill" data-statut="termine">Terminée</button>
+            <button type="button" class="rituel-pill" data-statut="en_cours">En cours</button>
+            <button type="button" class="rituel-pill" data-statut="reporte">Reportée</button>
+            <button type="button" class="rituel-pill" data-statut="bloque">Bloquée</button>
+          </div>
+        </div>
+
+        <!-- Engagements secondaires en miroir -->
+        <div id="debrief-sec-wrap" hidden class="rituel-champ">
+          <div style="font-size:.86rem;font-weight:600;color:var(--ink)">Engagements secondaires du matin</div>
+          <div id="debrief-sec-liste" style="display:flex;flex-direction:column;gap:.5rem"></div>
+        </div>
+      </div>
+
+      <!-- Célébrer les avancées -->
+      <div class="rituel-card">
+        <h2>Reconnaître ce qui a avancé</h2>
+        <div class="rituel-champ">
+          <label for="debrief-progres">De quoi peux-tu être fier aujourd'hui ?</label>
+          <p class="rituel-aide">Même si la journée a pris un autre chemin, chaque pas concret compte.</p>
+          <textarea class="rituel-textarea" id="debrief-progres" maxlength="1500"
+                    placeholder="Une avancée, un livrable, une conversation utile, un bon réflexe…"></textarea>
+        </div>
+      </div>
+
+      <!-- Apprentissage & pattern observé (facultatif) -->
+      <div class="rituel-card">
+        <h2>Apprentissage ou pattern observé <small style="font-family:'Work Sans',sans-serif;font-weight:400;font-size:.8rem;color:var(--ink-soft)">(facultatif)</small></h2>
+        <div class="rituel-champ">
+          <label for="debrief-apprentissage">Qu'as-tu observé sur toi ou ta façon d'avancer aujourd'hui ?</label>
+          <div class="rituel-statuts" id="debrief-obs-pills" role="group" aria-label="Type d'observation facultatif">
+            <button type="button" class="rituel-pill" data-obs="positif">Pattern positif</button>
+            <button type="button" class="rituel-pill" data-obs="saboteur">Pattern saboteur</button>
+            <button type="button" class="rituel-pill" data-obs="interruption">Interruption · rabbit hole</button>
+          </div>
+          <textarea class="rituel-textarea" id="debrief-apprentissage" maxlength="1500"
+                    placeholder="Un élan qui t'a porté, une distraction repérée, un ajustement simple à garder…"></textarea>
+        </div>
+      </div>
+
+      <!-- Décisions prises et ouvertes (pliable si vide) -->
+      <details class="rituel-details" id="debrief-decisions-details">
+        <summary>Consigner des décisions (prises ou encore ouvertes)</summary>
+        <div class="rituel-details-corps">
+          <div class="rituel-champ">
+            <label for="debrief-decisions-prises">Décisions prises aujourd'hui</label>
+            <textarea class="rituel-textarea" id="debrief-decisions-prises" maxlength="1200"
+                      placeholder="Ce qui est tranché pour ne plus y revenir…"></textarea>
+          </div>
+          <div class="rituel-champ">
+            <label for="debrief-decisions-ouvertes">Décisions qui restent ouvertes</label>
+            <textarea class="rituel-textarea" id="debrief-decisions-ouvertes" maxlength="1200"
+                      placeholder="Ce qui demande encore un élément ou une conversation…"></textarea>
+          </div>
+        </div>
+      </details>
+
+      <!-- Préparer demain -->
+      <div class="rituel-card">
+        <h2>Préparer demain en douceur</h2>
+        <div class="rituel-champ">
+          <label for="debrief-demain">Quelle est ta toute première action pour demain ?</label>
+          <p class="rituel-aide">Elle apparaîtra automatiquement en haut de ton Briefing demain matin.</p>
+          <input type="text" class="rituel-input" id="debrief-demain" maxlength="240" autocomplete="off"
+                 placeholder="Un premier geste concret pour démarrer sans friction…">
+        </div>
+      </div>
+
+      <div class="rituel-actions-bar">
+        <button type="button" class="rituel-btn-principal" id="debrief-enregistrer">Fermer la journée</button>
+        <span class="rituel-feedback" id="debrief-feedback" role="status" aria-live="polite"></span>
+      </div>
+
+      <!-- Référence lecture seule : note debrief-du-soir.md dans la voûte -->
+      <details class="rituel-details" id="voute-debrief-details" hidden>
+        <summary>
+          <span>Note de ta voûte · debrief-du-soir.md</span>
+          <span class="rituel-voute-badge" id="voute-debrief-badge"></span>
+        </summary>
+        <div class="rituel-details-corps">
+          <div class="rituel-voute-md" id="voute-debrief-corps"></div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════════════════
+       PARKING D'IDÉES — CAPTURE 1 LIGNE (TOUJOURS ISOLÉE DU CAP DU JOUR)
+       ════════════════════════════════════════════════════════════════════════ -->
+  <aside class="rituel-parking" aria-labelledby="parking-titre">
+    <div>
+      <h2 class="rituel-parking-titre" id="parking-titre">Parking d'idées</h2>
+      <p class="rituel-aide">Dépose une intuition en une ligne sans quitter ton cap : elle reste ici pour plus tard et ne devient jamais une priorité aujourd'hui.</p>
+    </div>
+    <div class="rituel-ajout-row">
+      <input type="text" class="rituel-input" id="parking-input" maxlength="280" autocomplete="off"
+             placeholder="Une idée à garder pour plus tard…">
+      <button type="button" class="rituel-btn-ajout" id="parking-add">Capturer</button>
+    </div>
+    <div class="rituel-idees-liste" id="parking-liste"></div>
+    <span class="rituel-feedback" id="parking-feedback" role="status" aria-live="polite"></span>
+  </aside>
+</div>
+
+{{ date_initiale|json_script:"rituel-date-initiale" }}
+{{ moment_initial|json_script:"rituel-moment-initial" }}
+{{ volet_force|json_script:"rituel-volet-force" }}
+
+<script>
+(function () {
+  "use strict";
+
+  const DATE_AUJOURDHUI = JSON.parse(document.getElementById("rituel-date-initiale").textContent);
+  const MOMENT_INITIAL = JSON.parse(document.getElementById("rituel-moment-initial").textContent);
+  const VOLET_FORCE = JSON.parse(document.getElementById("rituel-volet-force").textContent);
+
+  const MOIS_FR = [
+    "janvier", "février", "mars", "avril", "mai", "juin",
+    "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+  ];
+  const JOURS_FR = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+  const STATUTS_BOUTONS = [
+    { code: "termine", label: "Terminé" },
+    { code: "en_cours", label: "En cours" },
+    { code: "reporte", label: "Reporté" },
+    { code: "bloque", label: "Bloqué" },
+  ];
+
+  const etat = {
+    date: DATE_AUJOURDHUI,
+    volet: MOMENT_INITIAL || "matin",
+    voletChoisiManuellement: Boolean(VOLET_FORCE),
+    maxSecondaires: 3,
+    secondaires: [],
+    enAttente: [],
+    statutPriorite: "a_faire",
+    typeObservation: "",
+    idees: [],
+    vouteChargee: false,
+    agendaCharge: false,
+    evenementsCal: [],
+    escalierIntention: "",
+    toutdouxOuvertes: [],
+  };
+
+  function getCsrf() {
+    const inp = document.querySelector('#rituel-csrf input[name="csrfmiddlewaretoken"]');
+    if (inp && inp.value) return inp.value;
+    const m = document.cookie.split(";").map(c => c.trim()).find(c => c.includes("csrftoken="));
+    return m ? m.split("=").slice(1).join("=") : "";
+  }
+
+  function formaterDateLongue(iso) {
+    const parts = String(iso || "").split("-").map(Number);
+    if (parts.length !== 3) return iso || "";
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    return `${JOURS_FR[d.getDay()]} ${parts[2]} ${MOIS_FR[parts[1] - 1]}`;
+  }
+
+  function formaterDateCourte(iso) {
+    const parts = String(iso || "").split("-").map(Number);
+    if (parts.length !== 3) return iso || "";
+    return `${parts[2]} ${MOIS_FR[parts[1] - 1]} ${parts[0]}`;
+  }
+
+  function decalerIso(iso, deltaJours) {
+    const parts = iso.split("-").map(Number);
+    const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + deltaJours));
+    return d.toISOString().slice(0, 10);
+  }
+
+  function formaterHeureIso(isoDt) {
+    if (!isoDt) return "";
+    const d = new Date(isoDt);
+    if (Number.isNaN(d.getTime())) return "";
+    const h = String(d.getHours()).padStart(2, "0");
+    const m = String(d.getMinutes()).padStart(2, "0");
+    return `${h} h ${m}`;
+  }
+
+  function afficherFeedback(elId, texte, estErreur) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.textContent = texte || "";
+    el.classList.toggle("erreur", Boolean(estErreur));
+  }
+
+  /* ── Rendu Markdown 100 % DOM API (createElement + textContent uniquement) ── */
+  function _ajouterTexteInline(parent, texte) {
+    const re = /\*\*([^*]+)\*\*/g;
+    let dernier = 0;
+    let m;
+    while ((m = re.exec(texte)) !== null) {
+      if (m.index > dernier) {
+        parent.appendChild(document.createTextNode(texte.slice(dernier, m.index)));
+      }
+      const strong = document.createElement("strong");
+      strong.textContent = m[1];
+      parent.appendChild(strong);
+      dernier = m.index + m[0].length;
+    }
+    if (dernier < texte.length) {
+      parent.appendChild(document.createTextNode(texte.slice(dernier)));
+    }
+  }
+
+  function rendreMarkdownSur(conteneur, contenu) {
+    conteneur.textContent = "";
+    const lignes = String(contenu == null ? "" : contenu).split("\n");
+    let ul = null;
+    lignes.forEach(brute => {
+      const s = brute.trim();
+      if (!s) {
+        ul = null;
+        return;
+      }
+      if (s.startsWith("### ")) {
+        ul = null;
+        const h = document.createElement("h4");
+        h.textContent = s.slice(4).trim();
+        conteneur.appendChild(h);
+        return;
+      }
+      if (s.startsWith("## ") || s.startsWith("# ")) {
+        ul = null;
+        const h = document.createElement("h3");
+        h.textContent = s.replace(/^#+\s*/, "").trim();
+        conteneur.appendChild(h);
+        return;
+      }
+      if (s.startsWith("- ") || s.startsWith("* ")) {
+        if (!ul) {
+          ul = document.createElement("ul");
+          conteneur.appendChild(ul);
+        }
+        const li = document.createElement("li");
+        const corps = s.slice(2).replace(/^\[x\]\s*/i, "✓ ").replace(/^\[\s\]\s*/, "○ ");
+        _ajouterTexteInline(li, corps);
+        ul.appendChild(li);
+        return;
+      }
+      ul = null;
+      const p = document.createElement("p");
+      _ajouterTexteInline(p, s);
+      conteneur.appendChild(p);
+    });
+  }
+
+  /* ── Bascule d'onglet Matin / Soir ── */
+  function definirVolet(volet, manuel) {
+    etat.volet = volet === "soir" ? "soir" : "matin";
+    if (manuel) etat.voletChoisiManuellement = true;
+
+    const tabM = document.getElementById("tab-matin");
+    const tabS = document.getElementById("tab-soir");
+    const volM = document.getElementById("volet-matin");
+    const volS = document.getElementById("volet-soir");
+    const estMatin = etat.volet === "matin";
+
+    tabM.setAttribute("aria-selected", estMatin ? "true" : "false");
+    tabS.setAttribute("aria-selected", estMatin ? "false" : "true");
+    volM.hidden = !estMatin;
+    volS.hidden = estMatin;
+
+    const sous = document.getElementById("rituel-sous-titre");
+    if (sous) {
+      sous.textContent = estMatin
+        ? "Quelques minutes pour retrouver ton cap et protéger ton attention."
+        : "Fermer les boucles avec honnêteté, reconnaître tes avancées et préparer demain.";
+    }
+  }
+
+  /* ── Rendus des listes ── */
+  function rendreSecondairesBrief() {
+    const liste = document.getElementById("brief-sec-liste");
+    const compteur = document.getElementById("brief-sec-compteur");
+    const form = document.getElementById("brief-sec-form");
+    const cap = document.getElementById("brief-sec-cap");
+    if (!liste) return;
+
+    const n = etat.secondaires.length;
+    compteur.textContent = `${n} / ${etat.maxSecondaires}`;
+    form.style.display = n >= etat.maxSecondaires ? "none" : "flex";
+    cap.hidden = n < etat.maxSecondaires;
+
+    liste.textContent = "";
+    etat.secondaires.forEach((item, idx) => {
+      const row = document.createElement("div");
+      row.className = "rituel-ligne-item";
+
+      const txt = document.createElement("span");
+      txt.className = "rituel-ligne-texte";
+      txt.textContent = item.texte;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "rituel-ligne-suppr";
+      btn.setAttribute("aria-label", "Retirer cet engagement");
+      btn.textContent = "×";
+      btn.addEventListener("click", () => {
+        etat.secondaires.splice(idx, 1);
+        rendreSecondairesBrief();
+        rendreMiroirDebrief();
+      });
+
+      row.append(txt, btn);
+      liste.appendChild(row);
+    });
+  }
+
+  function rendreEnAttenteBrief() {
+    const liste = document.getElementById("brief-attente-liste");
+    if (!liste) return;
+    liste.textContent = "";
+    etat.enAttente.forEach((item, idx) => {
+      const row = document.createElement("div");
+      row.className = "rituel-ligne-item";
+
+      const txt = document.createElement("span");
+      txt.className = "rituel-ligne-texte";
+      txt.textContent = item.texte;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "rituel-ligne-suppr";
+      btn.setAttribute("aria-label", "Retirer cet élément");
+      btn.textContent = "×";
+      btn.addEventListener("click", () => {
+        etat.enAttente.splice(idx, 1);
+        rendreEnAttenteBrief();
+      });
+
+      row.append(txt, btn);
+      liste.appendChild(row);
+    });
+  }
+
+  function rendreMiroirDebrief() {
+    const prio = (document.getElementById("brief-priorite")?.value || "").trim();
+    const res = (document.getElementById("brief-resultat")?.value || "").trim();
+    const wrapPresent = document.getElementById("debrief-miroir-present");
+    const msgVide = document.getElementById("debrief-miroir-vide");
+    const titreEl = document.getElementById("debrief-miroir-titre");
+    const resEl = document.getElementById("debrief-miroir-resultat");
+
+    if (prio) {
+      wrapPresent.hidden = false;
+      msgVide.hidden = true;
+      titreEl.textContent = prio;
+      if (res) {
+        resEl.hidden = false;
+        resEl.textContent = `Résultat attendu : ${res}`;
+      } else {
+        resEl.hidden = true;
+      }
+    } else {
+      wrapPresent.hidden = true;
+      msgVide.hidden = false;
+    }
+
+    // Pastilles statut priorité principale
+    document.querySelectorAll("#debrief-statut-priorite .rituel-pill").forEach(btn => {
+      btn.classList.toggle("actif", btn.dataset.statut === etat.statutPriorite);
+    });
+
+    // Engagements secondaires en miroir
+    const secWrap = document.getElementById("debrief-sec-wrap");
+    const secListe = document.getElementById("debrief-sec-liste");
+    secListe.textContent = "";
+    if (!etat.secondaires.length) {
+      secWrap.hidden = true;
+      return;
+    }
+    secWrap.hidden = false;
+    etat.secondaires.forEach(item => {
+      const box = document.createElement("div");
+      box.className = "rituel-sec-debrief";
+
+      const nom = document.createElement("div");
+      nom.className = "rituel-sec-debrief-nom";
+      nom.textContent = item.texte;
+      box.appendChild(nom);
+
+      const pills = document.createElement("div");
+      pills.className = "rituel-statuts";
+      STATUTS_BOUTONS.forEach(s => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "rituel-pill" + (item.statut === s.code ? " actif" : "");
+        b.dataset.statut = s.code;
+        b.textContent = s.label;
+        b.addEventListener("click", () => {
+          if (item.id) {
+            basculerStatut(item.id, s.code);
+          } else {
+            item.statut = s.code;
+            rendreMiroirDebrief();
+          }
+        });
+        pills.appendChild(b);
+      });
+      box.appendChild(pills);
+      secListe.appendChild(box);
+    });
+  }
+
+  function rendreObsPills() {
+    document.querySelectorAll("#debrief-obs-pills .rituel-pill").forEach(btn => {
+      btn.classList.toggle("actif", btn.dataset.obs === etat.typeObservation);
+    });
+  }
+
+  function rendreParking() {
+    const liste = document.getElementById("parking-liste");
+    if (!liste) return;
+    liste.textContent = "";
+    etat.idees.forEach(idee => {
+      const row = document.createElement("div");
+      row.className = "rituel-idee-item";
+
+      const txt = document.createElement("span");
+      txt.className = "rituel-ligne-texte";
+      txt.textContent = idee.texte;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "rituel-ligne-suppr";
+      btn.setAttribute("aria-label", "Retirer cette idée");
+      btn.textContent = "×";
+      btn.addEventListener("click", () => supprimerIdee(idee.id));
+
+      row.append(txt, btn);
+      liste.appendChild(row);
+    });
+  }
+
+  function rendreSuggestionEscalier() {
+    const wrap = document.getElementById("matin-escalier-wrap");
+    const txt = document.getElementById("matin-escalier-texte");
+    const prioActuelle = (document.getElementById("brief-priorite")?.value || "").trim();
+    if (etat.escalierIntention && !prioActuelle && etat.date === DATE_AUJOURDHUI) {
+      txt.textContent = `Dans ton Escalier : « ${etat.escalierIntention} »`;
+      wrap.hidden = false;
+    } else {
+      wrap.hidden = true;
+    }
+  }
+
+  function rendreAgendaJour() {
+    const wrap = document.getElementById("matin-agenda");
+    const liste = document.getElementById("matin-agenda-liste");
+    if (!wrap || !liste) return;
+    const evts = etat.evenementsCal.filter(e => e.debut === etat.date);
+    if (!evts.length) {
+      wrap.hidden = true;
+      return;
+    }
+    liste.textContent = "";
+    evts.slice(0, 5).forEach(ev => {
+      const d = document.createElement("div");
+      d.className = "rituel-agenda-item";
+      d.textContent = `• ${ev.titre || "Événement"}`;
+      liste.appendChild(d);
+    });
+    wrap.hidden = false;
+  }
+
+  /* ── Appels API /api/rituel/ ── */
+  async function postRituel(payload) {
+    const resp = await fetch("/api/rituel/", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": getCsrf(),
+      },
+      body: JSON.stringify(payload),
+    }).catch(() => null);
+    if (!resp) return { ok: false, erreur: "Connexion impossible pour l'instant." };
+    const data = await resp.json().catch(() => null);
+    if (!data) return { ok: false, erreur: "Réponse inattendue du serveur." };
+    return data;
+  }
+
+  function appliquerRituel(rituel, contexte) {
+    etat.maxSecondaires = rituel.limites?.max_engagements_secondaires || 3;
+    etat.secondaires = (rituel.brief?.engagements_secondaires || []).map(x => ({ ...x }));
+    etat.enAttente = (rituel.brief?.en_attente || []).map(x => ({ ...x }));
+    etat.statutPriorite = rituel.debrief?.statut_priorite || "a_faire";
+    etat.typeObservation = rituel.debrief?.type_observation || "";
+    etat.idees = (rituel.idees_capturees || []).map(x => ({ ...x }));
+
+    // Onglet automatique basé sur le serveur si l'utilisateur n'a pas cliqué manuellement
+    if (!etat.voletChoisiManuellement && rituel.moment_suggere) {
+      definirVolet(rituel.moment_suggere, false);
+    }
+
+    // Pastilles d'état sur les onglets
+    document.getElementById("tab-matin").classList.toggle("est-valide", Boolean(rituel.brief_valide));
+    document.getElementById("tab-soir").classList.toggle("est-valide", Boolean(rituel.debrief_valide));
+
+    // Date affichée
+    const dateLabel = document.getElementById("rituel-date-label");
+    dateLabel.textContent = etat.date === DATE_AUJOURDHUI
+      ? `Aujourd'hui · ${formaterDateLongue(etat.date)}`
+      : formaterDateLongue(etat.date);
+    document.getElementById("rituel-jour-auj").hidden = etat.date === DATE_AUJOURDHUI;
+
+    // Continuité du dernier debrief
+    const relaisWrap = document.getElementById("matin-relais");
+    if (rituel.suite_veille && rituel.suite_veille.premiere_action_demain) {
+      document.getElementById("matin-relais-kicker").textContent =
+        `Préparé lors de ton debrief du ${formaterDateCourte(rituel.suite_veille.date)}`;
+      document.getElementById("matin-relais-texte").textContent = rituel.suite_veille.premiere_action_demain;
+      relaisWrap.hidden = false;
+    } else {
+      relaisWrap.hidden = true;
+    }
+
+    // Champs Brief
+    document.getElementById("brief-priorite").value = rituel.brief?.priorite_principale || "";
+    document.getElementById("brief-resultat").value = rituel.brief?.resultat_concret || "";
+    document.getElementById("brief-distractions").value = rituel.brief?.distractions_a_eviter || "";
+    document.getElementById("brief-posture").value = rituel.brief?.posture_du_jour || "";
+
+    const clarteDet = document.getElementById("brief-clarte-details");
+    clarteDet.open = Boolean(
+      etat.enAttente.length ||
+      rituel.brief?.distractions_a_eviter ||
+      rituel.brief?.posture_du_jour
+    );
+
+    if (contexte && contexte.saboteur_present) {
+      const sabEl = document.getElementById("brief-saboteur-rappel");
+      sabEl.textContent = `Rappel doux de ton profil : veille à « ${contexte.saboteur} ».`;
+      sabEl.hidden = false;
+    }
+
+    // Champs Debrief
+    document.getElementById("debrief-progres").value = rituel.debrief?.progres_fierte || "";
+    document.getElementById("debrief-apprentissage").value = rituel.debrief?.apprentissage_pattern || "";
+    document.getElementById("debrief-decisions-prises").value = rituel.debrief?.decisions_prises || "";
+    document.getElementById("debrief-decisions-ouvertes").value = rituel.debrief?.decisions_ouvertes || "";
+    document.getElementById("debrief-demain").value = rituel.debrief?.premiere_action_demain || "";
+
+    const decDet = document.getElementById("debrief-decisions-details");
+    decDet.open = Boolean(rituel.debrief?.decisions_prises || rituel.debrief?.decisions_ouvertes);
+
+    // Horodatages calmes
+    afficherFeedback(
+      "brief-feedback",
+      rituel.brief_valide_le ? `Cap fixé à ${formaterHeureIso(rituel.brief_valide_le)}.` : "",
+      false
+    );
+    afficherFeedback(
+      "debrief-feedback",
+      rituel.debrief_valide_le ? `Journée fermée à ${formaterHeureIso(rituel.debrief_valide_le)}.` : "",
+      false
+    );
+
+    rendreSecondairesBrief();
+    rendreEnAttenteBrief();
+    rendreMiroirDebrief();
+    rendreObsPills();
+    rendreParking();
+    rendreSuggestionEscalier();
+    rendreAgendaJour();
+
+    // Lectures passives optionnelles (voûte & calendrier), une seule fois par page
+    if (contexte) {
+      if (contexte.voute_liee && !etat.vouteChargee) {
+        etat.vouteChargee = true;
+        chargerContexteVouteLectureSeule();
+      }
+      if (contexte.calendrier_configure && !etat.agendaCharge) {
+        etat.agendaCharge = true;
+        chargerCalendrierLectureSeule();
+      }
+    }
+  }
+
+  async function chargerRituel(dateIso) {
+    etat.date = dateIso;
+    const resp = await fetch(`/api/rituel/?date=${encodeURIComponent(dateIso)}`).catch(() => null);
+    if (!resp) {
+      afficherFeedback("brief-feedback", "Impossible de charger ton rituel pour l'instant.", true);
+      return;
+    }
+    const data = await resp.json().catch(() => null);
+    if (!data || !data.ok) {
+      afficherFeedback("brief-feedback", (data && data.erreur) || "Erreur de chargement.", true);
+      return;
+    }
+    appliquerRituel(data.rituel, data.contexte);
+  }
+
+  /* ── Lectures passives de la voûte (strictement GET, jamais bloquantes) ── */
+  function _remplirBadgeDateVoute(badgeEl, data) {
+    badgeEl.classList.remove("du-jour", "avert");
+    if (data.date_etat === "valide" && data.date_fichier) {
+      if (data.est_du_jour) {
+        badgeEl.textContent = `Aujourd'hui · ${formaterDateCourte(data.date_fichier)}`;
+        badgeEl.classList.add("du-jour");
+      } else {
+        badgeEl.textContent = `Note du ${formaterDateCourte(data.date_fichier)}`;
+      }
+    } else if (data.date_etat === "malformee") {
+      badgeEl.textContent = "Date YAML illisible";
+      badgeEl.classList.add("avert");
+    } else {
+      badgeEl.textContent = "Date absente dans la note";
+      badgeEl.classList.add("avert");
+    }
+  }
+
+  async function chargerContexteVouteLectureSeule() {
+    // 1. Brief & Debrief de la voûte (dates YAML fidèles)
+    fetch("/api/voute/brief/").then(r => r.json()).then(d => {
+      if (!d || !d.ok || !d.contenu) return;
+      _remplirBadgeDateVoute(document.getElementById("voute-brief-badge"), d);
+      rendreMarkdownSur(document.getElementById("voute-brief-corps"), d.contenu);
+      document.getElementById("voute-brief-details").hidden = false;
+    }).catch(() => {});
+
+    fetch("/api/voute/debrief/").then(r => r.json()).then(d => {
+      if (!d || !d.ok || !d.contenu) return;
+      _remplirBadgeDateVoute(document.getElementById("voute-debrief-badge"), d);
+      rendreMarkdownSur(document.getElementById("voute-debrief-corps"), d.contenu);
+      document.getElementById("voute-debrief-details").hidden = false;
+    }).catch(() => {});
+
+    // 2. Escalier (suggestion discrète si priorité vide)
+    fetch("/api/voute/escalier/").then(r => r.json()).then(d => {
+      if (!d || !d.ok || !d.intention) return;
+      etat.escalierIntention = d.intention;
+      rendreSuggestionEscalier();
+    }).catch(() => {});
+
+    // 3. Tout-doux Liste (pioche lecture seule)
+    fetch("/api/voute/toutdoux/").then(r => r.json()).then(d => {
+      if (!d || !d.ok || !Array.isArray(d.taches)) return;
+      const ouvertes = d.taches.filter(t => !t.cochee && t.texte);
+      if (!ouvertes.length) return;
+      etat.toutdouxOuvertes = ouvertes;
+      const cont = document.getElementById("brief-toutdoux-liste");
+      cont.textContent = "";
+      ouvertes.slice(0, 12).forEach(t => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "rituel-pioche-chip";
+        chip.textContent = `+ ${t.texte}`;
+        chip.addEventListener("click", () => {
+          if (etat.secondaires.length >= etat.maxSecondaires) return;
+          if (etat.secondaires.some(e => e.texte === t.texte)) return;
+          etat.secondaires.push({ texte: t.texte, statut: "a_faire" });
+          rendreSecondairesBrief();
+          rendreMiroirDebrief();
+        });
+        cont.appendChild(chip);
+      });
+      document.getElementById("brief-toutdoux-details").hidden = false;
+    }).catch(() => {});
+  }
+
+  async function chargerCalendrierLectureSeule() {
+    fetch("/api/calendrier/").then(r => r.json()).then(d => {
+      if (!d || !d.ok || !Array.isArray(d.evenements)) return;
+      etat.evenementsCal = d.evenements;
+      rendreAgendaJour();
+    }).catch(() => {});
+  }
+
+  /* ── Actions utilisateur ── */
+  async function sauvegarderBrief() {
+    const btn = document.getElementById("brief-enregistrer");
+    btn.disabled = true;
+    afficherFeedback("brief-feedback", "Enregistrement…", false);
+    const data = await postRituel({
+      action: "brief",
+      date: etat.date,
+      donnees: {
+        priorite_principale: document.getElementById("brief-priorite").value,
+        resultat_concret: document.getElementById("brief-resultat").value,
+        engagements_secondaires: etat.secondaires,
+        en_attente: etat.enAttente,
+        distractions_a_eviter: document.getElementById("brief-distractions").value,
+        posture_du_jour: document.getElementById("brief-posture").value,
+      },
+    });
+    btn.disabled = false;
+    if (!data.ok) {
+      afficherFeedback("brief-feedback", data.erreur || "Impossible d'enregistrer.", true);
+      return;
+    }
+    appliquerRituel(data.rituel, null);
+    afficherFeedback("brief-feedback", "Cap fixé. Bonne journée !", false);
+  }
+
+  async function sauvegarderDebrief() {
+    const btn = document.getElementById("debrief-enregistrer");
+    btn.disabled = true;
+    afficherFeedback("debrief-feedback", "Enregistrement…", false);
+    const statutsSecondaires = {};
+    etat.secondaires.forEach(item => {
+      if (item.id) statutsSecondaires[item.id] = item.statut || "a_faire";
+    });
+    const data = await postRituel({
+      action: "debrief",
+      date: etat.date,
+      donnees: {
+        statut_priorite: etat.statutPriorite,
+        statuts_secondaires: statutsSecondaires,
+        progres_fierte: document.getElementById("debrief-progres").value,
+        apprentissage_pattern: document.getElementById("debrief-apprentissage").value,
+        type_observation: etat.typeObservation,
+        decisions_prises: document.getElementById("debrief-decisions-prises").value,
+        decisions_ouvertes: document.getElementById("debrief-decisions-ouvertes").value,
+        premiere_action_demain: document.getElementById("debrief-demain").value,
+      },
+    });
+    btn.disabled = false;
+    if (!data.ok) {
+      afficherFeedback("debrief-feedback", data.erreur || "Impossible d'enregistrer.", true);
+      return;
+    }
+    appliquerRituel(data.rituel, null);
+    afficherFeedback("debrief-feedback", "Journée fermée en douceur. Repose-toi bien.", false);
+  }
+
+  async function basculerStatut(cible, statut) {
+    if (cible === "priorite") {
+      etat.statutPriorite = statut;
+      rendreMiroirDebrief();
+    } else {
+      const item = etat.secondaires.find(x => x.id === cible);
+      if (item) {
+        item.statut = statut;
+        rendreMiroirDebrief();
+      } else {
+        return;
+      }
+    }
+    // Si l'engagement n'a pas encore été persisté côté serveur (pas d'id), il sera sauvé avec le brief/debrief
+    if (cible !== "priorite" && !cible) return;
+    const data = await postRituel({
+      action: "statut",
+      date: etat.date,
+      cible,
+      statut,
+    });
+    if (data.ok && data.rituel) {
+      etat.statutPriorite = data.rituel.debrief?.statut_priorite || etat.statutPriorite;
+      if (Array.isArray(data.rituel.brief?.engagements_secondaires) && data.rituel.brief.engagements_secondaires.length) {
+        etat.secondaires = data.rituel.brief.engagements_secondaires.map(x => ({ ...x }));
+      }
+      rendreMiroirDebrief();
+    }
+  }
+
+  async function capturerIdee() {
+    const inp = document.getElementById("parking-input");
+    const texte = (inp.value || "").trim();
+    if (!texte) return;
+    const btn = document.getElementById("parking-add");
+    btn.disabled = true;
+    const data = await postRituel({
+      action: "ajouter_idee",
+      date: etat.date,
+      texte,
+    });
+    btn.disabled = false;
+    if (!data.ok) {
+      afficherFeedback("parking-feedback", data.erreur || "Capture impossible.", true);
+      return;
+    }
+    inp.value = "";
+    etat.idees = (data.rituel?.idees_capturees || []).map(x => ({ ...x }));
+    rendreParking();
+    afficherFeedback("parking-feedback", "Idée gardée en sécurité pour plus tard.", false);
+  }
+
+  async function supprimerIdee(ideeId) {
+    const data = await postRituel({
+      action: "supprimer_idee",
+      date: etat.date,
+      idee_id: ideeId,
+    });
+    if (!data.ok) return;
+    etat.idees = (data.rituel?.idees_capturees || []).map(x => ({ ...x }));
+    rendreParking();
+  }
+
+  /* ── Branchement des événements ── */
+  document.getElementById("tab-matin").addEventListener("click", () => definirVolet("matin", true));
+  document.getElementById("tab-soir").addEventListener("click", () => definirVolet("soir", true));
+
+  document.getElementById("rituel-jour-prec").addEventListener("click", () => chargerRituel(decalerIso(etat.date, -1)));
+  document.getElementById("rituel-jour-suiv").addEventListener("click", () => chargerRituel(decalerIso(etat.date, 1)));
+  document.getElementById("rituel-jour-auj").addEventListener("click", () => chargerRituel(DATE_AUJOURDHUI));
+
+  document.getElementById("matin-relais-reprendre").addEventListener("click", () => {
+    const txt = document.getElementById("matin-relais-texte").textContent.trim();
+    if (!txt) return;
+    const inp = document.getElementById("brief-priorite");
+    inp.value = txt;
+    inp.focus();
+    rendreMiroirDebrief();
+    rendreSuggestionEscalier();
+  });
+
+  document.getElementById("matin-escalier-btn").addEventListener("click", () => {
+    if (!etat.escalierIntention) return;
+    const inp = document.getElementById("brief-priorite");
+    inp.value = etat.escalierIntention;
+    inp.focus();
+    rendreMiroirDebrief();
+    rendreSuggestionEscalier();
+  });
+
+  document.getElementById("brief-priorite").addEventListener("input", () => {
+    rendreMiroirDebrief();
+    rendreSuggestionEscalier();
+  });
+  document.getElementById("brief-resultat").addEventListener("input", rendreMiroirDebrief);
+
+  function ajouterSecondaireDepuisChamp() {
+    const inp = document.getElementById("brief-sec-input");
+    const texte = (inp.value || "").trim();
+    if (!texte || etat.secondaires.length >= etat.maxSecondaires) return;
+    etat.secondaires.push({ texte, statut: "a_faire" });
+    inp.value = "";
+    rendreSecondairesBrief();
+    rendreMiroirDebrief();
+  }
+  document.getElementById("brief-sec-add").addEventListener("click", ajouterSecondaireDepuisChamp);
+  document.getElementById("brief-sec-input").addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); ajouterSecondaireDepuisChamp(); }
+  });
+
+  function ajouterAttenteDepuisChamp() {
+    const inp = document.getElementById("brief-attente-input");
+    const texte = (inp.value || "").trim();
+    if (!texte) return;
+    etat.enAttente.push({ texte });
+    inp.value = "";
+    rendreEnAttenteBrief();
+  }
+  document.getElementById("brief-attente-add").addEventListener("click", ajouterAttenteDepuisChamp);
+  document.getElementById("brief-attente-input").addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); ajouterAttenteDepuisChamp(); }
+  });
+
+  document.getElementById("brief-enregistrer").addEventListener("click", sauvegarderBrief);
+  document.getElementById("debrief-enregistrer").addEventListener("click", sauvegarderDebrief);
+
+  document.querySelectorAll("#debrief-statut-priorite .rituel-pill").forEach(btn => {
+    btn.addEventListener("click", () => basculerStatut("priorite", btn.dataset.statut));
+  });
+
+  document.querySelectorAll("#debrief-obs-pills .rituel-pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const val = btn.dataset.obs;
+      etat.typeObservation = etat.typeObservation === val ? "" : val;
+      rendreObsPills();
+    });
+  });
+
+  document.getElementById("parking-add").addEventListener("click", capturerIdee);
+  document.getElementById("parking-input").addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); capturerIdee(); }
+  });
+
+  // Chargement initial via /api/rituel/
+  definirVolet(etat.volet, Boolean(VOLET_FORCE));
+  chargerRituel(DATE_AUJOURDHUI);
+})();
+</script>
+{% endblock %}

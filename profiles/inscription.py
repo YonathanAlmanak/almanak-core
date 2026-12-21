@@ -5,7 +5,9 @@ Fonctionne :
 - avec un lien d'invitation (/inscription/<jeton>/ ou /inscription/?invitation=<jeton>) ;
 - sans code Bidoo et sans dépendance bloquante à Nextcloud.
 """
+import logging
 import re
+import secrets
 import unicodedata
 
 from django.conf import settings
@@ -29,6 +31,8 @@ from .models import (
     Notification,
     UserProfile,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def nom_public_utilisateur(user):
@@ -71,6 +75,37 @@ def _generer_username_unique(prenom):
         candidat = f"{slug[: 30 - len(fin)]}{fin}"
         suffixe += 1
     return candidat
+
+
+def _provisionner_nextcloud(user, profile, prenom, courriel, parrain_nom=""):
+    """Crée le compte Nextcloud + la voûte. Ne bloque jamais l'inscription."""
+    from config.nextcloud import creer_utilisateur, VouteAdapter
+
+    nc_password = secrets.token_urlsafe(32)
+    ok, msg = creer_utilisateur(
+        username=user.username, password=nc_password,
+        display_name=prenom or user.username, email=courriel,
+    )
+    if not ok:
+        deja = "already" in msg.lower() or "exist" in msg.lower()
+        if not deja:
+            logger.warning("Provisionnement NC échoué pour %s : %s", user.username, msg)
+            return
+
+    profile.nc_username = user.username
+    profile.nc_server = "atelier.neovillage.org"
+    profile.save(update_fields=["nc_username", "nc_server"])
+
+    adapter = VouteAdapter(profile)
+    if profile.is_collaborateur():
+        voute_ok = adapter.creer_structure_collaborateur(
+            prenom=prenom or user.username, parrain=parrain_nom)
+    else:
+        voute_ok = adapter.creer_structure(prenom=prenom or user.username)
+
+    if voute_ok:
+        profile.voute_initialisee = True
+        profile.save(update_fields=["voute_initialisee"])
 
 
 def inscription(request, jeton=None):
@@ -236,6 +271,9 @@ def inscription(request, jeton=None):
                 texte=f"{prenom} a rejoint NeoVillage grâce à ton invitation !",
                 lien=f"/p/{username}/",
             )
+
+    _provisionner_nextcloud(user, profile, prenom, courriel,
+                            parrain_nom=parrain_nom if inv else "")
 
     auth_login(request, user, backend="accounts.auth.NomOuCourrielBackend")
     flash.success(request, f"Bienvenue au Néovillage, {prenom} ✦ Ajoute ta photo et Alma t'accompagne pour bâtir ton profil.")

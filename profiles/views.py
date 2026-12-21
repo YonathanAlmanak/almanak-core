@@ -1860,42 +1860,39 @@ def api_voute_lire(request):
 
 
 @login_required
+@require_http_methods(["GET"])
 def api_voute_brief(request):
-    """Lit Almanak/brief-du-jour.md dans la voûte du pionnier et retourne le contenu."""
-    from datetime import date
-    profile = _profil(request.user)
-    if not profile.nc_username:
-        return JsonResponse({"ok": False, "etat": "non_liee"})
-    adapter = VouteAdapter(profile)
-    contenu = adapter.lire_contenu("Almanak/brief-du-jour.md")
-    if not contenu:
-        return JsonResponse({"ok": False, "etat": "absent", "message": "Aucun brief pour aujourd'hui."})
-    # Retirer le frontmatter YAML (délimité par ---)
-    corps = contenu
-    if contenu.startswith("---"):
-        fin = contenu.find("---", 3)
-        if fin != -1:
-            corps = contenu[fin + 3:].lstrip("\n")
-    return JsonResponse({"ok": True, "etat": "ok", "contenu": corps, "date": date.today().isoformat()})
+    """Lit Almanak/brief-du-jour.md en lecture seule dans la voûte du pionnier."""
+    from .rituel import _exiger_pionnier_api, lire_document_voute
+
+    profile, refus = _exiger_pionnier_api(request)
+    if refus is not None:
+        return refus
+    resultat = lire_document_voute(
+        profile,
+        "Almanak/brief-du-jour.md",
+        message_absent="Aucun brief pour aujourd'hui.",
+        adapter_cls=VouteAdapter,
+    )
+    return JsonResponse(resultat)
 
 
 @login_required
+@require_http_methods(["GET"])
 def api_voute_debrief(request):
-    """Lit Almanak/debrief-du-soir.md dans la voûte du pionnier et retourne le contenu."""
-    from datetime import date
-    profile = _profil(request.user)
-    if not profile.nc_username:
-        return JsonResponse({"ok": False, "etat": "non_liee"})
-    adapter = VouteAdapter(profile)
-    contenu = adapter.lire_contenu("Almanak/debrief-du-soir.md")
-    if not contenu:
-        return JsonResponse({"ok": False, "etat": "absent", "message": "Aucun debrief pour ce soir."})
-    corps = contenu
-    if contenu.startswith("---"):
-        fin = contenu.find("---", 3)
-        if fin != -1:
-            corps = contenu[fin + 3:].lstrip("\n")
-    return JsonResponse({"ok": True, "etat": "ok", "contenu": corps, "date": date.today().isoformat()})
+    """Lit Almanak/debrief-du-soir.md en lecture seule dans la voûte du pionnier."""
+    from .rituel import _exiger_pionnier_api, lire_document_voute
+
+    profile, refus = _exiger_pionnier_api(request)
+    if refus is not None:
+        return refus
+    resultat = lire_document_voute(
+        profile,
+        "Almanak/debrief-du-soir.md",
+        message_absent="Aucun debrief pour ce soir.",
+        adapter_cls=VouteAdapter,
+    )
+    return JsonResponse(resultat)
 
 
 @login_required

@@ -776,4 +776,96 @@ class AlmaLead(models.Model):
         return f"{etat} {self.nom} — {self.village} ({self.created:%Y-%m-%d %H:%M})"
 
 
+class RituelJour(models.Model):
+    """Séance quotidienne (Briefing du matin & Debrief du soir) d'un pionnier.
+
+    Ne conserve que les données propres à la séance quotidienne exprimées et confirmées
+    par la personne (priorité choisie, livrable concret, statuts, bilan, apprentissages
+    et idées parquées). La voûte demeure la mémoire personnelle de référence, sans
+    duplication. Strictement privé par défaut ; les futures observations d'Alma (Phase 3)
+    vivront dans une entité distincte.
+    """
+
+    STATUT_A_FAIRE = "a_faire"
+    STATUT_EN_COURS = "en_cours"
+    STATUT_TERMINE = "termine"
+    STATUT_REPORTE = "reporte"
+    STATUT_BLOQUE = "bloque"
+    STATUTS_ENGAGEMENT = [
+        (STATUT_A_FAIRE, "À faire"),
+        (STATUT_EN_COURS, "En cours"),
+        (STATUT_TERMINE, "Terminé"),
+        (STATUT_REPORTE, "Reporté"),
+        (STATUT_BLOQUE, "Bloqué"),
+    ]
+
+    OBS_AUCUNE = ""
+    OBS_POSITIF = "positif"
+    OBS_SABOTEUR = "saboteur"
+    OBS_INTERRUPTION = "interruption"
+    TYPES_OBSERVATION = [
+        (OBS_AUCUNE, "Aucune étiquette"),
+        (OBS_POSITIF, "Pattern positif"),
+        (OBS_SABOTEUR, "Pattern saboteur"),
+        (OBS_INTERRUPTION, "Interruption / rabbit hole"),
+    ]
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="rituels_jour",
+    )
+    date = models.DateField(db_index=True)
+
+    # ── Briefing du matin (cap, focus et livrable) ──
+    priorite_principale = models.CharField(max_length=240, blank=True, default="")
+    resultat_concret = models.CharField(max_length=300, blank=True, default="")
+    engagements_secondaires = models.JSONField(default=list, blank=True)
+    en_attente = models.JSONField(default=list, blank=True)
+    distractions_a_eviter = models.CharField(max_length=300, blank=True, default="")
+    posture_du_jour = models.CharField(max_length=200, blank=True, default="")
+    brief_valide_le = models.DateTimeField(null=True, blank=True)
+
+    # ── Debrief du soir (fermeture, célébration et apprentissage) ──
+    statut_priorite = models.CharField(
+        max_length=20,
+        choices=STATUTS_ENGAGEMENT,
+        default=STATUT_A_FAIRE,
+    )
+    progres_fierte = models.TextField(max_length=1500, blank=True, default="")
+    apprentissage_pattern = models.TextField(max_length=1500, blank=True, default="")
+    type_observation = models.CharField(
+        max_length=20,
+        choices=TYPES_OBSERVATION,
+        blank=True,
+        default=OBS_AUCUNE,
+    )
+    decisions_prises = models.TextField(max_length=1200, blank=True, default="")
+    decisions_ouvertes = models.TextField(max_length=1200, blank=True, default="")
+    premiere_action_demain = models.CharField(max_length=240, blank=True, default="")
+    debrief_valide_le = models.DateTimeField(null=True, blank=True)
+
+    # ── Parking d'idées du jour (capture rapide sans interrompre le cap) ──
+    idees_capturees = models.JSONField(default=list, blank=True)
+
+    cree_le = models.DateTimeField(default=timezone.now)
+    modifie_le = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+        verbose_name = "Rituel du jour"
+        verbose_name_plural = "Rituels du jour"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "date"],
+                name="rituel_jour_unique_user_date",
+            ),
+        ]
+
+    def __str__(self):
+        etat = "✓" if self.debrief_valide_le else ("☀️" if self.brief_valide_le else "•")
+        return f"{etat} {self.user.username} — {self.date.isoformat()}"
+
+
+
 

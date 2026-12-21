@@ -86,6 +86,7 @@ from territories.mur_views import (
     mur_reagir,
     super_admin_mur_action,
 )
+from profiles.rituel import api_rituel, rituel_page
 from profiles.super_admin import (
     tableau_comptes,
     detail_membre,
@@ -134,32 +135,8 @@ def _nc_bot_auth():
 
 
 def _nc_creer_utilisateur(username, password, display_name="", email=""):
-    bot_user, bot_pass = _nc_bot_auth()
-    if not bot_user:
-        return False, "Credentials du bot Nextcloud absents."
-    payload = urllib.parse.urlencode({
-        "userid": username, "password": password,
-        "displayName": display_name or username, "email": email,
-    }).encode()
-    creds_b64 = base64.b64encode(f"{bot_user}:{bot_pass}".encode()).decode()
-    req = urllib.request.Request(
-        f"{NEXTCLOUD_BASE}/ocs/v1.php/cloud/users", data=payload, method="POST",
-        headers={"Authorization": f"Basic {creds_b64}", "OCS-APIRequest": "true",
-                 "Content-Type": "application/x-www-form-urlencoded"},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=10) as r:
-            body = r.read().decode()
-            if "<statuscode>100</statuscode>" in body:
-                return True, ""
-            m = re.search(r"<message>(.*?)</message>", body)
-            return False, m.group(1) if m else body[:200]
-    except urllib.error.HTTPError as e:
-        body = e.read().decode()
-        m = re.search(r"<message>(.*?)</message>", body)
-        return False, m.group(1) if m else str(e)
-    except Exception as e:
-        return False, str(e)
+    from config.nextcloud import creer_utilisateur
+    return creer_utilisateur(username, password, display_name, email)
 
 
 # ── Pages ─────────────────────────────────────────────────────────────────────
@@ -672,6 +649,9 @@ urlpatterns = [
     # Souveraineté & droits
     path("mes-droits/", mes_droits, name="mes_droits"),
     path("api/profil/exporter/", api_exporter_profil, name="api_exporter_profil"),
+    # Rituel quotidien (Briefing du matin & Debrief du soir)
+    path("rituel/", rituel_page, name="rituel"),
+    path("api/rituel/", api_rituel, name="api_rituel"),
     # API Voûte
     path("api/voute/", api_voute_lire),
     path("api/voute/init/", api_voute_init),

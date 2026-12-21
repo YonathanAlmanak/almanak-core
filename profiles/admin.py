@@ -123,7 +123,7 @@ class JournalActionAdminDjango(admin.ModelAdmin):
         return False
 
 
-from .models import AlmaLead  # noqa: E402
+from .models import AlmaLead, RituelJour  # noqa: E402
 
 
 @admin.register(AlmaLead)
@@ -133,5 +133,16 @@ class AlmaLeadAdmin(admin.ModelAdmin):
     list_filter = ("traite", "consentement_loi25", "source", "created")
     search_fields = ("nom", "village", "contact", "message")
     readonly_fields = ("texte_consentement", "page_origine", "source", "created")
+
+
+@admin.register(RituelJour)
+class RituelJourAdmin(admin.ModelAdmin):
+    """Vue minimale d'administration : métadonnées de séance uniquement (données personnelles souveraines)."""
+
+    list_display = ("user", "date", "statut_priorite", "brief_valide_le", "debrief_valide_le", "modifie_le")
+    list_filter = ("statut_priorite", "date")
+    search_fields = ("user__username",)
+    readonly_fields = ("cree_le", "modifie_le", "brief_valide_le", "debrief_valide_le")
+
 
 

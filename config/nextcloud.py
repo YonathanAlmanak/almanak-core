@@ -41,8 +41,40 @@ _VOUTE_AUTH = (VOUTE_USER, _voute_secret) if VOUTE_USER else None
 _OCS = {"OCS-APIRequest": "true", "Accept": "application/json"}
 
 
+NC_MEMBRES_URL = os.environ.get("NC_MEMBRES_URL", "https://atelier.neovillage.org").rstrip("/")
+
+
 def configured():
     return bool(NC_URL and NC_USER and NC_APP_PASSWORD)
+
+
+def creer_utilisateur(username, password, display_name="", email=""):
+    """Crée un compte sur l'instance Nextcloud membres (OCS Provisioning API).
+
+    Retourne (True, "") si réussi, (False, message) sinon.
+    Ne lève jamais d'exception.
+    """
+    import re as _re
+    bot_user, bot_pass = lire_acces_bot()
+    if not bot_user:
+        return False, "Credentials du bot Nextcloud absents."
+    try:
+        resp = requests.post(
+            f"{NC_MEMBRES_URL}/ocs/v1.php/cloud/users",
+            data={"userid": username, "password": password,
+                  "displayName": display_name or username, "email": email},
+            auth=(bot_user, bot_pass),
+            headers={"OCS-APIRequest": "true"},
+            timeout=10,
+        )
+        body = resp.text
+        if "<statuscode>100</statuscode>" in body:
+            return True, ""
+        m = _re.search(r"<message>(.*?)</message>", body)
+        return False, m.group(1) if m else body[:200]
+    except Exception as exc:
+        logger.warning("creer_utilisateur %s : %s", username, exc)
+        return False, str(exc)
 
 
 def ecrire_dans_voute(nc_username: str, chemin_relatif: str, contenu: str) -> bool:
