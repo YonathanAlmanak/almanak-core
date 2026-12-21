@@ -63,6 +63,7 @@
   }
   .cal-event-day { font-size: 1.4rem; font-weight: 700; color: var(--accent); line-height: 1; }
   .cal-event-month { font-size: .72rem; color: var(--ink-soft); font-weight: 600; text-transform: uppercase; }
+  .cal-event-photo { flex: none; width: 64px; height: 64px; border-radius: 10px; object-fit: cover; }
   .cal-event-info { flex: 1; min-width: 0; }
   .cal-event-titre { font-weight: 600; font-size: .92rem; margin: 0 0 .2rem; }
   .cal-event-meta { font-size: .8rem; color: var(--ink-soft); display: flex; flex-wrap: wrap; gap: .15rem .6rem; }
@@ -141,6 +142,7 @@
         <span class="cal-event-day">{{ ev.date_debut|date:"j" }}</span>
         <span class="cal-event-month">{{ ev.date_debut|date:"M" }}</span>
       </div>
+      {% if ev.image_relatif %}<img src="/calendrier/{{ ev.pk }}/photo/" alt="" class="cal-event-photo" loading="lazy">{% endif %}
       <div class="cal-event-info">
         <p class="cal-event-titre">{{ ev.titre }}</p>
         <div class="cal-event-meta">

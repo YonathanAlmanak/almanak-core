@@ -13,6 +13,7 @@
   .cd-meta strong { color: var(--ink); }
   .cd-desc { line-height: 1.55; white-space: pre-wrap; }
   .cd-link { font-weight: 600; color: var(--accent); font-size: .92rem; }
+  .cd-photo { width: 100%; border-radius: 12px; max-height: 400px; object-fit: cover; }
   .cd-statut {
     display: inline-block; padding: .2rem .65rem; border-radius: 999px; font-size: .78rem; font-weight: 600;
   }
@@ -43,6 +44,7 @@
       {% if nom_createur %}<span>Proposé par {{ nom_createur }}</span>{% endif %}
     </div>
     <span class="cd-statut {{ ev.statut }}">{{ ev.get_statut_display }}</span>
+    {% if ev.image_relatif %}<img src="/calendrier/{{ ev.pk }}/photo/" alt="" class="cd-photo" loading="lazy">{% endif %}
     {% if ev.description %}<p class="cd-desc">{{ ev.description }}</p>{% endif %}
     {% if ev.lien %}<a href="{{ ev.lien }}" target="_blank" rel="noopener" class="cd-link">{{ ev.lien|truncatechars:60 }}</a>{% endif %}
 

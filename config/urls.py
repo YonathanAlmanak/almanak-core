@@ -91,6 +91,7 @@ from profiles.talk import creer_salon, proposer_appel, api_salons_talk
 from profiles.calendrier import (
     calendrier, proposer_evenement, detail_evenement,
     moderer_evenement, file_moderation, export_ical, api_calendrier_communaute,
+    calendrier_media,
 )
 from profiles.super_admin import (
     tableau_comptes,
@@ -675,6 +676,7 @@ urlpatterns = [
     path("calendrier/moderation/", file_moderation, name="file_moderation"),
     path("calendrier/<int:pk>/", detail_evenement, name="detail_evenement"),
     path("calendrier/<int:pk>/moderer/", moderer_evenement, name="moderer_evenement"),
+    path("calendrier/<int:pk>/photo/", calendrier_media, name="calendrier_media"),
     path("calendrier.ics", export_ical, name="export_ical"),
     path("api/calendrier/communaute/", api_calendrier_communaute, name="api_calendrier_communaute"),
     # API Portraits & Carte interactive NeoVillage

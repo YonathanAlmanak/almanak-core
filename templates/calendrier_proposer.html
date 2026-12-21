@@ -31,7 +31,7 @@
 
   {% if erreur %}<p class="cp-err">{{ erreur }}</p>{% endif %}
 
-  <form method="post" class="cp-form">
+  <form method="post" enctype="multipart/form-data" class="cp-form">
     {% csrf_token %}
     <div class="cp-field">
       <label for="titre">Titre</label>
@@ -59,6 +59,11 @@
     <div class="cp-field">
       <label for="description">Description</label>
       <textarea id="description" name="description" maxlength="800" placeholder="De quoi s'agit-il ? Qui est invité ?"></textarea>
+    </div>
+    <div class="cp-field">
+      <label for="photo">Photo (optionnel)</label>
+      <input type="file" id="photo" name="photo" accept="image/*">
+      <p class="cp-hint">Max 8 Mo. JPEG ou PNG recommandé.</p>
     </div>
     <div class="cp-field">
       <label for="visibilite">Visibilité</label>

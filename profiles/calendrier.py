@@ -5,20 +5,69 @@ Calendrier communautaire Almanak (21/12/26).
 - /calendrier/proposer/     : un membre propose un événement
 - /calendrier/<pk>/         : détail d'un événement
 - /calendrier/<pk>/moderer/ : admin approuve ou refuse
+- /calendrier/<pk>/photo/   : sert la photo d'un événement
 - /calendrier.ics           : export iCal (abonnement externe)
 - /api/calendrier/communaute/ : événements JSON (pour le frontend)
 """
 import calendar as cal_mod
+import io
 import logging
+import os
+import uuid
 from datetime import date, timedelta
+from pathlib import Path
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+from PIL import Image, ImageOps
 
+from .medias_prives import resoudre_chemin_sur
 from .models import Evenement, UserProfile
+
+logger = logging.getLogger(__name__)
+
+MAX_PHOTO_OCTETS = 8 * 1024 * 1024
+MAX_PHOTO_DIM = 1920
+
+
+def _racine_medias_calendrier() -> Path:
+    custom = getattr(settings, "CALENDRIER_MEDIA_ROOT", None) or os.environ.get("CALENDRIER_MEDIA_ROOT")
+    if custom:
+        racine = Path(custom)
+    else:
+        opt_data = Path("/opt/almanak/data/calendrier")
+        if opt_data.parent.exists() and os.access(opt_data.parent, os.W_OK):
+            racine = opt_data
+        else:
+            racine = Path(settings.BASE_DIR) / "data" / "calendrier"
+    racine.mkdir(parents=True, exist_ok=True)
+    return racine
+
+
+def _sauver_photo_evenement(fichier) -> tuple[str, str]:
+    if fichier.size > MAX_PHOTO_OCTETS:
+        raise ValueError("La photo dépasse 8 Mo.")
+    brut = fichier.read()
+    img = Image.open(io.BytesIO(brut))
+    img.verify()
+    img = Image.open(io.BytesIO(brut))
+    img = ImageOps.exif_transpose(img)
+    if img.width > MAX_PHOTO_DIM or img.height > MAX_PHOTO_DIM:
+        img.thumbnail((MAX_PHOTO_DIM, MAX_PHOTO_DIM), Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    if img.mode in ("RGBA", "LA", "P"):
+        img.convert("RGBA").save(buf, format="PNG", optimize=True)
+        ext, mime = ".png", "image/png"
+    else:
+        img.convert("RGB").save(buf, format="JPEG", quality=84, optimize=True)
+        ext, mime = ".jpg", "image/jpeg"
+    nom_relatif = f"cal_{timezone.now():%Y%m%d}_{uuid.uuid4().hex[:12]}{ext}"
+    (_racine_medias_calendrier() / nom_relatif).write_bytes(buf.getvalue())
+    return nom_relatif, mime
 
 logger = logging.getLogger(__name__)
 
@@ -149,6 +198,17 @@ def proposer_evenement(request):
         except (ValueError, IndexError):
             pass
 
+    image_relatif = ""
+    image_mime = ""
+    photo = request.FILES.get("photo")
+    if photo:
+        try:
+            image_relatif, image_mime = _sauver_photo_evenement(photo)
+        except Exception:
+            return render(request, "calendrier_proposer.html", {
+                "erreur": "Photo invalide ou trop lourde (max 8 Mo).",
+            })
+
     est_admin = request.user.is_staff or request.user.is_superuser
     if visibilite == Evenement.PERSONNEL:
         statut = Evenement.APPROUVE
@@ -161,6 +221,7 @@ def proposer_evenement(request):
         titre=titre, lieu=lieu, date_debut=date_debut, heure_debut=heure_debut,
         lien=lien, description=description, visibilite=visibilite,
         statut=statut, cree_par=request.user,
+        image_relatif=image_relatif,
     )
 
     if statut == Evenement.PROPOSE:
@@ -296,9 +357,37 @@ def export_ical(request):
     return resp
 
 
-@login_required
+def calendrier_media(request, pk):
+    """Sert la photo d'un événement du calendrier."""
+    ev = Evenement.objects.filter(pk=pk).first()
+    if not ev or not ev.image_relatif:
+        raise Http404
+
+    if ev.statut != Evenement.APPROUVE:
+        if not request.user.is_authenticated:
+            raise Http404
+        est_admin = request.user.is_staff or request.user.is_superuser
+        if ev.cree_par != request.user and not est_admin:
+            raise Http404
+
+    chemin, _ = resoudre_chemin_sur(_racine_medias_calendrier(), ev.image_relatif)
+    if not chemin or not chemin.is_file():
+        raise Http404
+
+    resp = FileResponse(open(chemin, "rb"), content_type="image/jpeg")
+    resp["X-Content-Type-Options"] = "nosniff"
+    resp["Cache-Control"] = "public, max-age=300"
+    return resp
+
+
 def api_calendrier_communaute(request):
-    """Événements communautaires approuvés (JSON)."""
+    """Événements communautaires approuvés (JSON) — CORS ouvert, public."""
+    if request.method == "OPTIONS":
+        resp = HttpResponse()
+        resp["Access-Control-Allow-Origin"] = "*"
+        resp["Access-Control-Allow-Methods"] = "GET, OPTIONS"
+        return resp
+
     today = date.today()
     events = Evenement.objects.filter(
         statut=Evenement.APPROUVE, date_debut__gte=today - timedelta(days=7),
@@ -312,7 +401,7 @@ def api_calendrier_communaute(request):
         if ev.cree_par:
             p = getattr(ev.cree_par, "profile", None)
             nom = (p.nom_artiste if p else "") or ev.cree_par.first_name or ""
-        result.append({
+        entry = {
             "id": ev.pk,
             "titre": ev.titre,
             "lieu": ev.lieu,
@@ -322,6 +411,12 @@ def api_calendrier_communaute(request):
             "description": ev.description[:200],
             "cree_par": nom,
             "visibilite": ev.visibilite,
-        })
+        }
+        if ev.image_relatif:
+            entry["photo"] = f"/calendrier/{ev.pk}/photo/"
+        result.append(entry)
 
-    return JsonResponse({"evenements": result})
+    resp = JsonResponse({"evenements": result})
+    resp["Access-Control-Allow-Origin"] = "*"
+    resp["Access-Control-Allow-Methods"] = "GET, OPTIONS"
+    return resp

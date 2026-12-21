@@ -332,6 +332,7 @@ class Evenement(models.Model):
     heure_fin = models.TimeField(null=True, blank=True)
     lien = models.CharField(max_length=500, blank=True)
     description = models.CharField(max_length=800, blank=True)
+    image_relatif = models.CharField(max_length=260, blank=True)
     statut = models.CharField(max_length=12, choices=STATUTS, default=APPROUVE)
     visibilite = models.CharField(max_length=12, choices=VISIBILITES, default=COMMUNAUTE)
     cree_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
