@@ -310,20 +310,46 @@ class Notification(models.Model):
 
 class Evenement(models.Model):
     """Rassemblement physique ou virtuel — présence physique et culturelle."""
+    PROPOSE = 'propose'
+    APPROUVE = 'approuve'
+    REFUSE = 'refuse'
+    STATUTS = [(PROPOSE, 'Proposé'), (APPROUVE, 'Approuvé'), (REFUSE, 'Refusé')]
+
+    COMMUNAUTE = 'communaute'
+    PERSONNEL = 'personnel'
+    EXTERNE = 'externe'
+    VISIBILITES = [
+        (COMMUNAUTE, 'Communauté (visible par tous)'),
+        (PERSONNEL, 'Personnel (visible par moi)'),
+        (EXTERNE, 'Externe (importé)'),
+    ]
+
     titre = models.CharField(max_length=200)
     lieu = models.CharField(max_length=200, blank=True)
     date_debut = models.DateField()
+    heure_debut = models.TimeField(null=True, blank=True)
+    date_fin = models.DateField(null=True, blank=True)
+    heure_fin = models.TimeField(null=True, blank=True)
     lien = models.CharField(max_length=500, blank=True)
-    description = models.CharField(max_length=400, blank=True)
+    description = models.CharField(max_length=800, blank=True)
+    statut = models.CharField(max_length=12, choices=STATUTS, default=APPROUVE)
+    visibilite = models.CharField(max_length=12, choices=VISIBILITES, default=COMMUNAUTE)
     cree_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
                                  related_name='evenements_crees')
+    modere_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='evenements_moderes')
     created = models.DateTimeField(default=timezone.now)
 
     class Meta:
-        ordering = ['date_debut']
+        ordering = ['date_debut', 'heure_debut']
 
     def __str__(self):
         return f"{self.date_debut} — {self.titre}"
+
+    def heure_fmt(self):
+        if self.heure_debut:
+            return self.heure_debut.strftime("%-Hh%M") if self.heure_debut.minute else self.heure_debut.strftime("%-Hh")
+        return ""
 
 
 class Vouch(models.Model):

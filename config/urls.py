@@ -88,6 +88,10 @@ from territories.mur_views import (
 )
 from profiles.rituel import api_rituel, rituel_page
 from profiles.talk import creer_salon, proposer_appel, api_salons_talk
+from profiles.calendrier import (
+    calendrier, proposer_evenement, detail_evenement,
+    moderer_evenement, file_moderation, export_ical, api_calendrier_communaute,
+)
 from profiles.super_admin import (
     tableau_comptes,
     detail_membre,
@@ -665,6 +669,14 @@ urlpatterns = [
     path("api/voute/escalier/", api_voute_escalier),
     path("api/voute/habitudes/", api_voute_habitudes),
     path("api/calendrier/", api_calendrier),
+    # Calendrier communautaire
+    path("calendrier/", calendrier, name="calendrier"),
+    path("calendrier/proposer/", proposer_evenement, name="proposer_evenement"),
+    path("calendrier/moderation/", file_moderation, name="file_moderation"),
+    path("calendrier/<int:pk>/", detail_evenement, name="detail_evenement"),
+    path("calendrier/<int:pk>/moderer/", moderer_evenement, name="moderer_evenement"),
+    path("calendrier.ics", export_ical, name="export_ical"),
+    path("api/calendrier/communaute/", api_calendrier_communaute, name="api_calendrier_communaute"),
     # API Portraits & Carte interactive NeoVillage
     path("carte/", carte_neovillage, name="carte_neovillage"),
     path("api/carte/", api_carte_neovillage, name="api_carte_neovillage"),

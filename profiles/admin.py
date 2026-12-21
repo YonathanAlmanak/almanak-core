@@ -13,10 +13,15 @@ class UserProfileAdmin(admin.ModelAdmin):
 
 @admin.register(Evenement)
 class EvenementAdmin(admin.ModelAdmin):
-    list_display = ('titre', 'lieu', 'date_debut', 'cree_par')
-    list_filter = ('date_debut',)
+    list_display = ('titre', 'lieu', 'date_debut', 'heure_debut', 'statut', 'visibilite', 'cree_par')
+    list_filter = ('statut', 'visibilite', 'date_debut')
     search_fields = ('titre', 'lieu')
     ordering = ('date_debut',)
+    actions = ['approuver_selection']
+
+    @admin.action(description="Approuver les événements sélectionnés")
+    def approuver_selection(self, request, queryset):
+        queryset.update(statut=Evenement.APPROUVE, modere_par=request.user)
 
 
 @admin.register(Vouch)

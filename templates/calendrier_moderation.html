@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Modération — Calendrier Almanak{% endblock %}
+{% block extra_head %}
+<style>
+  .cm-shell { max-width: 700px; margin: 2rem auto; padding: 0 1rem; }
+  .cm-shell h1 { font-family: "Fraunces", Georgia, serif; font-size: 1.5rem; margin: 0 0 .5rem; }
+  .cm-back { font-size: .85rem; color: var(--accent); text-decoration: none; font-weight: 600; margin-bottom: .75rem; display: inline-block; }
+  .cm-vide { color: var(--ink-soft); font-style: italic; margin-top: 1rem; }
+  .cm-card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+    padding: 1rem; margin-bottom: .75rem; display: grid; gap: .5rem;
+  }
+  .cm-titre { font-weight: 600; font-size: 1rem; }
+  .cm-meta { font-size: .82rem; color: var(--ink-soft); }
+  .cm-desc { font-size: .88rem; line-height: 1.45; white-space: pre-wrap; }
+  .cm-actions { display: flex; gap: .5rem; }
+  .cm-btn {
+    padding: .4rem .9rem; border-radius: 999px; border: 1.5px solid var(--line);
+    font-weight: 600; font-size: .82rem; cursor: pointer; background: var(--surface); color: var(--ink);
+  }
+  .cm-btn.approuver { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .cm-btn.refuser { border-color: #c53; color: #c53; }
+  .cm-btn.voir { color: var(--accent); border-color: var(--accent); text-decoration: none; display: inline-flex; align-items: center; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cm-shell">
+  <a href="/calendrier/" class="cm-back">&larr; Retour au calendrier</a>
+  <h1>Événements à modérer</h1>
+
+  {% if not proposes %}
+  <p class="cm-vide">Aucun événement en attente d'approbation.</p>
+  {% endif %}
+
+  {% for ev in proposes %}
+  <div class="cm-card">
+    <span class="cm-titre">{{ ev.titre }}</span>
+    <div class="cm-meta">
+      {{ ev.date_debut|date:"j M Y" }}{% if ev.heure_debut %} · {{ ev.heure_fmt }}{% endif %}{% if ev.lieu %} · {{ ev.lieu }}{% endif %}
+      — proposé par {{ ev.cree_par.profile.nom_artiste|default:ev.cree_par.first_name|default:ev.cree_par.username }}
+    </div>
+    {% if ev.description %}<p class="cm-desc">{{ ev.description|truncatechars:200 }}</p>{% endif %}
+    <div class="cm-actions">
+      <form method="post" action="/calendrier/{{ ev.pk }}/moderer/" style="display:inline;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="approuver">
+        <button type="submit" class="cm-btn approuver">Approuver</button>
+      </form>
+      <form method="post" action="/calendrier/{{ ev.pk }}/moderer/" style="display:inline;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="refuser">
+        <button type="submit" class="cm-btn refuser">Refuser</button>
+      </form>
+      <a href="/calendrier/{{ ev.pk }}/" class="cm-btn voir">Voir</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Calendrier — Almanak{% endblock %}
+{% block extra_head %}
+<style>
+  .cal-shell { max-width: 960px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  .cal-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: 1.2rem; }
+  .cal-top h1 { font-family: "Fraunces", Georgia, serif; font-size: 1.75rem; margin: 0; }
+  .cal-actions { display: flex; gap: .5rem; align-items: center; }
+  .cal-btn {
+    display: inline-flex; align-items: center; gap: .35rem; padding: .45rem 1rem;
+    border-radius: 999px; text-decoration: none; font-weight: 600; font-size: .85rem;
+    border: 1.5px solid var(--line); color: var(--ink); background: var(--surface);
+  }
+  .cal-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .cal-btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .cal-btn-primary:hover { opacity: .92; color: #fff; }
+  .cal-badge { background: #c53; color: #fff; font-size: .72rem; padding: .1rem .45rem; border-radius: 999px; font-weight: 700; }
+
+  .cal-nav { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+  .cal-nav-btn {
+    width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid var(--line);
+    background: var(--surface); color: var(--ink); display: grid; place-items: center;
+    text-decoration: none; font-size: 1.1rem; font-weight: 600;
+  }
+  .cal-nav-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .cal-nav-label { font-family: "Fraunces", Georgia, serif; font-size: 1.25rem; font-weight: 600; }
+
+  .cal-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .cal-grid th {
+    padding: .5rem .2rem; font-size: .78rem; font-weight: 600; color: var(--ink-soft);
+    text-align: center; border-bottom: 1.5px solid var(--line);
+  }
+  .cal-grid td {
+    vertical-align: top; padding: .3rem; min-height: 80px; height: 80px;
+    border: 1px solid var(--line); background: var(--surface); position: relative;
+  }
+  .cal-grid td.cal-vide { background: transparent; border-color: transparent; }
+  .cal-grid td.cal-today { background: var(--accent-soft); border-color: var(--accent); }
+  .cal-jour { font-size: .82rem; font-weight: 600; color: var(--ink-soft); padding: .15rem .3rem; }
+  .cal-today .cal-jour {
+    background: var(--accent); color: #fff; border-radius: 50%; width: 24px; height: 24px;
+    display: inline-grid; place-items: center;
+  }
+  .cal-ev {
+    display: block; font-size: .72rem; font-weight: 500; padding: .12rem .35rem;
+    border-radius: 6px; margin-top: .2rem; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; text-decoration: none; color: #fff; background: var(--accent);
+  }
+  .cal-ev.propose { background: var(--logo-or); color: var(--ink); }
+  .cal-ev-more { font-size: .68rem; color: var(--accent); font-weight: 600; padding: .1rem .35rem; }
+
+  .cal-prochains { margin-top: 1.5rem; }
+  .cal-prochains h2 { font-family: "Fraunces", Georgia, serif; font-size: 1.15rem; margin: 0 0 .75rem; }
+  .cal-event-card {
+    display: flex; gap: .75rem; padding: .75rem .85rem; margin-bottom: .5rem;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+    text-decoration: none; color: inherit;
+  }
+  .cal-event-card:hover { border-color: var(--accent); }
+  .cal-event-date {
+    flex: none; width: 52px; text-align: center; padding: .3rem 0;
+    border-right: 2px solid var(--accent); display: flex; flex-direction: column; justify-content: center;
+  }
+  .cal-event-day { font-size: 1.4rem; font-weight: 700; color: var(--accent); line-height: 1; }
+  .cal-event-month { font-size: .72rem; color: var(--ink-soft); font-weight: 600; text-transform: uppercase; }
+  .cal-event-info { flex: 1; min-width: 0; }
+  .cal-event-titre { font-weight: 600; font-size: .92rem; margin: 0 0 .2rem; }
+  .cal-event-meta { font-size: .8rem; color: var(--ink-soft); display: flex; flex-wrap: wrap; gap: .15rem .6rem; }
+
+  .cal-ical {
+    margin-top: 1rem; padding: .75rem 1rem; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 12px; font-size: .82rem; color: var(--ink-soft);
+    display: flex; align-items: center; gap: .5rem; flex-wrap: wrap;
+  }
+  .cal-ical code {
+    background: var(--bg); padding: .2rem .5rem; border-radius: 6px;
+    font-size: .78rem; user-select: all; word-break: break-all;
+  }
+
+  @media (max-width: 640px) {
+    .cal-grid td { height: 56px; padding: .15rem; }
+    .cal-ev { font-size: .65rem; padding: .08rem .2rem; }
+    .cal-jour { font-size: .75rem; }
+    .cal-top { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cal-shell">
+  <div class="cal-top">
+    <h1>Calendrier</h1>
+    <div class="cal-actions">
+      {% if est_admin and a_moderer %}
+      <a href="/calendrier/moderation/" class="cal-btn">En attente <span class="cal-badge">{{ a_moderer }}</span></a>
+      {% endif %}
+      <a href="/calendrier/proposer/" class="cal-btn cal-btn-primary">+ Proposer</a>
+    </div>
+  </div>
+
+  <nav class="cal-nav">
+    <a href="?a={{ mois_prec_a }}&m={{ mois_prec_m }}" class="cal-nav-btn" aria-label="Mois précédent">&larr;</a>
+    <span class="cal-nav-label">{{ mois_nom }} {{ annee }}</span>
+    <a href="?a={{ mois_suiv_a }}&m={{ mois_suiv_m }}" class="cal-nav-btn" aria-label="Mois suivant">&rarr;</a>
+  </nav>
+
+  <table class="cal-grid">
+    <thead>
+      <tr>
+        <th>Lun</th><th>Mar</th><th>Mer</th><th>Jeu</th><th>Ven</th><th>Sam</th><th>Dim</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for semaine in grille %}
+      <tr>
+        {% for cell in semaine %}
+        <td class="{% if cell.jour == 0 %}cal-vide{% endif %}{% if cell.today %} cal-today{% endif %}">
+          {% if cell.jour %}
+          <span class="cal-jour">{{ cell.jour }}</span>
+          {% for ev in cell.events|slice:":2" %}
+          <a href="/calendrier/{{ ev.pk }}/" class="cal-ev {% if ev.statut == 'propose' %}propose{% endif %}" title="{{ ev.titre }}{% if ev.heure_fmt %} · {{ ev.heure_fmt }}{% endif %}">
+            {% if ev.heure_fmt %}{{ ev.heure_fmt }} {% endif %}{{ ev.titre }}
+          </a>
+          {% endfor %}
+          {% if cell.events|length > 2 %}
+          <span class="cal-ev-more">+{{ cell.events|length|add:"-2" }}</span>
+          {% endif %}
+          {% endif %}
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if prochains %}
+  <section class="cal-prochains">
+    <h2>Prochains événements</h2>
+    {% for ev in prochains %}
+    <a href="/calendrier/{{ ev.pk }}/" class="cal-event-card">
+      <div class="cal-event-date">
+        <span class="cal-event-day">{{ ev.date_debut|date:"j" }}</span>
+        <span class="cal-event-month">{{ ev.date_debut|date:"M" }}</span>
+      </div>
+      <div class="cal-event-info">
+        <p class="cal-event-titre">{{ ev.titre }}</p>
+        <div class="cal-event-meta">
+          {% if ev.heure_fmt %}<span>{{ ev.heure_fmt }}</span>{% endif %}
+          {% if ev.lieu %}<span>{{ ev.lieu }}</span>{% endif %}
+          {% if ev.cree_par %}<span>par {{ ev.cree_par.profile.nom_artiste|default:ev.cree_par.first_name|default:ev.cree_par.username }}</span>{% endif %}
+        </div>
+      </div>
+    </a>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <div class="cal-ical">
+    <span>S'abonner depuis Google Calendar, Apple ou autre :</span>
+    <code>https://almanak.neovillage.org/calendrier.ics</code>
+  </div>
+</div>
+{% endblock %}

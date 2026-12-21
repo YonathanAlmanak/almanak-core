@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Proposer un événement — Almanak{% endblock %}
+{% block extra_head %}
+<style>
+  .cp-shell { max-width: 540px; margin: 2rem auto; padding: 0 1rem; }
+  .cp-shell h1 { font-family: "Fraunces", Georgia, serif; font-size: 1.75rem; margin: 0 0 .5rem; }
+  .cp-shell p.intro { color: var(--ink-soft); font-size: .92rem; margin: 0 0 1.5rem; line-height: 1.5; }
+  .cp-form { display: grid; gap: 1rem; }
+  .cp-field label { display: block; font-weight: 600; font-size: .88rem; margin-bottom: .3rem; }
+  .cp-field input, .cp-field textarea, .cp-field select {
+    width: 100%; padding: .6rem .85rem; border: 1.5px solid var(--line); border-radius: 12px;
+    font: inherit; background: var(--surface); color: var(--ink);
+  }
+  .cp-field textarea { resize: vertical; min-height: 80px; }
+  .cp-row { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+  .cp-hint { font-size: .78rem; color: var(--ink-soft); margin-top: .2rem; }
+  .cp-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+    min-height: 44px; padding: 0 1.5rem; border: none; border-radius: 999px;
+    background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; font-size: .92rem;
+  }
+  .cp-btn:hover { opacity: .92; }
+  .cp-err { color: #a33; font-size: .88rem; font-weight: 600; }
+  @media (max-width: 480px) { .cp-row { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cp-shell">
+  <h1>Proposer un événement</h1>
+  <p class="intro">Propose un rassemblement, un atelier, une rencontre ou un événement en ligne. Les admins vérifieront avant publication.</p>
+
+  {% if erreur %}<p class="cp-err">{{ erreur }}</p>{% endif %}
+
+  <form method="post" class="cp-form">
+    {% csrf_token %}
+    <div class="cp-field">
+      <label for="titre">Titre</label>
+      <input type="text" id="titre" name="titre" maxlength="200" required placeholder="Ex : Cercle d'écriture du samedi, Jam musicale, Atelier poterie">
+    </div>
+    <div class="cp-row">
+      <div class="cp-field">
+        <label for="date_debut">Date</label>
+        <input type="date" id="date_debut" name="date_debut" required>
+      </div>
+      <div class="cp-field">
+        <label for="heure_debut">Heure (optionnel)</label>
+        <input type="time" id="heure_debut" name="heure_debut" placeholder="14:00">
+      </div>
+    </div>
+    <div class="cp-field">
+      <label for="lieu">Lieu (optionnel)</label>
+      <input type="text" id="lieu" name="lieu" maxlength="200" placeholder="Sainte-Émélie, en ligne, chez Marie...">
+    </div>
+    <div class="cp-field">
+      <label for="lien">Lien (optionnel)</label>
+      <input type="url" id="lien" name="lien" maxlength="500" placeholder="https://...">
+      <p class="cp-hint">Lien vers une page ou un salon vidéo.</p>
+    </div>
+    <div class="cp-field">
+      <label for="description">Description</label>
+      <textarea id="description" name="description" maxlength="800" placeholder="De quoi s'agit-il ? Qui est invité ?"></textarea>
+    </div>
+    <div class="cp-field">
+      <label for="visibilite">Visibilité</label>
+      <select id="visibilite" name="visibilite">
+        <option value="communaute">Communauté (visible par tous les membres)</option>
+        <option value="personnel">Personnel (visible par moi seulement)</option>
+      </select>
+    </div>
+    <button type="submit" class="cp-btn">Soumettre</button>
+  </form>
+</div>
+{% endblock %}
