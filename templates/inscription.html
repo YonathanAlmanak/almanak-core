@@ -46,8 +46,13 @@
       </label>
 
       <label>Village ou ville d'attache <span style="font-weight:400;opacity:.8">(facultatif)</span>
-        <input type="text" name="village" value="{{ valeurs.village|default:'' }}" maxlength="100"
-               autocomplete="address-level2" placeholder="Ex. : Sainte-Émélie-de-l'Énergie">
+        <span style="display:flex;gap:.5rem;align-items:center;">
+          <input type="text" id="id-village" name="village" value="{{ valeurs.village|default:'' }}" maxlength="100"
+                 autocomplete="address-level2" placeholder="Ex. : Sainte-Émélie-de-l'Énergie" style="flex:1;">
+          <button type="button" id="btn-geoloc" title="Détecter mon village"
+                  style="flex:none;width:38px;height:38px;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);cursor:pointer;font-size:1.1rem;display:grid;place-items:center;color:var(--ink);"
+                  aria-label="Détecter mon village automatiquement">📍</button>
+        </span>
       </label>
 
       <label>Adresse courriel
@@ -107,5 +112,23 @@ if (f) {
     setTimeout(function () { b.disabled = true; b.textContent = 'Création…'; }, 0);
   });
 }
+(function () {
+  var btn = document.getElementById('btn-geoloc');
+  var inp = document.getElementById('id-village');
+  if (!btn || !inp || !navigator.geolocation) { if (btn) btn.style.display = 'none'; return; }
+  btn.addEventListener('click', function () {
+    btn.textContent = '…';
+    btn.disabled = true;
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      fetch('/api/geo/reverse/?lat=' + pos.coords.latitude + '&lon=' + pos.coords.longitude)
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d.ok && d.village) { inp.value = d.village; btn.textContent = '✓'; }
+          else { btn.textContent = '📍'; btn.disabled = false; }
+        })
+        .catch(function () { btn.textContent = '📍'; btn.disabled = false; });
+    }, function () { btn.textContent = '📍'; btn.disabled = false; }, { timeout: 8000 });
+  });
+})();
 </script>
 {% endblock %}

@@ -8,7 +8,7 @@ from datetime import datetime, date
 from pathlib import Path
 from django.contrib import admin
 from django.urls import path
-from config.geocodage import api_municipalites
+from config.geocodage import api_municipalites, api_reverse_geo
 from django.shortcuts import render, redirect
 from django.contrib.auth import login as auth_login
 from django.contrib.auth.decorators import login_required
@@ -689,8 +689,9 @@ urlpatterns = [
     path("api/micro-ouvert/audio/", api_audio_upload),
     path("api/micro-ouvert/cartes/", api_micro_cartes, name="api_micro_cartes"),
     path("api/micro-ouvert/reagir/", api_micro_reagir, name="api_micro_reagir"),
-    # Autocomplétion municipalités
+    # Autocomplétion municipalités & géolocalisation
     path("api/municipalites/", api_municipalites),
+    path("api/geo/reverse/", api_reverse_geo, name="api_reverse_geo"),
     # Bienvenue (fin d'onboarding)
     path("bienvenue/", bienvenue, name="bienvenue"),
     # API événements

@@ -211,6 +211,43 @@ def resoudre_coordonnees_village(village):
     return geolocaliser(village)
 
 
+def reverse_geocode(lat, lon):
+    """Nom de municipalité à partir de coordonnées GPS via Nominatim (reverse)."""
+    if not getattr(settings, "GEOCODAGE_ACTIF", True):
+        return None
+    try:
+        r = requests.get(
+            "https://nominatim.openstreetmap.org/reverse",
+            headers=ENTETES,
+            timeout=6,
+            params={"lat": lat, "lon": lon, "format": "json", "zoom": 10, "accept-language": "fr"},
+        )
+        r.raise_for_status()
+        data = r.json()
+        addr = data.get("address", {})
+        return addr.get("city") or addr.get("town") or addr.get("village") or addr.get("municipality") or ""
+    except Exception as exc:
+        logger.warning("Reverse geocode (%.4f, %.4f) impossible : %s", lat, lon, exc)
+        return None
+
+
+def api_reverse_geo(request):
+    """API GET : reverse geocoding — coordonnées navigateur → nom de village."""
+    from django.http import JsonResponse
+    try:
+        lat = float(request.GET.get("lat", ""))
+        lon = float(request.GET.get("lon", ""))
+    except (ValueError, TypeError):
+        return JsonResponse({"ok": False, "erreur": "lat et lon requis"}, status=400)
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return JsonResponse({"ok": False, "erreur": "coordonnées invalides"}, status=400)
+    village = reverse_geocode(lat, lon)
+    if village:
+        coords = centroide_village_connu(village)
+        return JsonResponse({"ok": True, "village": village, "lat": coords[0] if coords else round(lat, 4), "lon": coords[1] if coords else round(lon, 4)})
+    return JsonResponse({"ok": False, "village": ""})
+
+
 def api_municipalites(request):
     """API GET : autocomplétion des municipalités québécoises connues."""
     from django.http import JsonResponse
