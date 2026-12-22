@@ -378,11 +378,9 @@ class InterfaceSimplifieeEtIsolationTest(TestCase):
         self.assertContains(r_profil, '<a href="https://neovillage.org" class="nav-logo nav-logo--nv">Néovillage</a>')
         self.assertNotContains(r_profil, "Neo Village")
         self.assertNotContains(r_profil, 'class="lg-trait"')
-        # Exactement les 4 entrées de navigation attendues
-        self.assertContains(r_profil, ">Mon Almanak</a>")
-        self.assertContains(r_profil, ">Micro Ouvert</a>")
-        self.assertContains(r_profil, ">Invités</a>")
-        self.assertContains(r_profil, ">Réglages</a>")
+        # Navigation unifiée (Mur V1 du 17/12 + calendrier du 21/12) : 5 onglets
+        for onglet in (">Le Mur</a>", ">Micro Ouvert</a>", ">Salons</a>", ">Calendrier</a>", ">Mon Profil</a>"):
+            self.assertContains(r_profil, onglet)
         for retire_nav in (">Pionniers</a>", ">Le Parvis</a>", ">Messages</a>", 'class="badge-pionnier'):
             self.assertNotContains(r_profil, retire_nav)
         # Contenu Mon Almanak simplifié présent et éléments retirés absents
@@ -441,9 +439,9 @@ class InterfaceSimplifieeEtIsolationTest(TestCase):
         r_profil = self.client.get("/profil/")
         self.assertEqual(r_profil.status_code, 200)
         self.assertContains(r_profil, 'class="lg-trait"')
-        self.assertContains(r_profil, ">Pionniers</a>")
-        self.assertContains(r_profil, ">Le Parvis</a>")
-        self.assertContains(r_profil, ">Messages</a>")
+        # La navigation est la même dans les deux modes depuis le Mur V1 (17/12/26)
+        for onglet in (">Le Mur</a>", ">Micro Ouvert</a>", ">Salons</a>", ">Calendrier</a>", ">Mon Profil</a>"):
+            self.assertContains(r_profil, onglet)
         self.assertContains(r_profil, 'class="hero-orenda"')
 
 
