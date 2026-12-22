@@ -1,8 +1,9 @@
 """
 Les conversations du Mur dans les voûtes (décision de Steve, 22/12/26, accord de Yonathan).
 
-Une seule version de chaque conversation, dans la voûte commune du village :
-    Almanak/Mur/2026-12-22 — Titre (123).md   (la publication, ses commentaires, ses résonances)
+Une seule version de chaque conversation, dans la voûte commune du village : le dossier `Mur`
+du compte `neovillage`, partagé avec almanak-bot (modification) et avec les pionniers (lecture) :
+    Mur/2026-12-22 — Titre (123).md   (la publication, ses commentaires, ses résonances)
 Chaque personne qui suit la publication (l'auteur, et quiconque commente ou clique « Suivre »)
 reçoit dans sa voûte une fiche de renvoi au même nom, dans Almanak/Mur/ : titre, auteur, extrait,
 date de sa dernière participation et chemin de la discussion. Pas de copie : un retrait
@@ -39,13 +40,21 @@ _MARQUE = re.compile(r"^<!-- commentaire id=(\d+) auteur=(\S+) date=(\S+) -->$")
 
 
 class VouteVillage(VouteAdapter):
-    """La voûte commune : le compte du village sur l'atelier, écrit par almanak-bot."""
+    """La voûte commune : le dossier que le compte du village partage avec almanak-bot.
 
-    def __init__(self, nc_username=None):
-        self.nc_username = nc_username or settings.NC_VOUTE_VILLAGE
+    Nextcloud ne laisse pas un compte écrire dans les fichiers d'un autre : almanak-bot écrit
+    donc dans le dossier partagé, tel qu'il apparaît dans son propre espace.
+    """
+
+    def __init__(self):
+        self.nc_username = VOUTE_USER or ""
         self.est_externe = False
-        self.base_url = NC_MEMBRES_URL if (VOUTE_USER and self.nc_username) else ""
+        self.base_url = NC_MEMBRES_URL if (VOUTE_USER and settings.NC_VOUTE_VILLAGE) else ""
         self._auth = _VOUTE_AUTH
+
+
+def dossier_village():
+    return settings.NC_VOUTE_VILLAGE_DOSSIER.strip("/")
 
 
 def _nom(user):
@@ -70,7 +79,7 @@ def nom_fichier(pub):
 
 
 def chemin_conversation(pub):
-    return f"{DOSSIER}/{nom_fichier(pub)}"
+    return f"{dossier_village()}/{nom_fichier(pub)}"
 
 
 def lien_web(pub):
@@ -171,7 +180,8 @@ def fiche_renvoi(pub, personne):
         "",
         f"Ta dernière participation : {participation}.", "",
         "**Discussion complète** : dans la voûte commune du village, "
-        f"`{chemin_conversation(pub)}` (dossier partagé avec toi). Aussi sur le Mur : {lien_web(pub)}", "",
+        f"`{chemin_conversation(pub)}` (dossier `{dossier_village()}` partagé avec toi par "
+        f"{settings.NC_VOUTE_VILLAGE}). Aussi sur le Mur : {lien_web(pub)}", "",
         "_Fiche de renvoi tenue à jour par l'Almanak : la conversation n'est pas copiée ici, "
         "pour qu'un retrait s'applique partout._",
     ]) + "\n"
@@ -235,7 +245,7 @@ def _ecrire_retrait(fichier, trace, profils_pk):
     try:
         village = VouteVillage()
         if village.base_url:
-            village.ecrire(f"{DOSSIER}/{fichier}", trace)
+            village.ecrire(f"{dossier_village()}/{fichier}", trace)
         for profile in UserProfile.objects.filter(pk__in=profils_pk).select_related("user"):
             VouteAdapter(profile).ecrire(f"{DOSSIER}/{fichier}", trace)
     except Exception:
