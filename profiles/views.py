@@ -83,7 +83,7 @@ NC_BASE = "https://atelier.neovillage.org"
 
 
 
-VOUTE_STRUCTURE = ["1-Inbox", "2-Projects", "3-Casquettes", "4-Resources", "5-Archives"]
+VOUTE_STRUCTURE = ["1-Inbox", "2-Projets", "3-Rôles", "4-Ressources", "5-Archives"]
 
 # Tous les widgets du tableau de bord ; ceux que voit un collaborateur (chantier du 30/11/26).
 WIDGETS_TOUS = [
@@ -510,11 +510,11 @@ def onboarding(request):
         suivantes = [e for e in etapes if e > etape_post]
         if not suivantes:
             if profile.is_collaborateur():
-                # Voûte allégée : pas de 2-Projects ; Alma garde le Portrait dans sa mémoire.
+                # Voûte allégée : pas de 2-Projets ; Alma garde le Portrait dans sa mémoire.
                 _ecrire_alma_contexte(request.user)
             elif profile.nc_username:
                 contenu = _profil_vers_md(profile)
-                VouteAdapter(profile).ecrire("Almanak/2-Projects/Mon profil Almanak.md", contenu)
+                VouteAdapter(profile).ecrire("Almanak/2-Projets/Mon profil Almanak.md", contenu)
             from config.twenty import synchroniser_pionnier, COMPLETE
             synchroniser_pionnier(request.user, COMPLETE)
             if profile.is_collaborateur():
@@ -1256,7 +1256,7 @@ def reglages(request):
             profile.nc_externe_url = request.POST.get("nc_externe_url", "").strip().rstrip("/")
             token_entrant = request.POST.get("nc_externe_token", "").strip()
             if token_entrant:
-                profile.nc_externe_token = token_entrant
+                profile.nc_externe_token_clair = token_entrant
             profile.save()
             if profile.nc_externe_url and profile.nc_externe_token and not profile.voute_initialisee:
                 from config.nextcloud import VouteAdapter

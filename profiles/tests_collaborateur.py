@@ -703,10 +703,10 @@ from django.core.management import call_command  # noqa: E402
 
 
 class FauxNextcloud:
-    """Se comporte comme le vrai serveur : le bot n'a accès qu'à son propre espace."""
+    """Se comporte comme le vrai serveur : le bot (admin) écrit dans le compte de la personne."""
 
     def __init__(self):
-        self.dossiers, self.fichiers, self.partages = {"/remote.php/dav/files/bot"}, {}, []
+        self.dossiers, self.fichiers = {"/remote.php/dav/files/eliott"}, {}
 
     def _chemin(self, url):
         from urllib.parse import unquote, urlparse
@@ -724,8 +724,6 @@ class FauxNextcloud:
             return self._r(207, '<d:multistatus xmlns:d="DAV:">' + "".join(
                 f"<d:response><d:href>{quote(f)}</d:href></d:response>"
                 for f in self.fichiers if f.startswith(c + "/")) + "</d:multistatus>")
-        if not c.startswith("/remote.php/dav/files/bot/"):
-            return self._r(403)
         if c in self.dossiers:
             return self._r(405)
         if c.rsplit("/", 1)[0] not in self.dossiers:
@@ -741,23 +739,17 @@ class FauxNextcloud:
         return self._r(201)
 
     def get(self, url, **k):
-        if "files_sharing" in url:
-            return self._r(200, donnees=self.partages)
         c = self._chemin(url)
         return self._r(200, self.fichiers[c].decode()) if c in self.fichiers else self._r(404)
-
-    def post(self, url, data=None, **k):
-        self.partages.append({"share_with": data["shareWith"], "path": data["path"]})
-        return self._r(200)
 
 
 @override_settings(MEDIA_ROOT=MEDIA_TMP, DEPOTS_ROOT=DEPOTS_TMP)
 class VouteDepotTest(TestCase):
-    RACINE = "/remote.php/dav/files/bot/Voutes/eliott/Almanak"
+    RACINE = "/remote.php/dav/files/eliott/Almanak"
 
     def setUp(self):
         self.nc = FauxNextcloud()
-        for cible, valeur in (("requests", self.nc), ("NC_URL", "https://nc.test"),
+        for cible, valeur in (("requests", self.nc), ("NC_MEMBRES_URL", "https://nc.test"),
                               ("VOUTE_USER", "bot"), ("_VOUTE_AUTH", ("bot", "x")),
                               ("NC_USER", "admin"), ("_AUTH", ("admin", "y"))):
             m = mock.patch(f"config.nextcloud.{cible}", valeur)
@@ -779,15 +771,15 @@ class VouteDepotTest(TestCase):
         self.assertTrue(copier_depot(o))
         o.refresh_from_db()
         self.assertIsNotNone(o.voute_le)
-        base = f"/remote.php/dav/files/bot/Voutes/eliott/{o.voute_chemin}"
+        base = f"/remote.php/dav/files/eliott/{o.voute_chemin}"
         md = self.nc.fichiers[f"{base}/dépôt.md"].decode()
         for attendu in ('natures: ["texte", "photo", "document"]', 'parution: "en relecture"', "status: à trier", "Un texte", "type: depot"):
             self.assertIn(attendu, md)
         self.assertEqual(self.nc.fichiers[f"{base}/01 a.jpg"], b"img")
         self.assertNotIn(":", o.voute_chemin)
-        self.assertEqual(self.nc.partages, [{"share_with": "eliott", "path": "/Voutes/eliott/Almanak"}])
+        # Plus de partage depuis l'audit : la voûte est dans le compte de la personne
         self.assertIn(f"{self.RACINE}/Bienvenue.md", self.nc.fichiers)
-        for d in ("1-Inbox", "2-Projects", "3-Casquettes", "4-Resources", "5-Archives"):
+        for d in ("1-Inbox", "2-Projets", "3-Rôles", "4-Ressources", "5-Archives"):
             self.assertIn(f"{self.RACINE}/{d}/_Contexte.md", self.nc.fichiers)
         self.assertTrue(o.voute_chemin.startswith("Almanak/1-Inbox/"))
         self.assertIn(f"{self.RACINE}/_Contexte.md", self.nc.fichiers)
@@ -833,28 +825,25 @@ class VouteDepotTest(TestCase):
         self.assertIsNotNone(OffreCulturelle.objects.get().voute_le)
         self.assertContains(self.client.get("/profil/"), "dans ta voûte ✓")
 
-    def test_changer_son_nom_nextcloud_n_ouvre_pas_la_voute_d_un_autre(self):
+    def test_le_chemin_dav_suit_le_nc_username(self):
         from config.nextcloud import VouteAdapter
         p = self.steve.profile
-        p.nc_username = "eliott"
-        self.assertIn("/Voutes/steve/", VouteAdapter(p)._url("Almanak/x.md"))
+        p.nc_username = "steve"
+        self.assertIn("/remote.php/dav/files/steve/", VouteAdapter(p)._url("Almanak/x.md"))
 
-    def test_la_voute_ne_passe_jamais_par_le_compte_de_yonathan(self):
+    def test_la_voute_est_dans_le_compte_de_la_personne(self):
         from config.nextcloud import VouteAdapter
         a = VouteAdapter(self.eliott.profile)
         self.assertEqual(a._auth, ("bot", "x"))
-        with mock.patch.object(self.nc, "post", wraps=self.nc.post) as post:
-            self.assertTrue(a.creer_structure(prenom="Eliott"))
-        self.assertEqual(post.call_args.kwargs["auth"], ("bot", "x"))
-        self.assertTrue(all(c.startswith("/remote.php/dav/files/bot/") for c in self.nc.fichiers))
+        self.assertTrue(a.creer_structure(prenom="Eliott"))
+        self.assertTrue(all(c.startswith("/remote.php/dav/files/eliott/") for c in self.nc.fichiers))
 
     def test_sans_acces_du_bot_rien_ne_retombe_dans_admin(self):
         from config.nextcloud import VouteAdapter
         with mock.patch("config.nextcloud.VOUTE_USER", None), mock.patch("config.nextcloud._VOUTE_AUTH", None):
             a = VouteAdapter(self.eliott.profile)
             self.assertFalse(a.creer_structure(prenom="Eliott"))
-            self.assertFalse(a.partager())
-        self.assertEqual((self.nc.fichiers, self.nc.partages), ({}, []))
+        self.assertEqual(self.nc.fichiers, {})
 
     def test_lire_les_acces_du_bot(self):
         from pathlib import Path

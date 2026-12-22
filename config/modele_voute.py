@@ -37,9 +37,9 @@ _À compléter par {nom}. L'IA n'écrit jamais cette partie à sa place._
 ## Structure
 
 - `1-Inbox/` : ce qui arrive, non trié
-- `2-Projects/` : un sous-dossier par projet, avec un `_Hub.md` et un `CONTEXT.md`
-- `3-Casquettes/` : les rôles récurrents, même structure
-- `4-Resources/` : les références externes
+- `2-Projets/` : un sous-dossier par projet, avec un `_Hub.md` et un `CONTEXT.md`
+- `3-Rôles/` : les rôles récurrents, même structure
+- `4-Ressources/` : les références externes
 - `5-Archives/` : ce qui est terminé ou en pause
 
 Toujours lire le `_Contexte.md` d'un dossier avant d'y écrire.

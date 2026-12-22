@@ -20,8 +20,10 @@ NC_APP_PASSWORD = os.environ.get("NC_APP_PASSWORD", "")
 
 _AUTH = (NC_USER, NC_APP_PASSWORD)
 
-# Les voûtes vivent dans l'espace d'almanak-bot (Q737), jamais dans le compte d'une personne.
-# Pas de repli sur NC_USER : sans ces accès, l'écriture échoue et reparer_voutes réessaie.
+# Credentials du compte de service (almanak-bot) sur l'instance membres.
+# Depuis l'audit de Steve (21/12/26), les voûtes vivent dans le compte de
+# la personne, plus dans l'espace du robot. Le bot écrit en tant qu'admin
+# dans l'espace DAV de chaque utilisateur.
 NC_BOT_CREDS = Path("/opt/almanak/data/.nc_bot_creds")
 
 
@@ -84,7 +86,7 @@ def ecrire_dans_voute(nc_username: str, chemin_relatif: str, contenu: str) -> bo
     Utilise les credentials admin/bot (NC_USER, NC_APP_PASSWORD). Fonctionne
     quand NC_USER est un compte admin sur l'instance Nextcloud cible.
 
-    chemin_relatif : ex. "2-Projects/Mon profil Almanak.md" (sans slash initial)
+    chemin_relatif : ex. "2-Projets/Mon profil Almanak.md" (sans slash initial)
     Retourne True si réussi, False sinon (ne lève jamais d'exception).
     """
     if not configured():
@@ -162,9 +164,9 @@ def creer_voute_pioneer(nc_username: str) -> bool:
     Dossiers créés :
       Almanak/
         1-Inbox/
-        2-Projects/
-        3-Casquettes/
-        4-Resources/
+        2-Projets/
+        3-Rôles/
+        4-Ressources/
         5-Archives/
     + Almanak/Bienvenue.md
 
@@ -179,9 +181,9 @@ def creer_voute_pioneer(nc_username: str) -> bool:
         dossiers = [
             "Almanak",
             "Almanak/1-Inbox",
-            "Almanak/2-Projects",
-            "Almanak/3-Casquettes",
-            "Almanak/4-Resources",
+            "Almanak/2-Projets",
+            "Almanak/3-Rôles",
+            "Almanak/4-Ressources",
             "Almanak/5-Archives",
         ]
 
@@ -202,9 +204,9 @@ created: {datetime.now(timezone.utc).strftime('%Y-%m-%d')}
 Ta voûte Almanak est maintenant prête.
 
 - **1-Inbox/** — tes captures rapides, idées brutes, notes à trier
-- **2-Projects/** — tes projets actifs (un sous-dossier par projet)
-- **3-Casquettes/** — tes rôles récurrents (Artiste, Entrepreneur, Parent…)
-- **4-Resources/** — tes références externes, lectures, inspirations
+- **2-Projets/** — tes projets actifs (un sous-dossier par projet)
+- **3-Rôles/** — tes rôles récurrents (Artiste, Entrepreneur, Parent…)
+- **4-Ressources/** — tes références externes, lectures, inspirations
 - **5-Archives/** — tes projets terminés ou en pause
 
 Une idée par note. Une note = un concept.
@@ -228,24 +230,18 @@ class VouteAdapter:
 
     def __init__(self, profile):
         self.nc_username = profile.nc_username or profile.user.username
-        # Voûte locale : dans l'espace du compte de service, sous l'identifiant Almanak
-        # (immuable : le nom Nextcloud, lui, se change dans les réglages), puis partagée.
-        self.dossier_local = f"Voutes/{profile.user.username}"
         if profile.nc_externe_url and profile.nc_externe_token:
             self.est_externe = True
             self.base_url = profile.nc_externe_url.rstrip("/")
-            self._auth = (self.nc_username, profile.nc_externe_token)
+            self._auth = (self.nc_username, profile.nc_externe_token_clair)
         else:
             self.est_externe = False
-            self.base_url = NC_URL if VOUTE_USER else ""
+            self.base_url = NC_MEMBRES_URL if VOUTE_USER else ""
             self._auth = _VOUTE_AUTH
 
     def _racine_dav(self):
         import urllib.parse
-        q = lambda v: urllib.parse.quote(v, safe="/")
-        if self.est_externe:
-            return f"/remote.php/dav/files/{urllib.parse.quote(self.nc_username, safe='')}/"
-        return f"/remote.php/dav/files/{urllib.parse.quote(VOUTE_USER or '', safe='')}/{q(self.dossier_local)}/"
+        return f"/remote.php/dav/files/{urllib.parse.quote(self.nc_username, safe='')}/"
 
     def _url(self, chemin_relatif):
         import urllib.parse
@@ -254,13 +250,9 @@ class VouteAdapter:
     def _assurer_parents(self, chemin_relatif):
         """Crée les dossiers qui mènent à ce chemin (405 = existe déjà)."""
         import urllib.parse
-        if self.est_externe:
-            base, complet = self._racine_dav(), chemin_relatif
-        else:
-            base = f"/remote.php/dav/files/{urllib.parse.quote(VOUTE_USER or '', safe='')}/"
-            complet = f"{self.dossier_local}/{chemin_relatif}"
+        base = self._racine_dav()
         parent = ""
-        for morceau in complet.split("/")[:-1]:
+        for morceau in chemin_relatif.split("/")[:-1]:
             parent = f"{parent}/{morceau}" if parent else morceau
             r = requests.request("MKCOL", f"{self.base_url}{base}{urllib.parse.quote(parent, safe='/')}",
                                  auth=self._auth, timeout=10)
@@ -281,27 +273,8 @@ class VouteAdapter:
         return resp
 
     def partager(self):
-        """Partage Almanak/ avec sa propriétaire ou son propriétaire : il apparaît dans son Nextcloud."""
-        if self.est_externe:
-            return True
-        if not self.base_url:
-            return False
-        url = f"{NC_URL}/ocs/v2.php/apps/files_sharing/api/v1/shares"
-        chemin = f"/{self.dossier_local}/Almanak"
-        try:
-            r = requests.get(url, params={"path": chemin, "format": "json"},
-                             headers=_OCS, auth=_VOUTE_AUTH, timeout=10)
-            if r.status_code == 200 and any(p.get("share_with") == self.nc_username
-                                            for p in r.json().get("ocs", {}).get("data", [])):
-                return True
-            r = requests.post(url, headers=_OCS, auth=_VOUTE_AUTH, timeout=10, data={
-                "path": chemin, "shareType": 0, "shareWith": self.nc_username, "permissions": 15})
-            if r.status_code != 200:
-                logger.warning("Voûte %s : partage → HTTP %s", self.nc_username, r.status_code)
-            return r.status_code == 200
-        except Exception as exc:
-            logger.warning("Voûte %s : partage impossible : %s", self.nc_username, exc)
-            return False
+        """Noop depuis l'audit de Steve (21/12/26) : la voûte est dans le compte de la personne."""
+        return True
 
     def ecrire_index(self):
         """INDEX.md : la table des matières de la voûte, refaite à partir de ce qui s'y trouve."""
@@ -317,7 +290,7 @@ class VouteAdapter:
         jour = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         lignes = ["---", "type: index", "tags: [index, almanak]", f"created: {jour}", "status: actif",
                   "---", "", "# Index de la voûte", ""]
-        for d in ("Racine", "1-Inbox", "2-Projects", "3-Casquettes", "4-Resources", "5-Archives"):
+        for d in ("Racine", "1-Inbox", "2-Projets", "3-Rôles", "4-Ressources", "5-Archives"):
             lignes += [f"## {d}", ""] + [f"- [[{c}]]" for c in sorted(par_dossier.pop(d, []))] + [""]
         for d, chemins in sorted(par_dossier.items()):
             lignes += [f"## {d}", ""] + [f"- [[{c}]]" for c in sorted(chemins)] + [""]
@@ -348,16 +321,16 @@ status: actif
 
 # La voûte de {nom}
 
-Cinq dossiers, le même classement pour tout le village : 1-Inbox (ce qui arrive), 2-Projects,
-3-Casquettes, 4-Resources, 5-Archives. Chacun a son `_Contexte.md` ; lire celui du dossier avant d'y écrire.
+Cinq dossiers, le même classement pour tout le village : 1-Inbox (ce qui arrive), 2-Projets,
+3-Rôles, 4-Ressources, 5-Archives. Chacun a son `_Contexte.md` ; lire celui du dossier avant d'y écrire.
 `INDEX.md` est la table des matières, tenue à jour par Almanak.
 
 Une note = une idée. Chaque note a ses étiquettes en tête : type, tags, created, status.
 """)
 
     def _verifier(self):
-        """La structure est vraiment là (relue), et partagée."""
-        return self.lire_contenu("Almanak/Bienvenue.md") is not None and self.partager()
+        """La structure est vraiment là (relue)."""
+        return self.lire_contenu("Almanak/Bienvenue.md") is not None
 
     def ecrire(self, chemin_relatif, contenu):
         if not self.base_url:
@@ -512,7 +485,7 @@ Cette voûte est un espace à ton nom, d'où tu peux collaborer avec le Néovill
 ton Portrait, tes réponses au Micro ouvert, ton offre culturelle.
 
 - **1-Inbox/** : ce que tu déposes y arrive, étiqueté, avant d'être rangé.
-- **2-Projects/**, **3-Casquettes/**, **4-Resources/**, **5-Archives/** : le rangement.
+- **2-Projets/**, **3-Rôles/**, **4-Ressources/**, **5-Archives/** : le rangement.
 - **Ce qu'Alma sait de moi.md** : ce qu'elle retient de toi. Tu peux le lire et le corriger.
 
 Le même classement sert à tout le village.
@@ -540,8 +513,8 @@ _Alma complète cette page au fil de ton Portrait et de tes réponses au Micro o
         nom = prenom or self.nc_username
 
         for dossier in [
-            "Almanak", "Almanak/1-Inbox", "Almanak/2-Projects",
-            "Almanak/3-Casquettes", "Almanak/4-Resources", "Almanak/5-Archives",
+            "Almanak", "Almanak/1-Inbox", "Almanak/2-Projets",
+            "Almanak/3-Rôles", "Almanak/4-Ressources", "Almanak/5-Archives",
         ]:
             self.creer_dossier(dossier)
 
@@ -561,9 +534,9 @@ Ta voûte Almanak est un second cerveau personnel — un espace où tes idées, 
 | Dossier | Rôle |
 |---|---|
 | **1-Inbox/** | Captures rapides, non triées — idées brutes, notes vocales, liens |
-| **2-Projects/** | Projets actifs — un sous-dossier par projet |
-| **3-Casquettes/** | Tes rôles récurrents — Artiste, Entrepreneur, Parent… |
-| **4-Resources/** | Références externes — lectures, inspirations, ressources |
+| **2-Projets/** | Projets actifs — un sous-dossier par projet |
+| **3-Rôles/** | Tes rôles récurrents — Artiste, Entrepreneur, Parent… |
+| **4-Ressources/** | Références externes — lectures, inspirations, ressources |
 | **5-Archives/** | Projets terminés ou en pause |
 
 ## Règle fondamentale
@@ -600,11 +573,11 @@ status: à trier
 ```
 
 ## Traitement
-Chaque semaine : lire chaque note, décider → Projets, Casquettes, Ressources ou Archives.
+Chaque semaine : lire chaque note, décider → Projets, Rôles, Ressources ou Archives.
 """)
 
-        # ── 2-Projects ────────────────────────────────────────────────────────
-        self.ecrire("Almanak/2-Projects/_Contexte.md", f"""---
+        # ── 2-Projets ────────────────────────────────────────────────────────
+        self.ecrire("Almanak/2-Projets/_Contexte.md", f"""---
 type: contexte
 tags: [projets, almanak]
 created: {aujourd_hui}
@@ -631,26 +604,26 @@ status: actif | hypothèse | à trier | archivé
 Ne jamais mettre le détail dans `_Hub.md` — seulement la vue d'ensemble et les liens.
 """)
 
-        # ── 3-Casquettes ──────────────────────────────────────────────────────
-        self.ecrire("Almanak/3-Casquettes/_Contexte.md", f"""---
+        # ── 3-Rôles ──────────────────────────────────────────────────────
+        self.ecrire("Almanak/3-Rôles/_Contexte.md", f"""---
 type: contexte
 tags: [casquettes, roles, almanak]
 created: {aujourd_hui}
 status: actif
 ---
 
-# Casquettes — rôles récurrents de {nom}
+# Rôles récurrents de {nom}
 
-Même structure que `2-Projects/` : un sous-dossier par rôle, avec `_Hub.md` + `CONTEXT.md`.
+Même structure que `2-Projets/` : un sous-dossier par rôle, avec `_Hub.md` + `CONTEXT.md`.
 
-## Casquettes à créer (suggestions)
+## Rôles à créer (suggestions)
 - Artiste et créateur
 - Entrepreneur
 - Parent
 - Partenaire de vie
 - Citoyen et néovillageois
 
-Chaque casquette est un rôle qui revient régulièrement. Les projets ponctuels vont dans `2-Projects/`.
+Chaque casquette est un rôle qui revient régulièrement. Les projets ponctuels vont dans `2-Projets/`.
 
 ## Frontmatter attendu
 ```yaml
@@ -661,8 +634,8 @@ status: actif
 ```
 """)
 
-        # ── 4-Resources ───────────────────────────────────────────────────────
-        self.ecrire("Almanak/4-Resources/_Contexte.md", f"""---
+        # ── 4-Ressources ───────────────────────────────────────────────────────
+        self.ecrire("Almanak/4-Ressources/_Contexte.md", f"""---
 type: contexte
 tags: [ressources, references, almanak]
 created: {aujourd_hui}
@@ -696,7 +669,7 @@ status: actif
 
 # Archives
 
-Projets terminés ou en pause. Même structure que `2-Projects/` — les sous-dossiers sont déplacés ici.
+Projets terminés ou en pause. Même structure que `2-Projets/` — les sous-dossiers sont déplacés ici.
 
 ## Quand archiver
 - Projet livré ou abandonné
