@@ -359,7 +359,12 @@ class PublicationMur(models.Model):
 
 
 class CommentaireMur(models.Model):
-    """Commentaire court posé par un pionnier parrainé sous une publication du Mur."""
+    """Commentaire court posé par un pionnier parrainé sous une publication du Mur.
+
+    Un commentaire retiré par son auteur garde sa place dans le fil (retire=True),
+    affiché « commentaire retiré » dans la voûte et l'interface. Le groupe garde la
+    conversation (principe « confié »), l'auteur garde ses droits (Loi 25).
+    """
 
     publication = models.ForeignKey(
         PublicationMur,
@@ -372,6 +377,8 @@ class CommentaireMur(models.Model):
         related_name="commentaires_mur",
     )
     texte = models.TextField(max_length=600)
+    retire = models.BooleanField(default=False, db_index=True)
+    retire_le = models.DateTimeField(null=True, blank=True)
     cree_le = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -424,16 +424,20 @@
 
         <div class="mur-comments">
           {% for c in entree.commentaires %}
-          <div class="mur-comment">
+          <div class="mur-comment{% if c.retire %} mur-comment--retire{% endif %}">
             <div>
+              {% if c.retire %}
+              <span style="font-size:.85rem;color:var(--ink-soft);font-style:italic;">Commentaire retiré · {{ c.cree_le|date:"d/m H:i" }}</span>
+              {% else %}
               <strong><a href="/p/{{ c.auteur_username }}/" style="color:inherit;text-decoration:none;">{{ c.auteur_nom }}</a></strong>
               <span style="font-size:.74rem;color:var(--ink-soft);"> · {{ c.cree_le|date:"d/m H:i" }}</span>
               <p>{{ c.texte }}</p>
+              {% endif %}
             </div>
             {% if c.peut_supprimer %}
             <form method="post" action="/mur/commentaire/{{ c.id }}/supprimer/">
               {% csrf_token %}
-              <button type="submit" aria-label="Supprimer" style="border:0;background:transparent;color:var(--ink-soft);cursor:pointer;font-size:.85rem;">✕</button>
+              <button type="submit" aria-label="Retirer" style="border:0;background:transparent;color:var(--ink-soft);cursor:pointer;font-size:.85rem;">✕</button>
             </form>
             {% endif %}
           </div>

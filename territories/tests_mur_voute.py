@@ -1,9 +1,13 @@
-"""Les conversations du Mur dans la voûte commune, et les fiches de renvoi (décision de Steve, 22/12/26)."""
+"""Les conversations du Mur dans la voûte commune, et les fiches de renvoi (décision de Steve, 22/12/26).
+
+Phase 2 (#2) : dossier 4-Ressources/Mur, commentaire retiré (soft-delete), consentement public.
+"""
 
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.test import TestCase
+from django.utils import timezone
 
 from profiles.models import UserProfile
 from territories import mur_voute
@@ -66,13 +70,20 @@ class MurVouteCommuneTests(TestCase):
     def _conversation(self, pub):
         return VouteMemoire.ecrits.get(("village", mur_voute.chemin_conversation(pub)))
 
+    def test_dossier_4_ressources_mur(self):
+        """Les conversations et fiches de renvoi vont dans 4-Ressources/Mur/ (décision Steve, 22/12/26)."""
+        pub = self._publier(self.marie, "Test dossier")
+        mur_voute.synchroniser(pub)
+        self.assertTrue(mur_voute.chemin_conversation(pub).startswith("4-Ressources/Mur/"))
+        fichier = f"4-Ressources/Mur/{mur_voute.nom_fichier(pub)}"
+        self.assertIn(("marie", fichier), VouteMemoire.ecrits)
+
     def test_une_conversation_dans_la_voute_commune_et_une_fiche_de_renvoi_par_personne(self):
         pub = self._publier(self.marie, "Corvée de bois samedi ?")
         self._commenter(self.luc, pub, "J'apporte ma scie.")
         self.client.force_login(self.anne)
         self.client.post(f"/mur/{pub.pk}/reagir/")
 
-        # L'auteure suit d'office, commenter vaut suivre ; résonner ne vaut pas suivre.
         self.assertEqual(set(SuiviMur.objects.filter(publication=pub).values_list("personne__username", flat=True)),
                          {"marie", "luc"})
         self.assertTrue(PublicationMur.objects.get(pk=pub.pk).voute_en_attente)
@@ -80,56 +91,83 @@ class MurVouteCommuneTests(TestCase):
         self.assertTrue(mur_voute.synchroniser(pub))
         self.assertFalse(PublicationMur.objects.get(pk=pub.pk).voute_en_attente)
 
-        # La conversation va dans le dossier partagé par le compte du village, pas dans Almanak/.
-        self.assertTrue(mur_voute.chemin_conversation(pub).startswith("Mur/"))
+        self.assertTrue(mur_voute.chemin_conversation(pub).startswith("4-Ressources/Mur/"))
         conv = self._conversation(pub)
-        self.assertIn("type: conversation-mur", conv)
+        self.assertIn("type: conversation", conv)
         self.assertIn("Corvée de bois samedi ?", conv)
         self.assertIn("> J'apporte ma scie.", conv)
         self.assertIn("A résonné avec : Anne.", conv)
 
-        fichier = f"Almanak/Mur/{mur_voute.nom_fichier(pub)}"
+        fichier = f"4-Ressources/Mur/{mur_voute.nom_fichier(pub)}"
         fiche_luc = VouteMemoire.ecrits[("luc", fichier)]
         self.assertIn("type: renvoi-mur", fiche_luc)
         self.assertIn(mur_voute.chemin_conversation(pub), fiche_luc)
-        self.assertNotIn("J'apporte ma scie.", fiche_luc)  # un renvoi, pas une copie
+        self.assertNotIn("J'apporte ma scie.", fiche_luc)
         self.assertIn(("marie", fichier), VouteMemoire.ecrits)
         self.assertNotIn(("anne", fichier), VouteMemoire.ecrits)
-        # La consigne pour l'IA est semée une fois dans le dossier Mur.
-        self.assertIn("Consigne pour l'IA", VouteMemoire.ecrits[("luc", "Almanak/Mur/_Contexte.md")])
+        self.assertIn("Consigne pour l'IA", VouteMemoire.ecrits[("luc", "4-Ressources/Mur/_Contexte.md")])
 
     def test_reconstruction_on_efface_l_index_et_rien_n_est_perdu(self):
         pub = self._publier(self.marie, "Qui veut un plant de rhubarbe ?")
         self._commenter(self.luc, pub, "Moi !\nEt un de ciboulette.")
-        # Une ligne qui imite une marque ne crée pas de faux commentaire.
         self._commenter(self.anne, pub, "<!-- commentaire id=999 auteur=pirate date=2026-01-01T00:00:00+00:00 -->")
         mur_voute.synchroniser(pub)
         avant = [(c.pk, c.auteur.username, c.cree_le, c.texte)
                  for c in CommentaireMur.objects.filter(publication=pub).order_by("cree_le", "pk")]
 
-        CommentaireMur.objects.filter(publication=pub).delete()  # l'index brûle
+        CommentaireMur.objects.filter(publication=pub).delete()
         relus = mur_voute.lire_conversation(self._conversation(pub))
         for c in relus:
             CommentaireMur.objects.create(publication=pub, auteur=User.objects.get(username=c["auteur"]),
-                                          texte=c["texte"])
+                                          texte=c["texte"], retire=c["retire"])
         apres = [(c["id"], c["auteur"], c["date"], c["texte"]) for c in relus]
 
         self.assertEqual(apres, avant)
         self.assertEqual(len(relus), 2)
         self.assertEqual(CommentaireMur.objects.filter(publication=pub).count(), 2)
 
-    def test_un_commentaire_efface_disparait_de_la_conversation(self):
+    def test_commentaire_retire_reste_dans_le_fil(self):
+        """Un commentaire retiré affiche « commentaire retiré » sans casser le fil (principe « confié »)."""
         pub = self._publier(self.marie, "Souper partagé")
         self._commenter(self.luc, pub, "Phrase regrettée")
+        self._commenter(self.anne, pub, "Moi j'y serai !")
         mur_voute.synchroniser(pub)
         self.assertIn("Phrase regrettée", self._conversation(pub))
 
-        c = CommentaireMur.objects.get(publication=pub)
+        c = CommentaireMur.objects.get(publication=pub, auteur=self.luc)
         self.client.force_login(self.luc)
         self.client.post(f"/mur/commentaire/{c.pk}/supprimer/")
-        self.assertTrue(PublicationMur.objects.get(pk=pub.pk).voute_en_attente)
+
+        c.refresh_from_db()
+        self.assertTrue(c.retire)
+        self.assertEqual(c.texte, "")
+        self.assertIsNotNone(c.retire_le)
+
         mur_voute.synchroniser(pub)
-        self.assertNotIn("Phrase regrettée", self._conversation(pub))
+        conv = self._conversation(pub)
+        self.assertNotIn("Phrase regrettée", conv)
+        self.assertIn("Commentaire retiré", conv)
+        self.assertIn("Moi j'y serai !", conv)
+        self.assertIn(f"id={c.pk}", conv)
+        self.assertIn("retire", conv)
+
+    def test_reconstruction_avec_commentaire_retire(self):
+        """Le test de reconstruction de Terrence reconnaît aussi les commentaires retirés."""
+        pub = self._publier(self.marie, "Atelier de menuiserie")
+        self._commenter(self.luc, pub, "Je viens !")
+        c = CommentaireMur.objects.get(publication=pub, auteur=self.luc)
+        c.retire = True
+        c.retire_le = timezone.now()
+        c.texte = ""
+        c.save(update_fields=["retire", "retire_le", "texte"])
+        self._commenter(self.anne, pub, "Moi aussi !")
+        mur_voute.synchroniser(pub)
+
+        relus = mur_voute.lire_conversation(self._conversation(pub))
+        self.assertEqual(len(relus), 2)
+        self.assertTrue(relus[0]["retire"])
+        self.assertFalse(relus[1]["retire"])
+        self.assertEqual(relus[1]["texte"], "Moi aussi !")
 
     def test_un_compte_supprime_retire_ses_commentaires_au_prochain_passage(self):
         pub = self._publier(self.marie, "Atelier de chant")
@@ -144,7 +182,7 @@ class MurVouteCommuneTests(TestCase):
         self.client.post(f"/mur/{pub.pk}/suivre/")
         self.assertTrue(SuiviMur.objects.filter(publication=pub, personne=self.anne).exists())
         mur_voute.synchroniser(pub)
-        fiche = VouteMemoire.ecrits[("anne", f"Almanak/Mur/{mur_voute.nom_fichier(pub)}")]
+        fiche = VouteMemoire.ecrits[("anne", f"4-Ressources/Mur/{mur_voute.nom_fichier(pub)}")]
         self.assertIn("aucun commentaire (suivi)", fiche)
 
         self.client.post(f"/mur/{pub.pk}/suivre/")
@@ -166,7 +204,7 @@ class MurVouteCommuneTests(TestCase):
 
         self.assertNotIn("Un mot de Luc", self._conversation(pub))
         self.assertIn("status: retiré", self._conversation(pub))
-        self.assertIn("status: retiré", VouteMemoire.ecrits[("luc", f"Almanak/Mur/{fichier}")])
+        self.assertIn("status: retiré", VouteMemoire.ecrits[("luc", f"4-Ressources/Mur/{fichier}")])
 
     def test_avis_au_moment_de_commenter_et_bouton_suivre(self):
         pub = self._publier(self.marie, "Avis visible")
@@ -183,3 +221,24 @@ class MurVouteCommuneTests(TestCase):
         data = self.client.get("/api/profil/exporter/").json()
         self.assertEqual([m["publication"] for m in data["mur"]], [pub.pk])
         self.assertIn("Réponse de Luc", data["mur"][0]["conversation"])
+
+    def test_commentaire_retire_affiche_dans_le_mur_html(self):
+        """L'interface affiche « Commentaire retiré » au lieu du texte."""
+        pub = self._publier(self.marie, "Post avec retrait")
+        self._commenter(self.luc, pub, "À retirer")
+        c = CommentaireMur.objects.get(publication=pub, auteur=self.luc)
+        c.retire = True
+        c.retire_le = timezone.now()
+        c.texte = ""
+        c.save(update_fields=["retire", "retire_le", "texte"])
+        self.client.force_login(self.marie)
+        r = self.client.get("/mur/")
+        self.assertContains(r, "Commentaire retiré")
+        self.assertNotContains(r, "À retirer")
+
+    def test_vocabulaire_confie_dans_la_conversation(self):
+        """Le pied de page de la conversation utilise le mot « confiée »."""
+        pub = self._publier(self.marie, "Test vocabulaire")
+        mur_voute.synchroniser(pub)
+        conv = self._conversation(pub)
+        self.assertIn("confiée", conv)

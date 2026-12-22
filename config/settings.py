@@ -171,7 +171,7 @@ VOUTES_ACTIVES = 'test' not in _sys.argv
 # du Mur (décision de Steve, 22/12/26). Vide = les conversations attendent dans la base.
 NC_VOUTE_VILLAGE = os.environ.get('NC_VOUTE_VILLAGE', '')
 # Le dossier que ce compte partage avec almanak-bot (modification) et les pionniers (lecture).
-NC_VOUTE_VILLAGE_DOSSIER = os.environ.get('NC_VOUTE_VILLAGE_DOSSIER', 'Mur')
+NC_VOUTE_VILLAGE_DOSSIER = os.environ.get('NC_VOUTE_VILLAGE_DOSSIER', '4-Ressources/Mur')
 ALMANAK_URL = os.environ.get('ALMANAK_URL', 'https://almanak.neovillage.org').rstrip('/')
 
 # Copie des réponses vers la voûte : hors de la requête, sauf pendant les tests.
