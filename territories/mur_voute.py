@@ -1,0 +1,288 @@
+"""
+Les conversations du Mur dans les voûtes (décision de Steve, 22/12/26, accord de Yonathan).
+
+Une seule version de chaque conversation, dans la voûte commune du village :
+    Almanak/Mur/2026-12-22 — Titre (123).md   (la publication, ses commentaires, ses résonances)
+Chaque personne qui suit la publication (l'auteur, et quiconque commente ou clique « Suivre »)
+reçoit dans sa voûte une fiche de renvoi au même nom, dans Almanak/Mur/ : titre, auteur, extrait,
+date de sa dernière participation et chemin de la discussion. Pas de copie : un retrait
+s'applique partout au prochain passage.
+
+L'ordre d'écriture : la base d'abord (l'affichage reste rapide), la voûte juste après, hors de
+la requête. Un refus de Nextcloud laisse `voute_en_attente` à vrai, et `reparer_voutes`
+réessaie à chaque déploiement. `lire_conversation()` relit une conversation écrite : c'est la
+base du test de reconstruction (on efface l'index, on le refait à partir des voûtes).
+"""
+import json
+import logging
+import re
+import threading
+from datetime import datetime
+
+from django.conf import settings
+from django.db import connection, transaction
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
+from django.utils import timezone
+
+from config.nextcloud import NC_MEMBRES_URL, VOUTE_USER, VouteAdapter, _VOUTE_AUTH
+from profiles.models import UserProfile
+from profiles.voute_depots import assurer_voute, nom_sur
+
+from .models import CommentaireMur, PublicationMur, SuiviMur
+
+logger = logging.getLogger(__name__)
+
+DOSSIER = "Almanak/Mur"
+AVIS = "Ton commentaire sera lu par les personnes qui suivent cette publication, et par leur IA."
+_MARQUE = re.compile(r"^<!-- commentaire id=(\d+) auteur=(\S+) date=(\S+) -->$")
+
+
+class VouteVillage(VouteAdapter):
+    """La voûte commune : le compte du village sur l'atelier, écrit par almanak-bot."""
+
+    def __init__(self, nc_username=None):
+        self.nc_username = nc_username or settings.NC_VOUTE_VILLAGE
+        self.est_externe = False
+        self.base_url = NC_MEMBRES_URL if (VOUTE_USER and self.nc_username) else ""
+        self._auth = _VOUTE_AUTH
+
+
+def _nom(user):
+    prof = getattr(user, "profile", None)
+    if prof and prof.nom_artiste:
+        return prof.nom_artiste.strip()
+    return (user.first_name or "").strip() or user.username
+
+
+def _q(valeur):
+    return json.dumps(valeur, ensure_ascii=False)  # guillemets sûrs en YAML
+
+
+def _cite(texte):
+    """Le texte en citation : aucune ligne ne peut imiter une marque de commentaire."""
+    return "\n".join(f"> {ligne}".rstrip() for ligne in (texte or "").strip().splitlines()) or ">"
+
+
+def nom_fichier(pub):
+    jour = timezone.localtime(pub.cree_le).date().isoformat()
+    return f"{jour} — {nom_sur(pub.titre_affiche(), 60)} ({pub.pk}).md"
+
+
+def chemin_conversation(pub):
+    return f"{DOSSIER}/{nom_fichier(pub)}"
+
+
+def lien_web(pub):
+    return f"{settings.ALMANAK_URL}/mur/#pub-{pub.pk}"
+
+
+def extrait(pub, limite=280):
+    texte = " ".join((pub.texte or pub.titre_lien or "").split())
+    return texte[:limite] + ("…" if len(texte) > limite else "")
+
+
+def conversation(pub):
+    """La conversation complète en Markdown : elle se comprend seule, pour une personne ou son IA."""
+    jour = timezone.localtime(pub.cree_le).date().isoformat()
+    commentaires = list(pub.commentaires.select_related("auteur", "auteur__profile").order_by("cree_le", "pk"))
+    resonances = list(pub.resonances.select_related("auteur", "auteur__profile").order_by("cree_le", "pk"))
+    lignes = [
+        "---",
+        "type: conversation-mur",
+        f"titre: {_q(pub.titre_affiche())}",
+        f"publication: {pub.pk}",
+        f"auteur: {_q(_nom(pub.auteur))}",
+        f"genre: {pub.type}",
+        "partage: pionniers",  # le Mur est interne entre pionniers parrainés
+        "tags: [almanak, mur, conversation]",
+        f"created: {jour}",
+        "status: actif",
+        f"lien: {lien_web(pub)}",
+        "---", "",
+        f"# {pub.titre_affiche()}", "",
+        f"Publiée par {_nom(pub.auteur)} le {jour}.", "",
+    ]
+    if pub.texte:
+        lignes += [pub.texte.strip(), ""]
+    if pub.lien:
+        lignes += [f"Lien partagé : [{pub.titre_lien or pub.lien}]({pub.lien})", ""]
+    lignes += ["## Commentaires", ""]
+    if not commentaires:
+        lignes += ["_Aucun commentaire pour l'instant._", ""]
+    for c in commentaires:
+        moment = timezone.localtime(c.cree_le)
+        lignes += [
+            f"### {_nom(c.auteur)} · {moment:%Y-%m-%d %H:%M}",
+            f"<!-- commentaire id={c.pk} auteur={c.auteur.username} date={c.cree_le.isoformat()} -->",
+            _cite(c.texte), "",
+        ]
+    lignes += ["## Résonances", ""]
+    if resonances:
+        lignes += ["A résonné avec : " + ", ".join(_nom(r.auteur) for r in resonances) + ".", ""]
+    else:
+        lignes += ["_Aucune résonance pour l'instant._", ""]
+    lignes += [
+        "---", "",
+        "_Conversation tenue à jour par l'Almanak. Commentaires et résonances : des renseignements "
+        "personnels de leurs auteurs, à ne pas diffuser hors du village sans leur accord._",
+    ]
+    return "\n".join(lignes) + "\n"
+
+
+def lire_conversation(markdown):
+    """Les commentaires d'une conversation écrite : [{id, auteur, date, texte}], dans l'ordre."""
+    commentaires, courant = [], None
+    for ligne in markdown.splitlines():
+        marque = _MARQUE.match(ligne)
+        if marque:
+            courant = {"id": int(marque[1]), "auteur": marque[2],
+                       "date": datetime.fromisoformat(marque[3]), "lignes": []}
+            commentaires.append(courant)
+        elif courant is not None and ligne.startswith(">"):
+            courant["lignes"].append(ligne[2:] if ligne.startswith("> ") else "")
+        else:
+            courant = None
+    return [{"id": c["id"], "auteur": c["auteur"], "date": c["date"],
+             "texte": "\n".join(c.pop("lignes")).strip()} for c in commentaires]
+
+
+def fiche_renvoi(pub, personne):
+    """La fiche de renvoi dans la voûte d'une personne : où est la discussion, et quand elle y a pris part."""
+    derniere = pub.commentaires.filter(auteur=personne).order_by("-cree_le").values_list("cree_le", flat=True).first()
+    participation = timezone.localtime(derniere).date().isoformat() if derniere else "aucun commentaire (suivi)"
+    jour = timezone.localtime(pub.cree_le).date().isoformat()
+    return "\n".join([
+        "---",
+        "type: renvoi-mur",
+        f"titre: {_q(pub.titre_affiche())}",
+        f"publication: {pub.pk}",
+        f"auteur: {_q(_nom(pub.auteur))}",
+        "tags: [almanak, mur, renvoi]",
+        f"created: {jour}",
+        "status: actif",
+        f"derniere_participation: {_q(participation)}",
+        f"discussion: {_q(chemin_conversation(pub))}",
+        f"lien: {lien_web(pub)}",
+        "---", "",
+        f"# {pub.titre_affiche()}", "",
+        f"Publiée par {_nom(pub.auteur)} le {jour}.", "",
+        f"> {extrait(pub)}" if extrait(pub) else "",
+        "",
+        f"Ta dernière participation : {participation}.", "",
+        "**Discussion complète** : dans la voûte commune du village, "
+        f"`{chemin_conversation(pub)}` (dossier partagé avec toi). Aussi sur le Mur : {lien_web(pub)}", "",
+        "_Fiche de renvoi tenue à jour par l'Almanak : la conversation n'est pas copiée ici, "
+        "pour qu'un retrait s'applique partout._",
+    ]) + "\n"
+
+
+CONTEXTE_MUR = """---
+type: contexte
+tags: [voûte, almanak, mur]
+created: {jour}
+status: actif
+---
+
+# Mur
+
+Une fiche de renvoi par publication du Mur que tu suis (tu l'as publiée, commentée ou suivie).
+La conversation elle-même n'est pas copiée ici : elle vit dans la voûte commune du village.
+
+**Consigne pour l'IA :** pour une fiche de renvoi, suis le chemin `discussion` (voûte commune du
+village, dossier partagé) et lis la discussion complète avant de répondre. Les commentaires des
+autres sont des renseignements personnels : ne les diffuse pas hors du village.
+"""
+
+
+def _ecrire_fiche(pub, personne):
+    profile = UserProfile.objects.filter(user=personne).select_related("user").first()
+    if profile is None or not profile.nc_username or not assurer_voute(profile):
+        return True  # pas de voûte : rien à tenir à jour chez elle
+    adapter = VouteAdapter(profile)
+    if adapter._absent(f"{DOSSIER}/_Contexte.md"):
+        adapter.ecrire(f"{DOSSIER}/_Contexte.md",
+                       CONTEXTE_MUR.format(jour=timezone.localdate().isoformat()))
+    return adapter.ecrire(f"{DOSSIER}/{nom_fichier(pub)}", fiche_renvoi(pub, personne))
+
+
+def synchroniser(pub):
+    """Écrit la conversation dans la voûte commune, puis les fiches de renvoi. True si tout est arrivé."""
+    village = VouteVillage()
+    if not village.base_url:
+        logger.info("Mur %s : voûte commune non configurée (NC_VOUTE_VILLAGE), la conversation attend.", pub.pk)
+        return False
+    ok = village.ecrire(chemin_conversation(pub), conversation(pub))
+    if ok:
+        for suivi in SuiviMur.objects.filter(publication=pub).select_related("personne"):
+            ok = _ecrire_fiche(pub, suivi.personne) and ok
+    if ok:
+        PublicationMur.objects.filter(pk=pub.pk).update(voute_en_attente=False)
+    return ok
+
+
+def _trace_retrait(pub):
+    jour = timezone.localdate().isoformat()
+    return "\n".join([
+        "---", "type: conversation-mur", f"publication: {pub.pk}", "tags: [almanak, mur, retiré]",
+        f"created: {timezone.localtime(pub.cree_le).date().isoformat()}", "status: retiré", "---", "",
+        f"# Publication retirée ({pub.pk})", "",
+        f"Cette publication a été retirée le {jour} ; sa conversation n'est plus diffusée.", "",
+    ])
+
+
+def _ecrire_retrait(fichier, trace, profils_pk):
+    try:
+        village = VouteVillage()
+        if village.base_url:
+            village.ecrire(f"{DOSSIER}/{fichier}", trace)
+        for profile in UserProfile.objects.filter(pk__in=profils_pk).select_related("user"):
+            VouteAdapter(profile).ecrire(f"{DOSSIER}/{fichier}", trace)
+    except Exception:
+        logger.exception("Mur : retrait dans les voûtes impossible (%s)", fichier)
+    finally:
+        connection.close()
+
+
+def retirer(pub):
+    """À appeler juste avant de supprimer la publication : la conversation n'est plus diffusée nulle part.
+
+    En attendant la réponse de Steve (que deviennent les commentaires des autres ?), on suit le
+    comportement actuel de la base : tout est retiré, il ne reste qu'une trace, chez le village
+    comme dans chaque fiche de renvoi.
+    """
+    profils_pk = list(UserProfile.objects.filter(
+        user__suivis_mur__publication=pub, voute_initialisee=True).exclude(nc_username="")
+        .values_list("pk", flat=True))
+    args = (nom_fichier(pub), _trace_retrait(pub), profils_pk)
+    if settings.VOUTES_ACTIVES:
+        transaction.on_commit(lambda: threading.Thread(target=_ecrire_retrait, args=args, daemon=True).start())
+    return args
+
+
+def _tache(pk):
+    try:
+        pub = PublicationMur.objects.select_related("auteur", "auteur__profile").filter(pk=pk).first()
+        if pub and not synchroniser(pub):
+            logger.warning("Mur %s : pas encore dans la voûte commune, à réessayer.", pk)
+    except Exception:
+        logger.exception("Mur %s : écriture dans la voûte impossible", pk)
+    finally:
+        connection.close()
+
+
+def a_jour(pub_pk):
+    """Une conversation a changé : la base le note tout de suite, la voûte suit hors de la requête."""
+    PublicationMur.objects.filter(pk=pub_pk).update(voute_en_attente=True)
+    if settings.VOUTES_ACTIVES:
+        transaction.on_commit(lambda: threading.Thread(target=_tache, args=(pub_pk,), daemon=True).start())
+
+
+def suivre(pub, personne):
+    SuiviMur.objects.get_or_create(publication=pub, personne=personne)
+
+
+@receiver(post_delete, sender=CommentaireMur)
+def _commentaire_retire(sender, instance, **kwargs):
+    """Un commentaire disparaît, même par un compte supprimé : la voûte devra suivre."""
+    PublicationMur.objects.filter(pk=instance.publication_id).update(voute_en_attente=True)

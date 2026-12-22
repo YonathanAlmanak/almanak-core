@@ -32,7 +32,8 @@ from profiles.medias_prives import resoudre_chemin_sur
 from profiles.models import Invitation, MessageSalon, QuestionVillage, ReponseQDJ, UserProfile, Vouch
 from profiles.super_admin import journaliser_action_admin, superadmin_requis
 
-from .models import CommentaireMur, PublicationMur, ResonanceMur, SourceVeille
+from . import mur_voute
+from .models import CommentaireMur, PublicationMur, ResonanceMur, SourceVeille, SuiviMur
 from .veille_sources import (
     ErreurUrlInterdite,
     THEMES_VALIDES,
@@ -212,6 +213,8 @@ def mur_pionniers(request):
 
     publications = list(qs[:50])
 
+    suivis = set(SuiviMur.objects.filter(personne=request.user, publication__in=publications)
+                 .values_list("publication_id", flat=True))
     entrees_fil = []
     for p in publications:
         moi_res, txt_res = _texte_resonances(list(p.resonances.all()), request.user.id)
@@ -226,6 +229,7 @@ def mur_pionniers(request):
             "est_moi": p.auteur_id == request.user.id,
             "moi_resonne": moi_res,
             "texte_resonance": txt_res,
+            "je_suis": p.pk in suivis,
             "commentaires": [
                 {
                     "id": c.pk,
@@ -330,6 +334,7 @@ def mur_pionniers(request):
         "mur.html",
         {
             "entrees_fil": entrees_fil[:50],
+            "avis_mur": mur_voute.AVIS,
             "capsules_micro": capsules_micro,
             "filtre": filtre,
             "themes_choix": SourceVeille.THEMES_CHOIX,
@@ -421,6 +426,8 @@ def mur_publier(request):
         propose_neovillage=propose_site,
         statut_editorial=statut_editorial,
     )
+    mur_voute.suivre(pub, request.user)
+    mur_voute.a_jour(pub.pk)
 
     msg = "Publié sur le Mur des pionniers."
     if propose_site:
@@ -445,6 +452,7 @@ def mur_reagir(request, pk: int):
     else:
         ResonanceMur.objects.create(publication=pub, auteur=request.user)
         actif = True
+    mur_voute.a_jour(pub.pk)
     resonances = list(pub.resonances.select_related("auteur", "auteur__profile").all())
     _, texte = _texte_resonances(resonances, request.user.id)
     if "application/json" in (request.META.get("HTTP_ACCEPT") or "") or request.META.get("HTTP_X_REQUESTED_WITH") == "XMLHttpRequest":
@@ -464,6 +472,8 @@ def mur_commenter(request, pk: int):
         flash.error(request, "Écris un petit mot avant d'envoyer.")
         return redirect(f"/mur/#pub-{pub.pk}")
     CommentaireMur.objects.create(publication=pub, auteur=request.user, texte=texte)
+    mur_voute.suivre(pub, request.user)  # commenter vaut suivre
+    mur_voute.a_jour(pub.pk)
     return redirect(f"/mur/#pub-{pub.pk}")
 
 
@@ -476,7 +486,26 @@ def mur_commentaire_supprimer(request, pk: int):
         return HttpResponse("Accès refusé.", status=403)
     pub_id = c.publication_id
     c.delete()
+    mur_voute.a_jour(pub_id)  # retiré de la conversation commune et des fiches au prochain passage
     return redirect(f"/mur/#pub-{pub_id}")
+
+
+@login_required
+@require_POST
+def mur_suivre(request, pk: int):
+    """Suivre une publication (fiche de renvoi dans sa voûte), ou ne plus la suivre."""
+    if not est_pionnier_parraine(request.user):
+        return HttpResponse("Accès réservé aux pionniers parrainés.", status=403)
+    pub = get_object_or_404(PublicationMur, pk=pk)
+    existant = SuiviMur.objects.filter(publication=pub, personne=request.user).first()
+    if existant:
+        existant.delete()
+        flash.success(request, "Tu ne suis plus cette conversation. Sa fiche reste dans ta voûte, à toi de la ranger.")
+    else:
+        mur_voute.suivre(pub, request.user)
+        mur_voute.a_jour(pub.pk)
+        flash.success(request, "Tu suis cette conversation : une fiche de renvoi arrive dans ta voûte, dossier Mur.")
+    return redirect(f"/mur/#pub-{pub.pk}")
 
 
 @login_required
@@ -507,6 +536,7 @@ def mur_publication_action(request, pk: int):
         )
     elif action == "supprimer":
         _supprimer_photo_mur(pub.image_relatif)
+        mur_voute.retirer(pub)  # avant la suppression : la liste des fiches à vider en dépend
         pub.delete()
         flash.success(request, "Publication supprimée.")
         return redirect("/mur/")

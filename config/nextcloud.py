@@ -324,6 +324,7 @@ status: actif
 Cinq dossiers, le même classement pour tout le village : 1-Inbox (ce qui arrive), 2-Projets,
 3-Rôles, 4-Ressources, 5-Archives. Chacun a son `_Contexte.md` ; lire celui du dossier avant d'y écrire.
 `INDEX.md` est la table des matières, tenue à jour par Almanak.
+`Mur/` garde une fiche de renvoi par conversation du Mur que tu suis : suivre son lien pour lire la discussion.
 
 Une note = une idée. Chaque note a ses étiquettes en tête : type, tags, created, status.
 """)

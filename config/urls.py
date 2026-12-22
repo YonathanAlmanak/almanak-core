@@ -79,6 +79,7 @@ from territories.sources_views import (
 from territories.mur_views import (
     mur_commentaire_supprimer,
     mur_commenter,
+    mur_suivre,
     mur_media,
     mur_pionniers,
     mur_publication_action,
@@ -628,6 +629,7 @@ urlpatterns = [
     path("mur/publier/", mur_publier, name="mur_publier"),
     path("mur/<int:pk>/reagir/", mur_reagir, name="mur_reagir"),
     path("mur/<int:pk>/commenter/", mur_commenter, name="mur_commenter"),
+    path("mur/<int:pk>/suivre/", mur_suivre, name="mur_suivre"),
     path("mur/commentaire/<int:pk>/supprimer/", mur_commentaire_supprimer, name="mur_commentaire_supprimer"),
     path("mur/<int:pk>/action/", mur_publication_action, name="mur_publication_action"),
     path("mur/media/<int:pk>/", mur_media, name="mur_media"),
