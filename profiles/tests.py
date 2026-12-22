@@ -173,13 +173,14 @@ class VouteExterneTest(TestCase):
         profile.refresh_from_db()
         self.assertEqual(profile.nc_externe_url, 'https://cloud.entretablees.ca')
 
-    def test_profil_a_champ_nc_externe_token(self):
+    def test_profil_chiffre_nc_externe_token(self):
         from profiles.models import UserProfile
         profile, _ = UserProfile.objects.get_or_create(user=self.user)
-        profile.nc_externe_token = 'mon-token-secret'
+        profile.nc_externe_token_clair = 'mon-token-secret'
         profile.save()
         profile.refresh_from_db()
-        self.assertEqual(profile.nc_externe_token, 'mon-token-secret')
+        self.assertNotEqual(profile.nc_externe_token, 'mon-token-secret')
+        self.assertEqual(profile.nc_externe_token_clair, 'mon-token-secret')
 
     def test_profil_a_champ_saboteur(self):
         from profiles.models import UserProfile
@@ -199,7 +200,8 @@ class VouteExterneTest(TestCase):
         from profiles.models import UserProfile
         profile = UserProfile.objects.get(user=self.user)
         self.assertEqual(profile.nc_externe_url, 'https://cloud.entretablees.ca')
-        self.assertEqual(profile.nc_externe_token, 'mon-token-test')
+        self.assertNotEqual(profile.nc_externe_token, 'mon-token-test')
+        self.assertEqual(profile.nc_externe_token_clair, 'mon-token-test')
 
     def test_reglages_ma_voute_accessible(self):
         r = self.client.get('/reglages/?section=ma_voute')
@@ -236,11 +238,12 @@ class VouteAdapterTest(TestCase):
         profile, _ = UserProfile.objects.get_or_create(user=user)
         profile.nc_username = 'steve'
         profile.nc_externe_url = 'https://cloud.entretablees.ca'
-        profile.nc_externe_token = 'token-steve'
+        profile.nc_externe_token_clair = 'token-steve'
         profile.save()
         adapter = VouteAdapter(profile)
         self.assertTrue(adapter.est_externe)
         self.assertEqual(adapter.base_url, 'https://cloud.entretablees.ca')
+        self.assertEqual(adapter._auth, ('steve', 'token-steve'))
 
 
 from unittest import mock

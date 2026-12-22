@@ -199,9 +199,9 @@ def construire_voute_atomique(user, profile: UserProfile) -> list[dict]:
     Retourne une liste ordonnée de dicts : `{"chemin": "...", "titre": "...", "categorie": "...", "contenu": "..."}`.
     - `_Hub.md` : vue d'ensemble avec `[[wikiliens]]` uniquement (jamais le détail).
     - `Mon profil Almanak.md` : fiche générale d'identité + liens vers les notes atomiques.
-    - `2-Projects/<Projet>.md` : 1 note atomique par projet actif.
+    - `2-Projets/<Projet>.md` : 1 note atomique par projet actif.
     - `3-Casquettes/<Casquette>.md` : 1 note atomique par casquette.
-    - `4-Resources/<Concept>.md` : 1 note atomique par passion ou savoir-faire (dédoublonné).
+    - `4-Ressources/<Concept>.md` : 1 note atomique par passion ou savoir-faire (dédoublonné).
     """
     nom = nom_public_utilisateur(user)
     jour = timezone.localdate().isoformat()
@@ -213,10 +213,10 @@ def construire_voute_atomique(user, profile: UserProfile) -> list[dict]:
     notes_ressources: list[dict] = []
     cles_ressources_vues: set[str] = set()
 
-    # 1. Notes atomiques : Projets actifs -> 2-Projects/
+    # 1. Notes atomiques : Projets actifs -> 2-Projets/
     for proj in _decouper_items(profile.offre_culturelle, max_items=6):
         titre = _nom_fichier_note(proj, "Projet")
-        chemin = f"2-Projects/{titre}.md"
+        chemin = f"2-Projets/{titre}.md"
         md = "\n".join([
             _frontmatter("projet", ["projet", "almanak"], jour, {"auteur": nom, "village": village}),
             "",
@@ -235,7 +235,7 @@ def construire_voute_atomique(user, profile: UserProfile) -> list[dict]:
             "- [[Mon profil Almanak]]",
             "",
         ])
-        notes_projets.append({"chemin": chemin, "titre": titre, "categorie": "2-Projects", "contenu": md})
+        notes_projets.append({"chemin": chemin, "titre": titre, "categorie": "2-Projets", "contenu": md})
 
     # 2. Notes atomiques : Casquettes -> 3-Casquettes/
     for casq in profile.casquettes_liste()[:6]:
@@ -249,7 +249,7 @@ def construire_voute_atomique(user, profile: UserProfile) -> list[dict]:
             f"Rôle récurrent de [[Mon profil Almanak|{nom}]] au sein du Néovillage.",
             "",
             "## Projets & activités liés",
-            *([f"- [[2-Projects/{p['titre']}|{p['titre']}]]" for p in notes_projets] or ["_À relier au fil du temps._"]),
+            *([f"- [[2-Projets/{p['titre']}|{p['titre']}]]" for p in notes_projets] or ["_À relier au fil du temps._"]),
             "",
             "## Liens",
             "- [[_Hub|Vue d'ensemble de ma voûte]]",
@@ -257,14 +257,14 @@ def construire_voute_atomique(user, profile: UserProfile) -> list[dict]:
         ])
         notes_casquettes.append({"chemin": chemin, "titre": titre, "categorie": "3-Casquettes", "contenu": md})
 
-    # 3. Notes atomiques : Passions & Savoir-faire à transmettre -> 4-Resources/ (dédoublonné)
+    # 3. Notes atomiques : Passions & Savoir-faire à transmettre -> 4-Ressources/ (dédoublonné)
     for passion in _decouper_items(profile.passions, max_items=6):
         cle = _cle_concept(passion)
         if not cle or cle in cles_ressources_vues:
             continue
         cles_ressources_vues.add(cle)
         titre = _nom_fichier_note(passion, "Intérêt")
-        chemin = f"4-Resources/{titre}.md"
+        chemin = f"4-Ressources/{titre}.md"
         md = "\n".join([
             _frontmatter("concept", ["passion", "almanak"], jour, {"auteur": nom}),
             "",
@@ -280,7 +280,7 @@ def construire_voute_atomique(user, profile: UserProfile) -> list[dict]:
             "- [[Mon profil Almanak]]",
             "",
         ])
-        notes_ressources.append({"chemin": chemin, "titre": titre, "categorie": "4-Resources", "contenu": md})
+        notes_ressources.append({"chemin": chemin, "titre": titre, "categorie": "4-Ressources", "contenu": md})
 
     for savoir in _decouper_items(profile.peut_enseigner, max_items=6):
         cle = _cle_concept(savoir)
@@ -288,7 +288,7 @@ def construire_voute_atomique(user, profile: UserProfile) -> list[dict]:
             continue
         cles_ressources_vues.add(cle)
         titre = _nom_fichier_note(savoir, "Savoir-faire")
-        chemin = f"4-Resources/{titre}.md"
+        chemin = f"4-Ressources/{titre}.md"
         md = "\n".join([
             _frontmatter("savoir-faire", ["savoir-faire", "partage", "almanak"], jour, {"auteur": nom}),
             "",
@@ -304,7 +304,7 @@ def construire_voute_atomique(user, profile: UserProfile) -> list[dict]:
             "- [[Mon profil Almanak]]",
             "",
         ])
-        notes_ressources.append({"chemin": chemin, "titre": titre, "categorie": "4-Resources", "contenu": md})
+        notes_ressources.append({"chemin": chemin, "titre": titre, "categorie": "4-Ressources", "contenu": md})
 
     # 4. Fiche générale du pionnier : Mon profil Almanak.md
     lignes_profil = [
@@ -333,12 +333,12 @@ def construire_voute_atomique(user, profile: UserProfile) -> list[dict]:
     if notes_projets:
         a_contenu = True
         lignes_profil.append("## Mes projets actifs")
-        lignes_profil.extend([f"- [[2-Projects/{n['titre']}|{n['titre']}]]" for n in notes_projets])
+        lignes_profil.extend([f"- [[2-Projets/{n['titre']}|{n['titre']}]]" for n in notes_projets])
         lignes_profil.append("")
     if notes_ressources:
         a_contenu = True
         lignes_profil.append("## Passions & savoir-faire")
-        lignes_profil.extend([f"- [[4-Resources/{n['titre']}|{n['titre']}]]" for n in notes_ressources])
+        lignes_profil.extend([f"- [[4-Ressources/{n['titre']}|{n['titre']}]]" for n in notes_ressources])
         lignes_profil.append("")
     if not a_contenu:
         lignes_profil.extend(["_En cours de rédaction avec Alma…_", ""])
@@ -356,14 +356,14 @@ def construire_voute_atomique(user, profile: UserProfile) -> list[dict]:
         "- [[CLAUDE]] : règles d'atomisation pour l'IA (une note = une idée)",
         "- [[SKILLS]] : ce que tu peux demander à ton IA",
         "",
-        "## Mes projets (`2-Projects/`)",
-        *([f"- [[2-Projects/{n['titre']}|{n['titre']}]]" for n in notes_projets] or ["_À compléter._"]),
+        "## Mes projets (`2-Projets/`)",
+        *([f"- [[2-Projets/{n['titre']}|{n['titre']}]]" for n in notes_projets] or ["_À compléter._"]),
         "",
         "## Mes casquettes (`3-Casquettes/`)",
         *([f"- [[3-Casquettes/{n['titre']}|{n['titre']}]]" for n in notes_casquettes] or ["_À compléter._"]),
         "",
-        "## Passions & savoir-faire (`4-Resources/`)",
-        *([f"- [[4-Resources/{n['titre']}|{n['titre']}]]" for n in notes_ressources] or ["_À compléter._"]),
+        "## Passions & savoir-faire (`4-Ressources/`)",
+        *([f"- [[4-Ressources/{n['titre']}|{n['titre']}]]" for n in notes_ressources] or ["_À compléter._"]),
         "",
     ]
     md_hub = "\n".join(lignes_hub)
@@ -398,7 +398,7 @@ def _synchroniser_voute_nextcloud(user, profile: UserProfile, notes: list[dict])
             chemin = n["chemin"]
             contenu = n["contenu"]
             if chemin == "Mon profil Almanak.md":
-                ok_p = bool(adapter.ecrire("Almanak/2-Projects/Mon profil Almanak.md", contenu))
+                ok_p = bool(adapter.ecrire("Almanak/2-Projets/Mon profil Almanak.md", contenu))
                 if profile.voute_initialisee:
                     adapter.ecrire("Almanak/alma-contexte.md", contenu.replace("type: profil", "type: alma-contexte", 1))
             elif chemin == "_Hub.md":
@@ -406,7 +406,7 @@ def _synchroniser_voute_nextcloud(user, profile: UserProfile, notes: list[dict])
                 if adapter._absent("Almanak/_Hub.md"):
                     adapter.ecrire("Almanak/_Hub.md", contenu)
             else:
-                # Notes atomiques (2-Projects/, 3-Casquettes/, 4-Resources/) : création non destructive uniquement
+                # Notes atomiques (2-Projets/, 3-Casquettes/, 4-Ressources/) : création non destructive uniquement
                 cible = f"Almanak/{chemin}"
                 if adapter._absent(cible):
                     adapter.ecrire(cible, contenu)

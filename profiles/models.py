@@ -59,7 +59,17 @@ class UserProfile(models.Model):
 
     # Voûte fédérée (Lot 2) — Nextcloud externe du pionnier
     nc_externe_url = models.CharField(max_length=255, blank=True)
-    nc_externe_token = models.CharField(max_length=500, blank=True)  # Application Password NC
+    nc_externe_token = models.CharField(max_length=500, blank=True)
+
+    @property
+    def nc_externe_token_clair(self):
+        from config.chiffrement import dechiffrer
+        return dechiffrer(self.nc_externe_token)
+
+    @nc_externe_token_clair.setter
+    def nc_externe_token_clair(self, valeur):
+        from config.chiffrement import chiffrer
+        self.nc_externe_token = chiffrer(valeur)
 
     # Profil "agence d'artistes" — champs publics (vitrine /p/<username>/)
     photo_action = models.ImageField(upload_to='photos/action/', blank=True)

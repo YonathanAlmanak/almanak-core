@@ -77,24 +77,36 @@ def _generer_username_unique(prenom):
     return candidat
 
 
-def _provisionner_nextcloud(user, profile, prenom, courriel, parrain_nom=""):
-    """Crée le compte Nextcloud + la voûte. Ne bloque jamais l'inscription."""
+def _provisionner_nextcloud(user, profile, prenom, courriel, parrain_nom="",
+                            nc_externe_url="", nc_externe_token=""):
+    """Crée le compte Nextcloud + la voûte. Ne bloque jamais l'inscription.
+
+    Deux chemins (audit Steve, 21/12/26) :
+    - Sans nc_externe_url : crée un compte sur l'atelier (défaut).
+    - Avec nc_externe_url + nc_externe_token : branche le serveur existant du pionnier.
+    """
     from config.nextcloud import creer_utilisateur, VouteAdapter
 
-    nc_password = secrets.token_urlsafe(32)
-    ok, msg = creer_utilisateur(
-        username=user.username, password=nc_password,
-        display_name=prenom or user.username, email=courriel,
-    )
-    if not ok:
-        deja = "already" in msg.lower() or "exist" in msg.lower()
-        if not deja:
-            logger.warning("Provisionnement NC échoué pour %s : %s", user.username, msg)
-            return
-
-    profile.nc_username = user.username
-    profile.nc_server = "atelier.neovillage.org"
-    profile.save(update_fields=["nc_username", "nc_server"])
+    if nc_externe_url and nc_externe_token:
+        profile.nc_username = user.username
+        profile.nc_externe_url = nc_externe_url
+        profile.nc_externe_token_clair = nc_externe_token
+        profile.nc_server = nc_externe_url.split("//")[-1].split("/")[0]
+        profile.save(update_fields=["nc_username", "nc_externe_url", "nc_externe_token", "nc_server"])
+    else:
+        nc_password = secrets.token_urlsafe(32)
+        ok, msg = creer_utilisateur(
+            username=user.username, password=nc_password,
+            display_name=prenom or user.username, email=courriel,
+        )
+        if not ok:
+            deja = "already" in msg.lower() or "exist" in msg.lower()
+            if not deja:
+                logger.warning("Provisionnement NC échoué pour %s : %s", user.username, msg)
+                return
+        profile.nc_username = user.username
+        profile.nc_server = "atelier.neovillage.org"
+        profile.save(update_fields=["nc_username", "nc_server"])
 
     adapter = VouteAdapter(profile)
     if profile.is_collaborateur():
@@ -178,12 +190,17 @@ def inscription(request, jeton=None):
     courriel = request.POST.get("courriel", "").strip()[:254]
     password = request.POST.get("password", "")
     consentement_pub = request.POST.get("consentement_publication") == "1"
+    serveur_propre = request.POST.get("serveur_propre") == "1"
+    nc_externe_url = request.POST.get("nc_externe_url", "").strip().rstrip("/")[:255] if serveur_propre else ""
+    nc_externe_token = request.POST.get("nc_externe_token", "").strip()[:500] if serveur_propre else ""
     valeurs.update(
         prenom=prenom,
         nom_complet=nom_complet,
         village=village,
         courriel=courriel,
         consentement_publication=consentement_pub,
+        serveur_propre=serveur_propre,
+        nc_externe_url=nc_externe_url,
     )
 
     def err(msg, status=200):
@@ -273,7 +290,9 @@ def inscription(request, jeton=None):
             )
 
     _provisionner_nextcloud(user, profile, prenom, courriel,
-                            parrain_nom=parrain_nom if inv else "")
+                            parrain_nom=parrain_nom if inv else "",
+                            nc_externe_url=nc_externe_url,
+                            nc_externe_token=nc_externe_token)
 
     auth_login(request, user, backend="accounts.auth.NomOuCourrielBackend")
     flash.success(request, f"Bienvenue au Néovillage, {prenom} ✦ Ajoute ta photo et Alma t'accompagne pour bâtir ton profil.")

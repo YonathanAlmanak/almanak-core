@@ -91,6 +91,32 @@
         </label>
       </div>
 
+      <details id="bloc-serveur-propre" style="margin:0 0 1rem;padding:.65rem .8rem;border:1px dashed var(--line);border-radius:8px;background:var(--bg);text-align:left;">
+        <summary style="cursor:pointer;font-size:.84rem;font-weight:600;color:var(--ink-soft);list-style:none;">
+          J'ai déjà un serveur Nextcloud ▾
+        </summary>
+        <div style="margin-top:.7rem;">
+          <input type="hidden" name="serveur_propre" id="id_serveur_propre" value="0">
+          <label style="display:flex;gap:.65rem;align-items:flex-start;margin:0 0 .6rem;color:var(--ink);font-size:.88rem;line-height:1.45;cursor:pointer;">
+            <input type="checkbox" id="id_activer_serveur" style="width:20px;height:20px;margin:.1rem 0 0;flex-shrink:0;accent-color:var(--accent);">
+            <span>Brancher mon propre serveur au lieu de créer un espace sur l'atelier</span>
+          </label>
+          <div id="champs-serveur-externe" style="display:none;">
+            <label>Adresse de ton serveur
+              <input type="url" name="nc_externe_url" value="{{ valeurs.nc_externe_url|default:'' }}" maxlength="255"
+                     placeholder="https://cloud.mondomaine.ca" autocomplete="url">
+            </label>
+            <label>Jeton d'application <span style="font-weight:400;opacity:.8">(mot de passe d'application Nextcloud)</span>
+              <input type="password" name="nc_externe_token" maxlength="500"
+                     placeholder="Paramètres → Sécurité → Mots de passe d'application" autocomplete="off">
+            </label>
+            <p style="margin:.15rem 0 0;font-size:.78rem;color:var(--ink-soft);line-height:1.4;">
+              Ton jeton est chiffré avant d'être enregistré. Tu pourras le changer ou le retirer dans Réglages → Ma voûte.
+            </p>
+          </div>
+        </div>
+      </details>
+
       <button type="submit" class="btn-submit" style="background:var(--accent);">Créer mon compte gratuit</button>
     </form>
   </div>
@@ -128,6 +154,16 @@ if (f) {
         })
         .catch(function () { btn.textContent = '📍'; btn.disabled = false; });
     }, function () { btn.textContent = '📍'; btn.disabled = false; }, { timeout: 8000 });
+  });
+})();
+(function () {
+  var cb = document.getElementById('id_activer_serveur');
+  var champs = document.getElementById('champs-serveur-externe');
+  var hidden = document.getElementById('id_serveur_propre');
+  if (!cb || !champs || !hidden) return;
+  cb.addEventListener('change', function () {
+    champs.style.display = cb.checked ? '' : 'none';
+    hidden.value = cb.checked ? '1' : '0';
   });
 })();
 </script>
