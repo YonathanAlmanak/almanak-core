@@ -67,8 +67,8 @@ class ParcoursPionnierEtAccueilAlmaTests(TestCase):
 
         r_mur = self.client.get("/mur/")
         self.assertEqual(r_mur.status_code, 200)
-        self.assertContains(r_mur, "Tes 4 premiers pas au Néovillage")
-        self.assertContains(r_mur, "0 / 4")
+        self.assertContains(r_mur, "Tes premiers pas")
+        self.assertContains(r_mur, "0/4")
 
     def test_inscription_libre_sans_invitation_acces_alma_mais_hors_mur(self):
         r = self.client.post(
@@ -173,23 +173,23 @@ class ParcoursPionnierEtAccueilAlmaTests(TestCase):
 
         # 0 / 4 au départ
         r0 = self.client.get("/mur/")
-        self.assertContains(r0, "0 / 4")
+        self.assertContains(r0, "0/4")
 
         # 1. Portrait complet (village + bio + photo)
         camille.profile.bio_courte = "Bonjour depuis Rawdon !"
         camille.profile.photo.save("camille.png", _png_file(), save=True)
-        self.assertContains(self.client.get("/mur/"), "1 / 4")
+        self.assertContains(self.client.get("/mur/"), "1/4")
 
         # 2. Micro Ouvert
         ReponseQDJ.objects.create(
             user=camille, question_id="q-test", question_texte="Ta vision ?", corps="Entraide.", publie=True
         )
-        self.assertContains(self.client.get("/mur/"), "2 / 4")
+        self.assertContains(self.client.get("/mur/"), "2/4")
 
         # 3. Parvis
         parvis, _ = Salon.objects.get_or_create(slug="parvis", defaults={"nom": "Le Parvis", "acces": Salon.TOUS})
         MessageSalon.objects.create(salon=parvis, auteur=camille, corps="Salut tout le monde !")
-        self.assertContains(self.client.get("/mur/"), "3 / 4")
+        self.assertContains(self.client.get("/mur/"), "3/4")
 
         # 4. Première publication sur Le Mur -> la carte des missions disparaît !
         PublicationMur.objects.create(auteur=camille, texte="Mon premier partage sur Le Mur !")

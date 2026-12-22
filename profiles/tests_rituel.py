@@ -708,12 +708,11 @@ class PageRituelEtNavigationTest(TestCase):
     @override_settings(MICRO_OUVERT_UI_SIMPLIFIEE=True)
     def test_rituel_accessible_en_mode_simplifie_via_tiroir_discret(self):
         self.client.force_login(self.pionnier)
-        # Sur /profil/ en mode simplifié, le lien discret est dans le tiroir, pas dans la barre d'onglets
+        # Élagage V1 (18/12/26) : aucun lien vers le rituel tant qu'il n'est pas finalisé,
+        # ni dans les onglets ni dans le tiroir ; la page reste joignable par son adresse.
         r_prof = self.client.get("/profil/")
         self.assertEqual(r_prof.status_code, 200)
-        self.assertContains(r_prof, 'href="/rituel/" class="nv-drawer-link"')
-        self.assertContains(r_prof, "Mon rituel du jour")
-        self.assertNotContains(r_prof, 'href="/rituel/" class="nav-tab')
+        self.assertNotContains(r_prof, 'href="/rituel/"')
 
         # La page /rituel/ fonctionne directement en mode simplifié
         r_rit = self.client.get("/rituel/")
