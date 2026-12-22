@@ -245,6 +245,8 @@ class ReponseQDJ(models.Model):
     # Réponse déposée sans être connecté avec le courriel d'un compte existant : cachée tant que
     # le code reçu par courriel n'a pas prouvé que c'est bien la personne (répondre d'abord, Q808).
     en_attente_confirmation = models.BooleanField(default=False)
+    # Qui a passé le micro à cette voix (lien « Passe le micro », Q809) : sert au compteur de relais.
+    relais_par = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='voix_amenees')
     # Consentements Micro Ouvert — deux niveaux distincts
     consent_profil = models.BooleanField(default=True)   # visible du public : Portrait, Questions, Micro ouvert
     consent_accueil = models.BooleanField(default=False)  # visible sur l'accueil Néovillage

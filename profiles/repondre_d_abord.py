@@ -83,3 +83,10 @@ def confirmer_reponses_en_attente(user):
     except Exception:
         log.exception("Copie dans la voûte impossible après confirmation pour %s", user.username)
     return len(attente)
+
+
+def nom_usager_relais(brut):
+    """Le nom d'usager de qui a passé le micro (paramètre ?par=), nettoyé ; vide s'il est douteux."""
+    import re
+    nom = (brut or "").strip()[:150]
+    return nom if re.fullmatch(r"[\w.@+-]+", nom) else ""

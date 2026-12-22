@@ -105,6 +105,7 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
         data-video-exclusif="0" data-ui-simplifiee="{% if micro_ouvert_ui %}1{% else %}0{% endif %}">
     {% csrf_token %}
     <input type="hidden" name="question_id" value="{{ question.id }}">
+    {% if relais_par %}<input type="hidden" name="relais_par" value="{{ relais_par }}">{% endif %}
 
     <div class="rp-choix" role="group" aria-label="Comment veux-tu répondre ?">
       <button type="button" data-mode="video" aria-pressed="false">Vidéo</button>
