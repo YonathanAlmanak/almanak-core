@@ -44,16 +44,15 @@
 
   .hero-inner {
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto 1fr;
     gap: 1.4rem;
     align-items: center;
     position: relative;
   }
 
   @media (max-width: 640px) {
-    .hero-inner { grid-template-columns: auto 1fr; grid-template-rows: auto auto; }
-    .hero-orenda { grid-column: 1; grid-row: 1; }
-    .hero-identite { grid-column: 2; grid-row: 1; }
+    .hero-inner { grid-template-columns: 1fr; grid-template-rows: auto auto; }
+    .hero-identite { grid-column: 1; grid-row: 1; }
     .hero-intention { grid-column: 1 / -1; grid-row: 2; border-top: 1px solid var(--hero-line); padding-top: .9rem; }
   }
 
@@ -80,28 +79,6 @@
     font-size: .75rem; color: var(--hero-or); text-decoration: none; font-weight: 500; margin-top: .3rem;
   }
   .hero-lien:hover { text-decoration: underline; }
-
-  /* Orenda arc */
-  .hero-orenda { position: relative; width: 96px; height: 96px; flex-shrink: 0; }
-  .orenda-svg { width: 96px; height: 96px; transform: rotate(-90deg); }
-  .orenda-bg-track {
-    fill: none; stroke: var(--hero-line); stroke-width: 7;
-    stroke-linecap: round;
-  }
-  .orenda-arc-fill {
-    fill: none; stroke: var(--hero-or); stroke-width: 7;
-    stroke-linecap: round;
-    stroke-dasharray: 339.3 339.3;
-    stroke-dashoffset: {{ orenda_offset }};
-    transition: stroke-dashoffset 1.2s cubic-bezier(.4,0,.2,1);
-  }
-  .orenda-label {
-    position: absolute; inset: 0;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    color: var(--hero-text);
-  }
-  .orenda-chiffre { font-family: "Fraunces", serif; font-size: 1.4rem; font-weight: 600; line-height: 1; }
-  .orenda-sous { font-size: .62rem; color: var(--hero-soft); letter-spacing: .08em; text-transform: uppercase; }
 
   /* Intention du jour */
   .hero-intention { display: flex; flex-direction: column; gap: .5rem; }
@@ -144,13 +121,6 @@
   }
   .hero-saboteur a { color: inherit; text-decoration: none; opacity: .7; font-size: .7rem; margin-left: .4rem; }
   .hero-saboteur a:hover { opacity: 1; }
-
-  /* Orenda animation au chargement : on part de 339.3 et on arrive à la valeur */
-  @keyframes orenda-draw {
-    from { stroke-dashoffset: 339.3; }
-    to   { stroke-dashoffset: {{ orenda_offset }}; }
-  }
-  .orenda-arc-fill { animation: orenda-draw 1.2s cubic-bezier(.4,0,.2,1) forwards; }
 
   /* ══ ZONE 2 — GRILLE 3 COLONNES ═════════════════════════════════════════════ */
 
@@ -337,20 +307,6 @@
   }
   .cal-event.journee-entiere { background: var(--or); color: #5a3c00; }
   .cal-vide { font-size: .88rem; color: var(--ink-soft); font-style: italic; padding: .6rem 0; }
-
-  /* ── Orenda détaillé ── */
-  .orenda-dimensions { display: flex; flex-direction: column; gap: .5rem; }
-  .orenda-dim { display: flex; align-items: center; gap: .7rem; }
-  .orenda-dim-label { font-size: .78rem; color: var(--ink-soft); flex: 1; }
-  .orenda-barre-wrap { flex: 2; height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; }
-  .orenda-barre-fill { height: 100%; background: var(--or); border-radius: 3px; transition: width .6s ease; }
-  .orenda-dim-val { font-size: .72rem; font-weight: 600; color: var(--ink); flex-shrink: 0; min-width: 28px; text-align: right; }
-  .orenda-btn {
-    display: inline-block; margin-top: .8rem; padding: .3rem .8rem;
-    background: var(--or-pale); color: #7a5c1e; border-radius: 6px;
-    font-size: .78rem; font-weight: 600; text-decoration: none; border: 1px solid #e8d5a3;
-  }
-  .orenda-btn:hover { background: #f7e8c0; }
 
   /* ── Question du jour ── */
   .qdj-texte { font-size: 1rem; font-weight: 500; color: var(--ink); margin: 0 0 .9rem; line-height: 1.5; }
@@ -608,19 +564,6 @@
     </div>
 
     {% if not est_collaborateur %}
-    <!-- Anneau Orenda -->
-    <div class="hero-orenda" title="Score Orenda : {{ orenda_score }}/100">
-      <svg class="orenda-svg" viewBox="0 0 120 120" aria-hidden="true">
-        <circle class="orenda-bg-track" cx="60" cy="60" r="54"/>
-        <circle class="orenda-arc-fill"  cx="60" cy="60" r="54"
-                style="stroke-dashoffset:339.3;"
-                data-offset="{{ orenda_offset }}"/>
-      </svg>
-      <div class="orenda-label">
-        <span class="orenda-sous">Orenda</span>
-      </div>
-    </div>
-
     <!-- Intention du jour -->
     <div class="hero-intention">
       <div class="intention-label">La UNE chose aujourd'hui</div>
@@ -734,42 +677,9 @@
     </div>
     {% endif %}
 
-    <!-- Orenda Score détaillé -->
-    {% if 'orenda' not in widgets_caches %}
-    <div class="tb-widget">
-      <h2>Score Orenda</h2>
-      <div class="orenda-dimensions">
-        <div class="orenda-dim">
-          <div class="orenda-dim-label">Présence</div>
-          <div class="orenda-barre-wrap"><div class="orenda-barre-fill" style="width:20%"></div></div>
-          <div class="orenda-dim-val">20</div>
-        </div>
-        <div class="orenda-dim">
-          <div class="orenda-dim-label">Profil</div>
-          <div class="orenda-barre-wrap">
-            <div class="orenda-barre-fill" style="width:{{ profile.pourcentage_profil }}%"></div>
-          </div>
-          <div class="orenda-dim-val">{{ profile.pourcentage_profil }}%</div>
-        </div>
-        <div class="orenda-dim">
-          <div class="orenda-dim-label">Garants</div>
-          <div class="orenda-barre-wrap">
-            <div class="orenda-barre-fill" style="width:{{ hud_data.nb_garants|add:0 }}0%"></div>
-          </div>
-          <div class="orenda-dim-val">{{ hud_data.nb_garants }}</div>
-        </div>
-        <div class="orenda-dim">
-          <div class="orenda-dim-label">Questions</div>
-          <div class="orenda-barre-wrap">
-            <div class="orenda-barre-fill" style="width:{{ hud_data.nb_qdj|add:0 }}0%"></div>
-          </div>
-          <div class="orenda-dim-val">{{ hud_data.nb_qdj }}</div>
-        </div>
-      </div>
-      {% if orenda_score < 80 %}
-      <a href="/onboarding/" class="orenda-btn">Améliore ton score →</a>
-      {% endif %}
-    </div>
+    <!-- Anniversaires (22/12/26) : on se reconnaît le jour de la fête de l'autre -->
+    {% if 'anniversaires' not in widgets_caches %}
+      {% include "partials/_anniversaires.html" with carte_classe="tb-widget" %}
     {% endif %}
 
     <!-- Casquettes -->
@@ -1019,18 +929,6 @@ function getCsrf() {
   return document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith('csrftoken='))?.split('=')[1] || '';
 }
 
-/* ── Orenda arc animation ── */
-(function() {
-  const arc = document.querySelector('.orenda-arc-fill');
-  if (!arc) return;
-  const offset = parseFloat(arc.dataset.offset);
-  // Délai pour que le browser ait le temps d'afficher l'état initial (339.3)
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      arc.style.strokeDashoffset = offset;
-    });
-  });
-})();
 
 
 /* ── Question du jour ── */

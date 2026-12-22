@@ -89,7 +89,7 @@ VOUTE_STRUCTURE = ["1-Inbox", "2-Projects", "3-Casquettes", "4-Resources", "5-Ar
 WIDGETS_TOUS = [
     'micro-ouvert', 'qdj', 'babillard', 'sur-la-table',
     'salon-talk', 'voute', 'pionniers', 'agenda',
-    'orenda', 'tout-doux-liste', 'escalier',
+    'anniversaires', 'tout-doux-liste', 'escalier',
     'brief-du-jour', 'debrief-du-soir', 'casquettes', 'habitudes', 'calendrier',
     'parvis', 'offre', 'mes-collaborateurs',
 ]
@@ -379,6 +379,13 @@ def profil(request):
         profile.nom_artiste = prenom
         profile.village = village
         profile.bio_courte = qui_suis_je
+        from .fetes import lire_date_fete
+        fete_saisie = request.POST.get("fete", "").strip()
+        fete = lire_date_fete(fete_saisie)
+        if fete_saisie and fete == (None, None):
+            flash.error(request, "Date de fête non comprise : écris le jour et le mois, ex. 14/03.")
+        else:
+            profile.fete_jour, profile.fete_mois = fete
         if consent_carte_effectif:
             coords = resoudre_coordonnees_village(village)
             profile.lat, profile.lon = coords if coords else (None, None)
@@ -387,7 +394,8 @@ def profil(request):
             profile.lon = None
         if profile.onboarding_etape < 1:
             profile.onboarding_etape = 1
-        champs_maj = ["nom_artiste", "village", "bio_courte", "lat", "lon", "onboarding_etape"]
+        champs_maj = ["nom_artiste", "village", "bio_courte", "lat", "lon", "onboarding_etape",
+                      "fete_jour", "fete_mois"]
         if image_propre is not None:
             try:
                 images.remplacer_image_champ(
@@ -417,6 +425,7 @@ def profil(request):
     mes_contributions = list(
         ReponseQDJ.objects.filter(user=request.user).order_by("-created")[:12]
     )
+    from .fetes import fetes_a_venir, voeux_recus_aujourdhui
     if ui_simplifiee:
         est_accredite = profile.est_autonome()
         nb_vouches = Vouch.objects.filter(cible=request.user).count()
@@ -432,8 +441,8 @@ def profil(request):
             "affichage_identite": identite_village(request.user),
             "prenom_fiche": profile.nom_artiste or request.user.first_name or request.user.username,
             "mes_contributions": mes_contributions,
-            "orenda_score": 0,
-            "orenda_offset": 339.3,
+            "fetes": fetes_a_venir(request.user),
+            "voeux_recus": voeux_recus_aujourdhui(request.user),
         })
 
     pionniers_recents = (
@@ -450,10 +459,6 @@ def profil(request):
     if est_collaborateur:
         # Filtre côté serveur : un collaborateur n'a que ses widgets, quels que soient ses réglages.
         widgets_caches = [w for w in WIDGETS_TOUS if w not in WIDGETS_COLLABORATEUR]
-    orenda = profile.orenda_score()
-    # SVG arc : circumférence du cercle r=54 ≈ 339.3
-    # dashoffset = 339.3 * (1 - score/100) → arc rempli de score%
-    orenda_offset = round(339.3 * (1 - orenda / 100), 1)
     hud_data = profile.hud()
     return render(request, "profil.html", {
         "profile": profile,
@@ -474,9 +479,9 @@ def profil(request):
         "nouvelles_groupe": None if est_collaborateur else nouvelles_groupe(PIONNIER_ROOM),
         "talk_room_lien": f"{NC_BASE}/call/{PIONNIER_ROOM}",
         "widgets_caches": widgets_caches,
-        "orenda_score": orenda,
-        "orenda_offset": orenda_offset,
         "hud_data": hud_data,
+        "fetes": fetes_a_venir(request.user) if 'anniversaires' not in widgets_caches else [],
+        "voeux_recus": voeux_recus_aujourdhui(request.user),
     })
 
 
@@ -851,6 +856,36 @@ def api_unvouch(request, username):
     return JsonResponse({"ok": True, "nb_vouches": nb})
 
 
+@login_required
+@require_http_methods(["POST"])
+def api_fete(request, username):
+    """Écrire un mot de fête (22/12/26). Il s'ouvre le jour de la fête : avant, pas d'avis."""
+    from .fetes import annee_de_la_fete, est_sa_fete
+    from .models import VoeuFete
+    cible = get_object_or_404(User, username=username, is_active=True)
+    if cible == request.user:
+        return JsonResponse({"erreur": "On ne s'écrit pas son propre mot de fête."}, status=400)
+    profil_cible = _profil(cible)
+    if not profil_cible.fete_mois:
+        return JsonResponse({"erreur": "Cette personne garde sa date pour elle."}, status=400)
+    message = request.POST.get("message", "").strip()[:280]
+    if not message:
+        return JsonResponse({"erreur": "Un mot, même court."}, status=400)
+    voeu, cree = VoeuFete.objects.get_or_create(
+        source=request.user, cible=cible, annee=annee_de_la_fete(profil_cible),
+        defaults={"message": message},
+    )
+    if not cree:
+        return JsonResponse({"erreur": "Ton mot est déjà parti."}, status=400)
+    if est_sa_fete(profil_cible):
+        profil_source = _profil(request.user)
+        nom = profil_source.nom_artiste or request.user.first_name or request.user.username
+        Notification.objects.create(
+            user=cible, type=Notification.FETE,
+            texte=f"{nom} t'a écrit un mot de fête.", lien="/profil/#widget-fetes",
+        )
+    return JsonResponse({"ok": True})
+
 def _carte_intro(profil_a, profil_b):
     """Génère une phrase d'accroche entre deux pionniers (v0.1 — règles de profil)."""
     nom_a = profil_a.nom_artiste or profil_a.user.username
@@ -1204,6 +1239,13 @@ def reglages(request):
             profile.specialites = request.POST.get("specialites", "").strip()[:300]
             profile.peut_enseigner = request.POST.get("peut_enseigner", "").strip()[:300]
             profile.je_cherche = request.POST.get("je_cherche", "").strip()[:500]
+            from .fetes import lire_date_fete
+            fete_saisie = request.POST.get("fete", "").strip()
+            fete = lire_date_fete(fete_saisie)
+            if fete_saisie and fete == (None, None):
+                flash.error(request, "Date de fête non comprise : écris le jour et le mois, ex. 14/03.")
+            else:
+                profile.fete_jour, profile.fete_mois = fete
             profile.engagements = _liste_json(request, "engagements", profile.engagements)
             liens = _liste_json(request, "liens", profile.liens)
             profile.liens = [l for l in liens if _lien_sur(l)]
@@ -2607,7 +2649,12 @@ def api_exporter_profil(request):
         },
         "consentements_publication": consentements_export,
         "stats": profile.hud(),
-        "orenda_score": profile.orenda_score(),
+        "fete": ({"jour": profile.fete_jour, "mois": profile.fete_mois}
+                 if profile.fete_mois else None),
+        "mots_de_fete_recus": [
+            {"de": v.source.username, "annee": v.annee, "message": v.message}
+            for v in request.user.voeux_recus.select_related("source")
+        ],
     }
     import json as _json
     response = JsonResponse(data, json_dumps_params={"ensure_ascii": False, "indent": 2})

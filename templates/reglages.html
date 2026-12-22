@@ -264,6 +264,14 @@
       </div>
 
       <div class="form-row">
+        <label class="form-label" for="id_fete">Ma date de fête</label>
+        <input class="form-input" type="text" name="fete" id="id_fete"
+               value="{% if profile.fete_mois %}{{ profile.fete_jour }}/{{ profile.fete_mois }}{% endif %}"
+               placeholder="jour/mois, ex. 14/03" inputmode="numeric" maxlength="5">
+        <span class="form-hint">Le jour et le mois seulement, jamais l'année. Les néovillageois connectés la voient pour te fêter. Laisse vide pour la garder pour toi.</span>
+      </div>
+
+      <div class="form-row">
         <label class="form-label">Engagements récents</label>
         <div id="engagements-liste" class="json-liste"></div>
         <button type="button" class="btn-ajouter" onclick="ajouterEngagement()">+ Ajouter un engagement</button>
@@ -454,10 +462,10 @@
           <span class="widget-toggle-desc">Bouton pour répondre à la question du jour de la communauté.</span>
         </label>
 
-        <label class="widget-toggle {% if 'orenda' not in wc %}active{% endif %}">
-          <input type="checkbox" name="widgets" value="orenda" {% if 'orenda' not in wc %}checked{% endif %}>
-          <span class="widget-toggle-nom">Score Orenda</span>
-          <span class="widget-toggle-desc">Ton score de présence et de confiance dans le réseau.</span>
+        <label class="widget-toggle {% if 'anniversaires' not in wc %}active{% endif %}">
+          <input type="checkbox" name="widgets" value="anniversaires" {% if 'anniversaires' not in wc %}checked{% endif %}>
+          <span class="widget-toggle-nom">Anniversaires</span>
+          <span class="widget-toggle-desc">Les fêtes des deux prochaines semaines, et un mot pour se reconnaître.</span>
         </label>
 
         <label class="widget-toggle {% if 'habitudes' not in wc %}active{% endif %}">
