@@ -393,6 +393,12 @@
               ✦ Résonance
             </button>
             <span class="mur-res-txt" id="res-txt-{{ p.pk }}">{{ entree.texte_resonance }}</span>
+            {% if not entree.est_moi %}
+            <form method="post" action="/mur/{{ p.pk }}/suivre/" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" class="mur-btn mur-btn--soft mur-btn--mini" title="Une fiche de renvoi dans ta voûte, dossier Mur">{% if entree.je_suis %}✓ Suivie{% else %}Suivre{% endif %}</button>
+            </form>
+            {% endif %}
           </div>
 
           {% if entree.est_moi or user.is_superuser %}
@@ -438,6 +444,7 @@
             <input type="text" name="texte" maxlength="600" placeholder="Commenter…" required>
             <button type="submit" class="mur-btn mur-btn--soft mur-btn--mini">↵</button>
           </form>
+          <p class="mur-avis" style="margin:.3rem 0 0;font-size:.72rem;color:var(--ink-soft);">{{ avis_mur }} <a href="/mes-droits/#mur-conversations" style="color:inherit;">En savoir plus</a></p>
         </div>
       </article>
       {% endwith %}

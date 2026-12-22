@@ -335,6 +335,10 @@ class PublicationMur(models.Model):
     cree_le = models.DateTimeField(auto_now_add=True, db_index=True)
     modifie_le = models.DateTimeField(auto_now=True)
 
+    # La conversation vit dans la voûte commune du village (décision de Steve, 22/12/26) ;
+    # la base n'en est que l'index. Vrai tant que la voûte n'a pas reçu la dernière version.
+    voute_en_attente = models.BooleanField(default=True, db_index=True)
+
     class Meta:
         ordering = ["-cree_le"]
         verbose_name = "publication du Mur"
@@ -404,3 +408,32 @@ class ResonanceMur(models.Model):
 
     def __str__(self):
         return f"Résonance {self.auteur.username} → #{self.publication_id}"
+
+
+class SuiviMur(models.Model):
+    """Une personne suit une publication : elle reçoit une fiche de renvoi dans sa voûte.
+
+    L'auteur suit sa publication d'office, et commenter vaut suivre.
+    """
+
+    publication = models.ForeignKey(
+        PublicationMur,
+        on_delete=models.CASCADE,
+        related_name="suivis",
+    )
+    personne = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="suivis_mur",
+    )
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["publication", "personne"], name="unique_suivi_mur_personne"),
+        ]
+        verbose_name = "suivi du Mur"
+        verbose_name_plural = "suivis du Mur"
+
+    def __str__(self):
+        return f"{self.personne.username} suit #{self.publication_id}"

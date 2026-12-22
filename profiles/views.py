@@ -2641,6 +2641,19 @@ def mes_droits(request):
     })
 
 
+def _export_mur(user):
+    from territories import mur_voute
+    from territories.models import PublicationMur
+
+    pubs = (PublicationMur.objects.filter(suivis__personne=user)
+            | PublicationMur.objects.filter(commentaires__auteur=user)
+            | PublicationMur.objects.filter(auteur=user))
+    return [
+        {"publication": p.pk, "titre": p.titre_affiche(), "conversation": mur_voute.conversation(p)}
+        for p in pubs.distinct().select_related("auteur", "auteur__profile").order_by("cree_le")
+    ]
+
+
 @login_required
 def api_exporter_profil(request):
     """Exporte le profil du pionnier en JSON (souveraineté — ses données lui appartiennent)."""
@@ -2688,6 +2701,9 @@ def api_exporter_profil(request):
             {"de": v.source.username, "annee": v.annee, "message": v.message, "epingle": v.epingle}
             for v in request.user.voeux_recus.select_related("source")
         ],
+        # Copie complète des conversations du Mur qu'on suit (décision de Steve, 22/12/26) :
+        # à l'export ou au départ seulement ; le reste du temps, des fiches de renvoi.
+        "mur": _export_mur(request.user),
     }
     import json as _json
     response = JsonResponse(data, json_dumps_params={"ensure_ascii": False, "indent": 2})

@@ -167,6 +167,11 @@ MICRO_OUVERT_FALLBACK_MEDIA = os.environ.get('MICRO_OUVERT_FALLBACK_MEDIA', '0')
 # Copies vers les voûtes (profiles/voute_depots.py) : coupées pendant les tests.
 VOUTES_ACTIVES = 'test' not in _sys.argv
 
+# Voûte commune du village : le compte Nextcloud (sur l'atelier) qui garde les conversations
+# du Mur (décision de Steve, 22/12/26). Vide = les conversations attendent dans la base.
+NC_VOUTE_VILLAGE = os.environ.get('NC_VOUTE_VILLAGE', '')
+ALMANAK_URL = os.environ.get('ALMANAK_URL', 'https://almanak.neovillage.org').rstrip('/')
+
 # Copie des réponses vers la voûte : hors de la requête, sauf pendant les tests.
 VOUTE_EN_ARRIERE_PLAN = 'test' not in _sys.argv
 

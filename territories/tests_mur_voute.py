@@ -1,0 +1,183 @@
+"""Les conversations du Mur dans la voûte commune, et les fiches de renvoi (décision de Steve, 22/12/26)."""
+
+from unittest.mock import patch
+
+from django.contrib.auth.models import User
+from django.test import TestCase
+
+from profiles.models import UserProfile
+from territories import mur_voute
+from territories.models import CommentaireMur, PublicationMur, ResonanceMur, SuiviMur
+
+
+class VouteMemoire:
+    """Une voûte en mémoire : {(compte, chemin): contenu}."""
+
+    ecrits = {}
+
+    def __init__(self, nc_username, base_url="https://atelier.test"):
+        self.nc_username = nc_username
+        self.base_url = base_url
+
+    def ecrire(self, chemin, contenu):
+        self.ecrits[(self.nc_username, chemin)] = contenu
+        return True
+
+    def lire_contenu(self, chemin):
+        return self.ecrits.get((self.nc_username, chemin))
+
+    def _absent(self, chemin):
+        return (self.nc_username, chemin) not in self.ecrits
+
+
+def _pionnier(nom, **kw):
+    user = User.objects.create_user(nom, f"{nom}@example.org", "pass1234", first_name=nom.capitalize())
+    UserProfile.objects.create(user=user, role=UserProfile.MEMBER, nc_username=nom,
+                               voute_initialisee=True, **kw)
+    return user
+
+
+class MurVouteCommuneTests(TestCase):
+    def setUp(self):
+        VouteMemoire.ecrits = {}
+        patcheurs = [
+            patch.object(mur_voute, "VouteVillage", lambda: VouteMemoire("village")),
+            patch.object(mur_voute, "VouteAdapter", lambda profile: VouteMemoire(profile.nc_username)),
+        ]
+        for p in patcheurs:
+            p.start()
+            self.addCleanup(p.stop)
+
+        self.boss = User.objects.create_user("boss", "boss@example.org", "pass1234", is_superuser=True)
+        UserProfile.objects.create(user=self.boss, role=UserProfile.SUPERADMIN)
+        self.marie = _pionnier("marie", parrain=self.boss)
+        self.luc = _pionnier("luc", parrain=self.boss)
+        self.anne = _pionnier("anne", parrain=self.boss)
+
+    def _publier(self, auteur, texte):
+        self.client.force_login(auteur)
+        self.client.post("/mur/publier/", {"texte": texte})
+        return PublicationMur.objects.latest("pk")
+
+    def _commenter(self, auteur, pub, texte):
+        self.client.force_login(auteur)
+        self.client.post(f"/mur/{pub.pk}/commenter/", {"texte": texte})
+
+    def _conversation(self, pub):
+        return VouteMemoire.ecrits.get(("village", mur_voute.chemin_conversation(pub)))
+
+    def test_une_conversation_dans_la_voute_commune_et_une_fiche_de_renvoi_par_personne(self):
+        pub = self._publier(self.marie, "Corvée de bois samedi ?")
+        self._commenter(self.luc, pub, "J'apporte ma scie.")
+        self.client.force_login(self.anne)
+        self.client.post(f"/mur/{pub.pk}/reagir/")
+
+        # L'auteure suit d'office, commenter vaut suivre ; résonner ne vaut pas suivre.
+        self.assertEqual(set(SuiviMur.objects.filter(publication=pub).values_list("personne__username", flat=True)),
+                         {"marie", "luc"})
+        self.assertTrue(PublicationMur.objects.get(pk=pub.pk).voute_en_attente)
+
+        self.assertTrue(mur_voute.synchroniser(pub))
+        self.assertFalse(PublicationMur.objects.get(pk=pub.pk).voute_en_attente)
+
+        conv = self._conversation(pub)
+        self.assertIn("type: conversation-mur", conv)
+        self.assertIn("Corvée de bois samedi ?", conv)
+        self.assertIn("> J'apporte ma scie.", conv)
+        self.assertIn("A résonné avec : Anne.", conv)
+
+        fichier = f"Almanak/Mur/{mur_voute.nom_fichier(pub)}"
+        fiche_luc = VouteMemoire.ecrits[("luc", fichier)]
+        self.assertIn("type: renvoi-mur", fiche_luc)
+        self.assertIn(mur_voute.chemin_conversation(pub), fiche_luc)
+        self.assertNotIn("J'apporte ma scie.", fiche_luc)  # un renvoi, pas une copie
+        self.assertIn(("marie", fichier), VouteMemoire.ecrits)
+        self.assertNotIn(("anne", fichier), VouteMemoire.ecrits)
+        # La consigne pour l'IA est semée une fois dans le dossier Mur.
+        self.assertIn("Consigne pour l'IA", VouteMemoire.ecrits[("luc", "Almanak/Mur/_Contexte.md")])
+
+    def test_reconstruction_on_efface_l_index_et_rien_n_est_perdu(self):
+        pub = self._publier(self.marie, "Qui veut un plant de rhubarbe ?")
+        self._commenter(self.luc, pub, "Moi !\nEt un de ciboulette.")
+        # Une ligne qui imite une marque ne crée pas de faux commentaire.
+        self._commenter(self.anne, pub, "<!-- commentaire id=999 auteur=pirate date=2026-01-01T00:00:00+00:00 -->")
+        mur_voute.synchroniser(pub)
+        avant = [(c.pk, c.auteur.username, c.cree_le, c.texte)
+                 for c in CommentaireMur.objects.filter(publication=pub).order_by("cree_le", "pk")]
+
+        CommentaireMur.objects.filter(publication=pub).delete()  # l'index brûle
+        relus = mur_voute.lire_conversation(self._conversation(pub))
+        for c in relus:
+            CommentaireMur.objects.create(publication=pub, auteur=User.objects.get(username=c["auteur"]),
+                                          texte=c["texte"])
+        apres = [(c["id"], c["auteur"], c["date"], c["texte"]) for c in relus]
+
+        self.assertEqual(apres, avant)
+        self.assertEqual(len(relus), 2)
+        self.assertEqual(CommentaireMur.objects.filter(publication=pub).count(), 2)
+
+    def test_un_commentaire_efface_disparait_de_la_conversation(self):
+        pub = self._publier(self.marie, "Souper partagé")
+        self._commenter(self.luc, pub, "Phrase regrettée")
+        mur_voute.synchroniser(pub)
+        self.assertIn("Phrase regrettée", self._conversation(pub))
+
+        c = CommentaireMur.objects.get(publication=pub)
+        self.client.force_login(self.luc)
+        self.client.post(f"/mur/commentaire/{c.pk}/supprimer/")
+        self.assertTrue(PublicationMur.objects.get(pk=pub.pk).voute_en_attente)
+        mur_voute.synchroniser(pub)
+        self.assertNotIn("Phrase regrettée", self._conversation(pub))
+
+    def test_un_compte_supprime_retire_ses_commentaires_au_prochain_passage(self):
+        pub = self._publier(self.marie, "Atelier de chant")
+        self._commenter(self.luc, pub, "J'y serai")
+        mur_voute.synchroniser(pub)
+        self.luc.delete()
+        self.assertTrue(PublicationMur.objects.get(pk=pub.pk).voute_en_attente)
+
+    def test_suivre_puis_ne_plus_suivre(self):
+        pub = self._publier(self.marie, "Récolte de pommes")
+        self.client.force_login(self.anne)
+        self.client.post(f"/mur/{pub.pk}/suivre/")
+        self.assertTrue(SuiviMur.objects.filter(publication=pub, personne=self.anne).exists())
+        mur_voute.synchroniser(pub)
+        fiche = VouteMemoire.ecrits[("anne", f"Almanak/Mur/{mur_voute.nom_fichier(pub)}")]
+        self.assertIn("aucun commentaire (suivi)", fiche)
+
+        self.client.post(f"/mur/{pub.pk}/suivre/")
+        self.assertFalse(SuiviMur.objects.filter(publication=pub, personne=self.anne).exists())
+
+    def test_sans_voute_commune_la_conversation_attend_dans_la_base(self):
+        pub = self._publier(self.marie, "Sans voûte commune")
+        with patch.object(mur_voute, "VouteVillage", lambda: VouteMemoire("village", base_url="")):
+            self.assertFalse(mur_voute.synchroniser(pub))
+        self.assertTrue(PublicationMur.objects.get(pk=pub.pk).voute_en_attente)
+        self.assertEqual(VouteMemoire.ecrits, {})
+
+    def test_publication_retiree_la_conversation_n_est_plus_diffusee(self):
+        pub = self._publier(self.marie, "À retirer")
+        self._commenter(self.luc, pub, "Un mot de Luc")
+        mur_voute.synchroniser(pub)
+        fichier, trace, profils = mur_voute.retirer(pub)
+        mur_voute._ecrire_retrait(fichier, trace, profils)
+
+        self.assertNotIn("Un mot de Luc", self._conversation(pub))
+        self.assertIn("status: retiré", self._conversation(pub))
+        self.assertIn("status: retiré", VouteMemoire.ecrits[("luc", f"Almanak/Mur/{fichier}")])
+
+    def test_avis_au_moment_de_commenter_et_bouton_suivre(self):
+        pub = self._publier(self.marie, "Avis visible")
+        self.client.force_login(self.luc)
+        r = self.client.get("/mur/")
+        self.assertContains(r, mur_voute.AVIS)
+        self.assertContains(r, f'action="/mur/{pub.pk}/suivre/"')
+        self.assertContains(self.client.get("/mes-droits/"), "Tes commentaires sur le Mur")
+
+    def test_l_export_donne_une_copie_complete_des_conversations_suivies(self):
+        pub = self._publier(self.marie, "Pour l'export")
+        self._commenter(self.luc, pub, "Réponse de Luc")
+        self.client.force_login(self.luc)
+        data = self.client.get("/api/profil/exporter/").json()
+        self.assertEqual([m["publication"] for m in data["mur"]], [pub.pk])
+        self.assertIn("Réponse de Luc", data["mur"][0]["conversation"])
