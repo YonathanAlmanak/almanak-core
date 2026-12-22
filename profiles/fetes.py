@@ -116,3 +116,48 @@ def annee_de_la_fete(profile, aujourd_hui=None):
     if 0 <= (aujourd_hui - cette_annee).days <= 7:
         return aujourd_hui.year
     return prochaine_fete(profile.fete_jour, profile.fete_mois, aujourd_hui).year
+
+
+def voeu_ouvert(voeu, aujourd_hui=None):
+    """Un mot s'ouvre le jour de la fête de l'année où il a été écrit."""
+    aujourd_hui = aujourd_hui or timezone.localdate()
+    if voeu.annee != aujourd_hui.year:
+        return voeu.annee < aujourd_hui.year
+    profile = getattr(voeu.cible, "profile", None)
+    if profile is None or not profile.fete_mois:
+        return True
+    return _fete_dans_annee(profile.fete_jour, profile.fete_mois, voeu.annee) <= aujourd_hui
+
+
+def voeux_ouverts(user, aujourd_hui=None):
+    """Le carnet : les mots déjà ouverts, du plus récent au plus ancien."""
+    from .models import VoeuFete
+    voeux = (VoeuFete.objects.filter(cible=user)
+             .select_related("cible__profile", "source__profile")
+             .order_by("-annee", "-created"))
+    return [v for v in voeux if voeu_ouvert(v, aujourd_hui)]
+
+
+def appliquer_saisie_fete(request, profile):
+    """Date de fête + case « rendre ma fête publique » (fiche et réglages).
+    Retourne un message d'erreur si la date n'est pas comprise, sinon None."""
+    saisie = request.POST.get("fete", "").strip()
+    jour, mois = lire_date_fete(saisie)
+    if saisie and mois is None:
+        return "Date de fête non comprise : écris le jour et le mois, ex. 14/03."
+    profile.fete_jour, profile.fete_mois = jour, mois
+    profile.fete_publique = bool(mois) and request.POST.get("fete_publique") == "1"
+    return None
+
+
+def fetes_publiques_du_jour(aujourd_hui=None):
+    """Q818 : les personnes qui fêtent aujourd'hui et l'ont rendu public (neovillage.org)."""
+    from .models import JetonActivationProfil, UserProfile
+    aujourd_hui = aujourd_hui or timezone.localdate()
+    en_attente = JetonActivationProfil.objects.filter(utilise_le__isnull=True).values("user_id")
+    profils = (UserProfile.objects
+               .filter(fete_publique=True, fete_mois__isnull=False, user__is_active=True)
+               .exclude(user_id__in=en_attente)
+               .select_related("user"))
+    return sorted((p for p in profils if est_sa_fete(p, aujourd_hui)),
+                  key=lambda p: (p.nom_artiste or p.user.first_name or p.user.username).lower())

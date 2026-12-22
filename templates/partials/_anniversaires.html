@@ -18,6 +18,8 @@ et par _mon_almanak_simplifie.html (carte). Variable : carte_classe.{% endcommen
   .fete-envoyer { margin-top: .35rem; padding: .3rem .8rem; background: #fbf1dc; color: #7a5c1e; border: 1px solid #e8d5a3; border-radius: 6px; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; }
   .fete-parti { font-size: .78rem; color: var(--ink-soft); margin-top: .25rem; }
   .fete-ajouter { display: inline-block; margin-top: .6rem; font-size: .78rem; color: #7a5c1e; }
+  .fete-epingler { display: inline-block; margin-left: .3rem; padding: 0; background: none; border: none; font: inherit; font-size: .72rem; color: #7a5c1e; text-decoration: underline; cursor: pointer; }
+  .fete-note { font-size: .72rem; color: var(--ink-soft); margin: .25rem 0 0; }
 </style>
     <section class="{{ carte_classe }}" id="widget-fetes" aria-labelledby="titre-fetes">
       <h2 id="titre-fetes">Anniversaires</h2>
@@ -25,7 +27,8 @@ et par _mon_almanak_simplifie.html (carte). Variable : carte_classe.{% endcommen
       <div class="fete-moi">
         <strong>Bonne fête, {{ prenom_fiche }}&nbsp;!</strong>
         {% for v in voeux_recus %}
-          <p class="fete-mot">{{ v.message }} <em>— {{ v.source.profile.nom_artiste|default:v.source.first_name|default:v.source.username }}</em></p>
+          <p class="fete-mot">{{ v.message }} <em>— {{ v.source.profile.nom_artiste|default:v.source.first_name|default:v.source.username }}</em>
+            <button type="button" class="fete-epingler" data-mot="{{ v.pk }}" data-epingle="{{ v.epingle|yesno:'1,0' }}">{% if v.epingle %}📌 Sur mon Portrait{% else %}Épingler sur mon Portrait{% endif %}</button></p>
         {% empty %}
           <p class="fete-mot">Le village le sait. Les mots arrivent ici au fil de la journée.</p>
         {% endfor %}
@@ -45,6 +48,7 @@ et par _mon_almanak_simplifie.html (carte). Variable : carte_classe.{% endcommen
             <form class="fete-form" data-username="{{ f.user.username }}">
               <textarea name="message" rows="2" maxlength="280" required
                         placeholder="Ce que je reconnais chez toi…"></textarea>
+              <p class="fete-note">Il s'ouvre le jour de sa fête. Elle pourra l'épingler sur son Portrait.</p>
               <button type="submit" class="fete-envoyer">Envoyer</button>
             </form>
           </details>
@@ -86,3 +90,4 @@ et par _mon_almanak_simplifie.html (carte). Variable : carte_classe.{% endcommen
   });
 })();
 </script>
+{% include "partials/_fete_epingler_js.html" %}

@@ -1,0 +1,31 @@
+{% comment %}Q817 (22/12/26) — épingler un mot de fête reçu sur son Portrait.
+Bouton : <button class="fete-epingler" data-mot="ID" data-epingle="0|1">.{% endcomment %}
+<script>
+(function () {
+  if (window.__feteEpingler) return;
+  window.__feteEpingler = true;
+  function csrf() {
+    return document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith('csrftoken='))?.split('=')[1] || '';
+  }
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('.fete-epingler');
+    if (!b) return;
+    e.preventDefault();
+    const corps = new FormData();
+    corps.append('epingle', b.dataset.epingle === '1' ? '0' : '1');
+    b.disabled = true;
+    try {
+      const r = await fetch(`/api/fete/mot/${b.dataset.mot}/epingler/`, {
+        method: 'POST', headers: {'X-CSRFToken': csrf()}, body: corps,
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.erreur || 'Erreur');
+      b.dataset.epingle = d.epingle ? '1' : '0';
+      b.textContent = d.epingle ? '📌 Sur mon Portrait' : 'Épingler sur mon Portrait';
+    } catch (err) {
+      b.textContent = 'Réessayer';
+    }
+    b.disabled = false;
+  });
+})();
+</script>

@@ -379,13 +379,10 @@ def profil(request):
         profile.nom_artiste = prenom
         profile.village = village
         profile.bio_courte = qui_suis_je
-        from .fetes import lire_date_fete
-        fete_saisie = request.POST.get("fete", "").strip()
-        fete = lire_date_fete(fete_saisie)
-        if fete_saisie and fete == (None, None):
-            flash.error(request, "Date de fête non comprise : écris le jour et le mois, ex. 14/03.")
-        else:
-            profile.fete_jour, profile.fete_mois = fete
+        from .fetes import appliquer_saisie_fete
+        erreur_fete = appliquer_saisie_fete(request, profile)
+        if erreur_fete:
+            flash.error(request, erreur_fete)
         if consent_carte_effectif:
             coords = resoudre_coordonnees_village(village)
             profile.lat, profile.lon = coords if coords else (None, None)
@@ -395,7 +392,7 @@ def profil(request):
         if profile.onboarding_etape < 1:
             profile.onboarding_etape = 1
         champs_maj = ["nom_artiste", "village", "bio_courte", "lat", "lon", "onboarding_etape",
-                      "fete_jour", "fete_mois"]
+                      "fete_jour", "fete_mois", "fete_publique"]
         if image_propre is not None:
             try:
                 images.remplacer_image_champ(
@@ -590,6 +587,10 @@ def profil_public(request, username):
         cible=pionnier
     ).exclude(message="").select_related("source__profile")[:5]
     nb_vouches = Vouch.objects.filter(cible=pionnier).count()
+    # Mots de fête épinglés par la personne elle-même (Q817)
+    from .models import VoeuFete
+    mots_de_fete = (VoeuFete.objects.filter(cible=pionnier, epingle=True, source__is_active=True)
+                    .select_related("source__profile").order_by("-annee", "-created")[:6])
     j_ai_vouche = (
         request.user.is_authenticated
         and not est_moi
@@ -685,6 +686,7 @@ def profil_public(request, username):
         "meme_village": meme_village,
         "vouches": vouches,
         "vouches_avec_message": vouches_avec_message,
+        "mots_de_fete": mots_de_fete,
         "nb_vouches": nb_vouches,
         "j_ai_vouche": j_ai_vouche,
         "reponses_qdj": reponses_qdj,
@@ -885,6 +887,37 @@ def api_fete(request, username):
             texte=f"{nom} t'a écrit un mot de fête.", lien="/profil/#widget-fetes",
         )
     return JsonResponse({"ok": True})
+
+@login_required
+@require_http_methods(["POST"])
+def api_fete_epingler(request, pk):
+    """Q817 : épingler (ou retirer) un mot de fête reçu sur son Portrait. Seulement un mot ouvert."""
+    from .fetes import voeu_ouvert
+    from .models import VoeuFete
+    voeu = get_object_or_404(VoeuFete.objects.select_related("cible__profile"), pk=pk, cible=request.user)
+    if not voeu_ouvert(voeu):
+        return JsonResponse({"erreur": "Ce mot s'ouvre le jour de ta fête."}, status=400)
+    voeu.epingle = request.POST.get("epingle") == "1"
+    voeu.save(update_fields=["epingle"])
+    return JsonResponse({"ok": True, "epingle": voeu.epingle})
+
+
+@require_http_methods(["GET"])
+def api_fetes_du_jour(request):
+    """Q818 : « On fête aujourd'hui… » pour neovillage.org. Prénom et village seulement,
+    et seulement pour qui a coché « rendre ma fête publique »."""
+    from .fetes import fetes_publiques_du_jour
+    fetes = [{
+        "prenom": p.nom_artiste or p.user.first_name or p.user.username,
+        "village": p.village or "",
+        "portrait": request.build_absolute_uri(f"/p/{p.user.username}/"),
+        "ecrire": request.build_absolute_uri("/profil/#widget-fetes"),
+    } for p in fetes_publiques_du_jour()]
+    reponse = JsonResponse({"fetes": fetes})
+    reponse["Access-Control-Allow-Origin"] = "*"
+    reponse["Cache-Control"] = "public, max-age=600"
+    return reponse
+
 
 def _carte_intro(profil_a, profil_b):
     """Génère une phrase d'accroche entre deux pionniers (v0.1 — règles de profil)."""
@@ -1239,13 +1272,10 @@ def reglages(request):
             profile.specialites = request.POST.get("specialites", "").strip()[:300]
             profile.peut_enseigner = request.POST.get("peut_enseigner", "").strip()[:300]
             profile.je_cherche = request.POST.get("je_cherche", "").strip()[:500]
-            from .fetes import lire_date_fete
-            fete_saisie = request.POST.get("fete", "").strip()
-            fete = lire_date_fete(fete_saisie)
-            if fete_saisie and fete == (None, None):
-                flash.error(request, "Date de fête non comprise : écris le jour et le mois, ex. 14/03.")
-            else:
-                profile.fete_jour, profile.fete_mois = fete
+            from .fetes import appliquer_saisie_fete
+            erreur_fete = appliquer_saisie_fete(request, profile)
+            if erreur_fete:
+                flash.error(request, erreur_fete)
             profile.engagements = _liste_json(request, "engagements", profile.engagements)
             liens = _liste_json(request, "liens", profile.liens)
             profile.liens = [l for l in liens if _lien_sur(l)]
@@ -1276,12 +1306,14 @@ def reglages(request):
 
     widgets_caches_liste = [w.strip() for w in profile.widgets_caches.split(',') if w.strip()]
 
+    from .fetes import voeux_ouverts
     return render(request, "reglages.html", {
         "profile": profile,
         "engagements_json": json.dumps(profile.engagements or [], ensure_ascii=False),
         "liens_json": json.dumps(profile.liens or [], ensure_ascii=False),
         "section_active": section_active,
         "widgets_caches": widgets_caches_liste,
+        "voeux_ouverts": voeux_ouverts(request.user),
     })
 
 
@@ -2649,10 +2681,11 @@ def api_exporter_profil(request):
         },
         "consentements_publication": consentements_export,
         "stats": profile.hud(),
-        "fete": ({"jour": profile.fete_jour, "mois": profile.fete_mois}
+        "fete": ({"jour": profile.fete_jour, "mois": profile.fete_mois,
+                  "publique": profile.fete_publique}
                  if profile.fete_mois else None),
         "mots_de_fete_recus": [
-            {"de": v.source.username, "annee": v.annee, "message": v.message}
+            {"de": v.source.username, "annee": v.annee, "message": v.message, "epingle": v.epingle}
             for v in request.user.voeux_recus.select_related("source")
         ],
     }

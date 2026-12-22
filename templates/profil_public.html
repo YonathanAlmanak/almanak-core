@@ -883,7 +883,7 @@
       {% endif %}
 
       <!-- Ornement -->
-      {% if vouches_avec_message or reponses_qdj %}
+      {% if vouches_avec_message or reponses_qdj or mots_de_fete %}
       <div class="portrait-ornement">
         <svg width="18" height="18" viewBox="35 55 30 30" fill="none">
           <circle stroke="#E1A43B" stroke-width="3.96" cx="50" cy="70.5" r="9.75"/>
@@ -907,6 +907,29 @@
               {% endif %}
               <a href="/p/{{ v.source.username }}/" style="color:inherit;text-decoration:none;font-weight:600;">{{ v.source.profile.nom_artiste|default:v.source.first_name|default:v.source.username }}</a>
               {% if v.source.profile.village %}· {{ v.source.profile.village }}{% endif %}
+            </div>
+          </blockquote>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- H bis. Mots de fête épinglés par la personne (Q817) -->
+      {% if mots_de_fete %}
+      <div class="portrait-section">
+        <span class="portrait-section-label">Mots de fête</span>
+        <div class="temoignage-liste">
+          {% for v in mots_de_fete %}
+          <blockquote class="temoignage-bloc">
+            <p class="temoignage-texte">« {{ v.message }} »</p>
+            <div class="temoignage-auteur">
+              {% if v.source.profile.photo %}
+                <img src="{{ v.source.profile.photo.url }}" alt="">
+              {% else %}
+                <div class="temoignage-auteur-defaut">{{ v.source.profile.nom_artiste|default:v.source.first_name|default:v.source.username|first|upper }}</div>
+              {% endif %}
+              <a href="/p/{{ v.source.username }}/" style="color:inherit;text-decoration:none;font-weight:600;">{{ v.source.profile.nom_artiste|default:v.source.first_name|default:v.source.username }}</a>
+              · fête {{ v.annee }}
             </div>
           </blockquote>
           {% endfor %}
