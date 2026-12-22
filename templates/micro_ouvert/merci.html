@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Passe le micro — Micro Ouvert · NeoVillage{% endblock %}
+
+{% block extra_head %}
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&display=swap" rel="stylesheet">
+<style>
+.mm { --serif: "Fraunces", Georgia, serif; max-width: 560px; margin: 0 auto; text-align: center; }
+.mm [hidden] { display: none !important; }
+.mm :focus-visible { outline: 3px solid var(--logo-or); outline-offset: 3px; }
+.mm-micro { width: 72px; height: 72px; margin: .6rem auto 0; border-radius: 50%; display: grid; place-items: center; background: #e8a948; font-size: 34px; }
+.mm h1 { margin: .8rem 0 .3rem; font: 400 clamp(1.9rem, 7vw, 2.5rem)/1.08 var(--serif); letter-spacing: -.015em; }
+.mm-sous { margin: 0 auto; max-width: 40ch; color: var(--ink-soft); font-size: 1.02rem; line-height: 1.5; }
+.mm-carte { position: relative; overflow: hidden; margin: 1.4rem 0 0; padding: 1.4rem 1.3rem; border-radius: 14px; background: var(--fond); text-align: left; }
+.mm-carte small { display: block; margin-bottom: .4rem; font-weight: 700; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; opacity: .85; }
+.mm-carte p { position: relative; margin: 0; font: italic 400 1.35rem/1.2 var(--serif); }
+.mm-relais { margin: 1.6rem 0 0; }
+.mm-cercles { display: flex; justify-content: center; gap: 10px; margin: 0 0 .7rem; }
+.mm-cercles span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #b0643f; transition: background .3s, transform .3s; }
+.mm-cercles span.plein { background: #e8a948; border-color: #e8a948; transform: scale(1.15); }
+.mm-consigne { margin: 0 0 .9rem; font-weight: 600; }
+.mm-passer { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 62px; border: 0; border-radius: 999px; background: #e8a948; color: #1a120c; font: 700 1.15rem/1 "Work Sans", system-ui, sans-serif; cursor: pointer; box-shadow: 0 10px 26px rgba(232,169,72,.35); }
+.mm-passer:hover { filter: brightness(1.05); transform: translateY(-1px); }
+.mm-fait { margin: .7rem 0 0; min-height: 1.4em; color: var(--accent); font-weight: 600; }
+.mm-suite { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem 1.4rem; margin: 1.8rem 0 0; }
+.mm-suite a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .mm-cercles span, .mm-passer { transition: none; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mm">
+  <div class="mm-micro" aria-hidden="true">🎙</div>
+  <h1>Ta voix est au village, {{ prenom }}.</h1>
+  {% if reponse and reponse.en_attente_confirmation %}
+  <p class="mm-sous">Elle paraîtra dès que tu auras entré le code reçu par courriel.</p>
+  {% else %}
+  <p class="mm-sous">Merci. Maintenant, le plus beau geste du Micro Ouvert : passe le micro à quelqu’un qui a quelque chose à dire.</p>
+  {% endif %}
+
+  <div class="mm-carte" style="{{ question.affiche }}">
+    <small>La question que tu passes</small>
+    <p>« {{ question.texte }} »</p>
+  </div>
+
+  <div class="mm-relais" id="mm-relais" data-lien="{{ lien_relais }}" data-message="{{ message_relais }}">
+    <div class="mm-cercles" aria-hidden="true"><span></span><span></span><span></span></div>
+    <p class="mm-consigne" id="mm-consigne">Passe-le à 3 personnes : un voisin, une amie, quelqu’un que tu admires.</p>
+    <button type="button" class="mm-passer" id="mm-passer">Passe le micro <span aria-hidden="true">↗</span></button>
+    <p class="mm-fait" id="mm-fait" role="status" aria-live="polite"></p>
+  </div>
+
+  <div class="mm-suite">
+    {% if nouveau %}<a href="/accueil-alma/">Faire connaissance avec Alma →</a>{% endif %}
+    <a href="/questions/?q={{ question.id }}">Écouter les autres voix</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var boite = document.getElementById('mm-relais');
+  var lien = boite.dataset.lien, message = boite.dataset.message;
+  var cercles = boite.querySelectorAll('.mm-cercles span');
+  var fait = document.getElementById('mm-fait'), consigne = document.getElementById('mm-consigne');
+  var n = 0;
+  var MOTS = ['', 'Un relais de passé ✦ Encore deux ?', 'Deux relais ✦ Un dernier ?', 'Trois relais ✦ Le micro voyage de village en village.'];
+  function compter() {
+    if (n < 3) { n += 1; cercles[n - 1].classList.add('plein'); }
+    fait.textContent = MOTS[n];
+    if (n >= 3) consigne.textContent = 'Tu peux continuer : chaque relais ouvre le micro à un village de plus.';
+  }
+  function copier() {
+    var tout = message + '\n' + lien;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(tout).then(function () {
+        compter(); fait.textContent = 'Message et lien copiés : colle-les à la personne choisie. ' + MOTS[n];
+      }, function () { window.prompt('Copie ce message :', tout); compter(); });
+    }
+    window.prompt('Copie ce message :', tout); compter();
+  }
+  document.getElementById('mm-passer').addEventListener('click', function () {
+    if (navigator.share) {
+      navigator.share({ title: 'Micro Ouvert Intervillage', text: message, url: lien })
+        .then(compter, function (e) { if (!e || e.name !== 'AbortError') copier(); });
+    } else {
+      copier();
+    }
+  });
+})();
+</script>
+{% endblock %}

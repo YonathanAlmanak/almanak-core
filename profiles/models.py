@@ -242,6 +242,9 @@ class ReponseQDJ(models.Model):
     video = ChampMediaPrive(upload_to='qdj/videos/', storage=stockage_micro_ouvert, blank=True)
     thumbnail = ChampImagePrivee(upload_to='qdj/thumbnails/', storage=stockage_micro_ouvert, blank=True)
     publie = models.BooleanField(default=True)
+    # Réponse déposée sans être connecté avec le courriel d'un compte existant : cachée tant que
+    # le code reçu par courriel n'a pas prouvé que c'est bien la personne (répondre d'abord, Q808).
+    en_attente_confirmation = models.BooleanField(default=False)
     # Consentements Micro Ouvert — deux niveaux distincts
     consent_profil = models.BooleanField(default=True)   # visible du public : Portrait, Questions, Micro ouvert
     consent_accueil = models.BooleanField(default=False)  # visible sur l'accueil Néovillage

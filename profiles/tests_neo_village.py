@@ -848,7 +848,7 @@ class ExperienceVideoExclusiveTest(TestCase):
             "consent_profil": "1",
             "video": vid,
         })
-        self.assertRedirects(r_ok, "/questions/", fetch_redirect_response=False)
+        self.assertRedirects(r_ok, "/questions/merci/?q=medaille", fetch_redirect_response=False)
         rep_vid = ReponseQDJ.objects.get(user=self.membre, question_id="medaille")
         self.assertTrue(bool(rep_vid.video))
         self.assertEqual(rep_vid.type_reponse(), "video")
@@ -909,7 +909,7 @@ class ExperienceVideoExclusiveTest(TestCase):
                 "consent_profil": "1",
                 "video": SimpleUploadedFile("micro-ouvert.mp4", fmp4_path.read_bytes(), content_type="video/mp4"),
             })
-            self.assertRedirects(r_fmp4, "/questions/", fetch_redirect_response=False)
+            self.assertRedirects(r_fmp4, "/questions/merci/?q=ici", fetch_redirect_response=False)
             rep_fmp4 = ReponseQDJ.objects.get(user=self.membre, question_id="ici")
             r_play1 = self.client.get(rep_fmp4.video.url, HTTP_RANGE="bytes=0-255")
             self.assertEqual(r_play1.status_code, 206)
@@ -935,7 +935,7 @@ class ExperienceVideoExclusiveTest(TestCase):
                     "consent_profil": "1",
                     "video": SimpleUploadedFile("trim.MOV", hevc_mov.read_bytes(), content_type="video/quicktime"),
                 })
-                self.assertRedirects(r_hevc, "/questions/", fetch_redirect_response=False)
+                self.assertRedirects(r_hevc, "/questions/merci/?q=projet", fetch_redirect_response=False)
                 rep_hevc = ReponseQDJ.objects.get(user=self.membre, question_id="projet")
                 self.assertTrue(rep_hevc.video.name.endswith(".mp4"))
                 chemin_out = Path(MICRO_TMP) / rep_hevc.video.name
