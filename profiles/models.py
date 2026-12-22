@@ -47,6 +47,10 @@ class UserProfile(models.Model):
     experience = models.TextField(blank=True)
     relations_cherchees = models.TextField(blank=True)
     offre_culturelle = models.TextField(blank=True)
+    # Date de fête (22/12/26) : le jour et le mois seulement, jamais l'année.
+    # Vide = gardée pour soi ; remplie = visible des membres connectés (widget Anniversaires).
+    fete_jour = models.PositiveSmallIntegerField(null=True, blank=True)
+    fete_mois = models.PositiveSmallIntegerField(null=True, blank=True)
 
     # Suivi de l'onboarding : 0 = pas commencé, 1–8 = étape courante, 9 = terminé
     onboarding_etape = models.PositiveSmallIntegerField(default=0)
@@ -104,7 +108,6 @@ class UserProfile(models.Model):
 
     def hud(self, public=False):
         """Indicateurs de présence réelle pour le HUD du profil public.
-        L'Orenda est retiré : son algorithme n'est pas finalisé (widget admin seulement).
         public=True : ni conversations privées, ni réponses gardées pour soi."""
         from profiles.models import Vouch, ReponseQDJ, Conversation
         from django.db.models import Q
@@ -132,14 +135,6 @@ class UserProfile(models.Model):
 
     def specialites_liste(self):
         return [t.strip() for t in self.specialites.split(',') if t.strip()]
-
-    def orenda_score(self):
-        """Score de confiance v0.1 : présence (20) + profil (30) + vouches reçus (50)."""
-        from profiles.models import Vouch
-        nb_vouches = Vouch.objects.filter(cible=self.user).count()
-        pts_vouches = min(nb_vouches * 8, 50)
-        pts_profil = int(self.pourcentage_profil() * 0.30)
-        return 20 + pts_profil + pts_vouches
 
     def is_admin(self):
         return self.role in (self.ADMIN, self.SUPERADMIN)
@@ -293,10 +288,12 @@ class Notification(models.Model):
     NOUVEAU_PIONNIER = 'nouveau_pionnier'
     BABILLARD = 'babillard'
     MESSAGE = 'message'
+    FETE = 'fete'
     TYPE_CHOICES = [
         (NOUVEAU_PIONNIER, 'Nouveau pionnier'),
         (BABILLARD, 'Babillard'),
         (MESSAGE, 'Message direct'),
+        (FETE, 'Mot de fête'),
     ]
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notifications')
@@ -371,6 +368,24 @@ class Vouch(models.Model):
 
     def __str__(self):
         return f"{self.source.username} → {self.cible.username}"
+
+
+class VoeuFete(models.Model):
+    """Un mot de fête (22/12/26) : le jour de son anniversaire, on nomme ce qu'on reconnaît
+    chez l'autre. Remplace l'Orenda Score : la confiance est un fil entre deux personnes,
+    pas une note. Un seul mot par personne et par année."""
+    source = models.ForeignKey(User, on_delete=models.CASCADE, related_name='voeux_donnes')
+    cible = models.ForeignKey(User, on_delete=models.CASCADE, related_name='voeux_recus')
+    annee = models.PositiveSmallIntegerField()
+    message = models.CharField(max_length=280)
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = ('source', 'cible', 'annee')
+        ordering = ['created']
+
+    def __str__(self):
+        return f"{self.source.username} → {self.cible.username} ({self.annee})"
 
 
 class ResonanceMicroOuvert(models.Model):

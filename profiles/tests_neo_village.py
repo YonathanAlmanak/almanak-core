@@ -388,7 +388,7 @@ class InterfaceSimplifieeEtIsolationTest(TestCase):
         self.assertContains(r_profil, "Qui suis-je?")
         self.assertContains(r_profil, "Mes contributions")
         for retire_profil in (
-            "Mon offre", "Score Orenda", "hero-orenda", "Mes collaborateurs",
+            "Mon offre", "Mes collaborateurs",
             "Tout-doux", "Sur la Table", "Brief du matin", 'id="widget-qdj"',
             'id="voute-details"',
         ):
@@ -442,7 +442,7 @@ class InterfaceSimplifieeEtIsolationTest(TestCase):
         # La navigation est la même dans les deux modes depuis le Mur V1 (17/12/26)
         for onglet in (">Le Mur</a>", ">Micro Ouvert</a>", ">Salons</a>", ">Calendrier</a>", ">Mon Profil</a>"):
             self.assertContains(r_profil, onglet)
-        self.assertContains(r_profil, 'class="hero-orenda"')
+        self.assertContains(r_profil, 'id="widget-fetes"')
 
 
 @override_settings(
