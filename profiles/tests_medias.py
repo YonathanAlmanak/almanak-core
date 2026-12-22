@@ -62,7 +62,7 @@ class Base(TestCase):
 
 class PremiereReponseTest(Base):
     def test_premiere_video_gardee(self):
-        self.assertRedirects(self.poster(video=video()), "/questions/", fetch_redirect_response=False)
+        self.assertRedirects(self.poster(video=video()), "/questions/merci/?q=medaille", fetch_redirect_response=False)
         with self.rep().video.open() as f:
             octets = f.read()
         self.assertGreater(len(octets), 64)

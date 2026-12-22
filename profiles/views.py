@@ -1410,10 +1410,13 @@ def questions(request):
     })
 
 
-@login_required
 def repondre_qdj(request):
+    """Répondre au Micro Ouvert. Sans compte, on répond d'abord et on signe ensuite (Q808)."""
     from django.conf import settings as _settings
+    from django.contrib.auth import login as auth_login
+    from . import repondre_d_abord as rda
     ui_simplifiee = bool(getattr(_settings, 'MICRO_OUVERT_UI_SIMPLIFIEE', False))
+    anonyme = not request.user.is_authenticated
     qid = request.POST.get('question_id') or request.GET.get('q', QUESTIONS_QDJ[0]['id'])
     question = _question_par_id(qid)
     if not question:
@@ -1424,24 +1427,39 @@ def repondre_qdj(request):
     _, catalogue_complet = _catalogue_questions()
     source_choix = catalogue_complet if ui_simplifiee else QUESTIONS_QDJ
     toutes = [{**q, 'texte': _sans_orphelin(q['texte']), 'affiche': affiche(q['id'])} for q in source_choix]
-    consent_pub_actif = a_consentement_publication(request.user)
-    est_accredite = _profil(request.user).est_autonome()
+    consent_pub_actif = (not anonyme) and a_consentement_publication(request.user)
+    est_accredite = (not anonyme) and _profil(request.user).est_autonome()
 
     if request.method == 'POST':
+        if anonyme and rda.est_un_robot(request.POST):
+            return redirect('/questions/')
         corps = request.POST.get('corps', '').strip()[:1200]
         citation = request.POST.get('citation', '').strip()[:280]
         video = request.FILES.get('video')
         audio = request.FILES.get('audio')
         consent_profil = request.POST.get('consent_profil') == '1'
         consent_accueil = request.POST.get('consent_accueil') == '1'
-        existante = ReponseQDJ.objects.filter(user=request.user, question_id=qid).first()
+        identite = {}
+        existante = None if anonyme else ReponseQDJ.objects.filter(user=request.user, question_id=qid).first()
         media_garde = existante and (existante.video or existante.audio)
 
         erreur = ''
         video_propre = None
         audio_propre = None
+        proprietaire = None if anonyme else request.user
+        compte_connu = None
+        nouveau_membre = None
         if not corps and not video and not audio and not media_garde:
             erreur = 'Écris ta réponse, filme une vidéo ou enregistre un message vocal.'
+        if anonyme:
+            identite, erreur_identite = rda.lire_identite(request.POST)
+            erreur = erreur or erreur_identite
+            if not erreur and rda.limite_depassee(request):
+                erreur = 'Trop d’envois rapprochés depuis cet appareil. Réessaie dans une heure.'
+            if not erreur:
+                compte_connu = rda.compte_existant(identite['courriel'])
+                if compte_connu and ReponseQDJ.objects.filter(user=compte_connu, question_id=qid).exists():
+                    erreur = 'Ce courriel a déjà répondu à cette question. Connecte-toi pour modifier ta réponse.'
         try:
             if not erreur and video:
                 video_propre, erreur = medias.preparer_video(video)
@@ -1458,6 +1476,8 @@ def repondre_qdj(request):
                     'question': question,
                     'toutes_questions': toutes,
                     'existante': existante,
+                    'anonyme': anonyme,
+                    'identite': identite,
                     'saisie': {'corps': corps, 'citation': citation,
                                'consent_profil': consent_profil, 'consent_accueil': consent_accueil},
                     'consentement_pub_actif': consent_pub_actif,
@@ -1472,10 +1492,23 @@ def repondre_qdj(request):
 
             # Tout ou rien : jamais une réponse publiée sans le média ou le texte qui l'accompagne.
             with transaction.atomic():
+                if anonyme and compte_connu:
+                    proprietaire = compte_connu
+                elif anonyme:
+                    from .inscription import coordonnees_village, creer_membre
+                    nouveau_membre = creer_membre(
+                        identite['prenom'], identite['courriel'], village=identite['village'],
+                        coords=coordonnees_village(identite['village']),
+                        consentement_pub=consent_profil or consent_accueil,
+                        source_consentement=ConsentementPublication.SOURCE_CONTRIBUTION,
+                    )
+                    proprietaire = nouveau_membre[0]
+                en_attente = bool(compte_connu)
                 rep, _ = ReponseQDJ.objects.get_or_create(
-                    user=request.user,
+                    user=proprietaire,
                     question_id=qid,
-                    defaults={'question_texte': question['texte'], 'publie': True,
+                    defaults={'question_texte': question['texte'], 'publie': not en_attente,
+                              'en_attente_confirmation': en_attente,
                               'consent_profil': False, 'consent_accueil': False},
                 )
                 rep.corps = corps
@@ -1490,7 +1523,7 @@ def repondre_qdj(request):
                 if audio_propre is not None:
                     modifs_medias['audio'] = audio_propre
                 medias_prives.remplacer_medias_reponse(rep, modifs_medias)
-                if (consent_profil or consent_accueil) and not consent_pub_actif:
+                if not anonyme and (consent_profil or consent_accueil) and not consent_pub_actif:
                     enregistrer_consentement_publication(
                         request.user,
                         accorde=True,
@@ -1502,12 +1535,33 @@ def repondre_qdj(request):
             if audio_propre is not None:
                 audio_propre.nettoyer()
 
+        merci = f'/questions/merci/?q={qid}'
+        if compte_connu:
+            # Jamais de connexion d'office sur un compte existant : le code prouve que c'est bien la personne.
+            from accounts.connexion_magique import (CLE_SESSION_GARDER, CLE_SESSION_IDENT,
+                                                    CLE_SESSION_NEXT, creer_et_envoyer_jeton)
+            creer_et_envoyer_jeton(request, compte_connu, next_url=merci, garder_session=True)
+            request.session[CLE_SESSION_IDENT] = identite['courriel']
+            request.session[CLE_SESSION_NEXT] = merci
+            request.session[CLE_SESSION_GARDER] = True
+            flash.info(request, "Ta réponse est prête ✦ Ce courriel a déjà un compte : entre le code qu’on vient de t’envoyer pour la publier.")
+            return redirect('connexion_code')
+
+        if nouveau_membre:
+            user_neuf, profil_neuf = nouveau_membre
+            auth_login(request, user_neuf, backend="accounts.auth.NomOuCourrielBackend")
+            from .inscription import _provisionner_nextcloud
+            medias.en_arriere_plan(_provisionner_nextcloud, user_neuf, profil_neuf,
+                                   identite['prenom'], identite['courriel'])
+
         medias.en_arriere_plan(_copier_reponse_dans_voute, rep.pk)
         from django.utils import timezone as _tz
-        _profil(request.user).derniere_activite = _tz.now()
-        _profil(request.user).save(update_fields=['derniere_activite'])
+        _profil(proprietaire).derniere_activite = _tz.now()
+        _profil(proprietaire).save(update_fields=['derniere_activite'])
 
-        if consent_profil or consent_accueil:
+        if nouveau_membre:
+            flash.success(request, f"Bienvenue au Néovillage, {identite['prenom']} ✦ Ta voix est au village.")
+        elif consent_profil or consent_accueil:
             if consent_accueil and est_accredite:
                 flash.success(request, "Ta voix est au village et synchronisée sur neovillage.org ✦")
             elif consent_accueil:
@@ -1516,10 +1570,10 @@ def repondre_qdj(request):
                 flash.success(request, "Ta voix est au village ✦")
         else:
             flash.success(request, "Réponse enregistrée ✦ Visible par toi seulement.")
-        return redirect('/questions/')
+        return redirect(merci)
 
     # GET — afficher le formulaire
-    existante = ReponseQDJ.objects.filter(user=request.user, question_id=qid).first()
+    existante = None if anonyme else ReponseQDJ.objects.filter(user=request.user, question_id=qid).first()
     mode_demande = (request.GET.get('mode') or '').strip().lower()
     alias_modes = {'video': 'video', 'vocal': 'vocal', 'audio': 'vocal', 'texte': 'texte', 'ecrit': 'texte'}
     if mode_demande in alias_modes:
@@ -1532,6 +1586,7 @@ def repondre_qdj(request):
         'question': question,
         'toutes_questions': toutes,
         'existante': existante,
+        'anonyme': anonyme,
         'consentement_pub_actif': consent_pub_actif,
         'est_accredite': est_accredite,
         # La vidéo d'abord par défaut, ou le mode demandé (?mode=video|vocal|texte).
@@ -1541,6 +1596,31 @@ def repondre_qdj(request):
     })
     resp_get['Permissions-Policy'] = 'camera=(self), microphone=(self)'
     return resp_get
+
+
+@login_required
+def merci_qdj(request):
+    """Après une réponse : passer le micro à quelqu'un (le relais viral, Q809)."""
+    from urllib.parse import urlencode
+    qid = request.GET.get('q', '')
+    question = _question_par_id(qid)
+    if not question:
+        return redirect('/questions/')
+    rep = ReponseQDJ.objects.filter(user=request.user, question_id=qid).first()
+    prenom = (request.user.first_name or '').strip() or _nom_public(request.user)
+    lien = 'https://neovillage.org/accueil/?' + urlencode({'q': qid, 'relais': '1', 'de': prenom}) + '#visages'
+    texte = question['texte'].strip()
+    message = (f"{prenom} te passe le micro 🎙️ « {texte} » Une minute pour répondre depuis ton village, "
+               "en vidéo, en vocal ou par écrit. Puis passe-le à ton tour !")
+    from .affiches import affiche
+    return render(request, 'micro_ouvert/merci.html', {
+        'question': {**question, 'affiche': affiche(qid)},
+        'reponse': rep,
+        'prenom': prenom,
+        'lien_relais': lien,
+        'message_relais': message,
+        'nouveau': _profil(request.user).onboarding_etape == 0 and not _profil(request.user).photo,
+    })
 
 
 @login_required
@@ -1683,6 +1763,7 @@ def api_micro_ouvert_accueil(request):
                     consentements_actifs[cid_uid] = bool(accorde)
 
     data = []
+    reponses_publiques = []
     questions_vues_reponses = {}
     for rep in reponses_qs:
         p = getattr(rep.user, 'profile', None)
@@ -1733,6 +1814,7 @@ def api_micro_ouvert_accueil(request):
         if photo_url:
             item['photo_url'] = photo_url
         data.append(item)
+        reponses_publiques.append(rep)
         if rep.question_id and rep.question_id not in questions_vues_reponses:
             questions_vues_reponses[rep.question_id] = rep.question_texte
         if len(data) >= 50:
@@ -1752,9 +1834,17 @@ def api_micro_ouvert_accueil(request):
             questions.append({'id': qid, 'texte': qtexte})
             ids_q_ajoutes.add(qid)
 
+    # Tendance : l'élan récent des voix publiques (Yonathan, 21/12/26 : « celles qui sont trending »).
+    from .tendances import en_vogue, scores_par_question
+    scores = scores_par_question((r.question_id, r.created, r.nb_resonances) for r in reponses_publiques)
+    for q in questions:
+        q['tendance'] = round(scores.get(q['id'], 0.0), 3)
+
     resp = JsonResponse({
         'question_vedette': vedette.question_texte if vedette else None,
+        'question_vedette_id': vedette.question_id if vedette else None,
         'questions': questions,
+        'tendances': en_vogue(scores, exclure=[vedette.question_id] if vedette else []),
         'reponses': data,
     }, json_dumps_params={'ensure_ascii': False})
     resp['Access-Control-Allow-Origin'] = '*'

@@ -109,6 +109,15 @@ def _connecter_et_rediriger(request, jeton: JetonConnexionCourriel):
     for k in (CLE_SESSION_IDENT, CLE_SESSION_NEXT, CLE_SESSION_GARDER):
         request.session.pop(k, None)
 
+    # Une réponse au Micro Ouvert déposée avant la connexion n'est publiée qu'ici, code prouvé.
+    try:
+        from profiles.repondre_d_abord import confirmer_reponses_en_attente
+        if confirmer_reponses_en_attente(user):
+            from django.contrib import messages
+            messages.success(request, "C'est bien toi : ta voix est publiée ✦")
+    except Exception:
+        log.exception("Confirmation des réponses en attente impossible pour %s", user.username)
+
     return redirect(_url_apres_connexion(request, user, jeton.next_url))
 
 

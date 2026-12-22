@@ -91,7 +91,7 @@ class FluxPrivePublicMicroOuvertTest(TestCase):
             "consent_profil": "1",
             "consent_accueil": "1",
         })
-        self.assertRedirects(r_post, "/questions/", fetch_redirect_response=False)
+        self.assertRedirects(r_post, "/questions/merci/?q=ici", fetch_redirect_response=False)
         rep = ReponseQDJ.objects.get(user=self.pionnier, question_id="ici")
         self.assertEqual(rep.type_reponse(), "texte")
         self.assertEqual(rep.citation, "La forêt et l'entraide des voisins.")

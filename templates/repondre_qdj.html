@@ -17,6 +17,9 @@
 .rp-autres ul { list-style: none; margin: .2rem 0 1rem; padding: 0; display: grid; gap: 4px; }
 .rp-autres a { display: flex; align-items: center; min-height: 48px; padding: .4rem 1rem; border-radius: 4px; background: var(--fond); color: var(--encre); font: 600 .98rem/1.2 var(--serif); text-decoration: none; }
 .rp-deja { margin: .6rem 0 0; color: var(--accent); font-weight: 600; }
+.rp-identite { margin: 1.2rem 0 0; padding: 1rem 1.2rem 1.1rem; border: 1.5px solid var(--accent); border-radius: 12px; background: var(--surface); }
+.rp-identite legend { padding: 0 .4rem; font: 600 1.15rem/1.2 var(--serif); }
+.rp-piege { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .rp-choix { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: .5rem; margin: 1rem 0; }
 .rp-choix button { min-height: 60px; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: 600 1rem/1.2 "Work Sans", sans-serif; cursor: pointer; }
 .rp-choix button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: #fff; }
@@ -144,7 +147,7 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
 
     <section class="rp-panneau" data-panneau="vocal" aria-label="Vocal"{% if micro_ouvert_ui %} style="margin-top:1rem;"{% endif %}>
       <div class="rp-vocal-photo" id="vocal-photo">
-        {% if user_profile.photo %}<img src="{{ user_profile.photo.url }}" alt="">{% else %}<span class="rp-lettre-round">{{ user_profile.nom_artiste|default:user.username|slice:":1"|upper }}</span>{% endif %}
+        {% if user_profile.photo %}<img src="{{ user_profile.photo.url }}" alt="">{% elif anonyme %}<span class="rp-lettre-round">🎙</span>{% else %}<span class="rp-lettre-round">{{ user_profile.nom_artiste|default:user.username|slice:":1"|upper }}</span>{% endif %}
       </div>
       <div class="rp-onde-vive" id="onde-vive" aria-hidden="true">{% for _ in "........................" %}<i></i>{% endfor %}</div>
       <audio id="rec-apercu" controls preload="metadata" {% if existante.audio %}src="{{ existante.audio.url }}"{% else %}hidden{% endif %}></audio>
@@ -162,6 +165,21 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
 
     <label class="rp-champ"><span>Ta phrase-clé <small>(facultatif) elle paraît sur ta carte</small></span>
       <input type="text" id="citation" name="citation" class="rp-texte" maxlength="280" value="{% if saisie %}{{ saisie.citation }}{% elif existante %}{{ existante.citation }}{% endif %}"></label>
+
+    {% if anonyme %}
+    <fieldset class="rp-identite">
+      <legend>Signe ta réponse</legend>
+      <p class="rp-aide" style="text-align:left;margin-top:0">Pas de compte à créer d’avance, pas de mot de passe. Ton courriel sert seulement à retrouver ta voix et à la retirer quand tu veux.</p>
+      <label class="rp-champ"><span>Ton prénom</span>
+        <input type="text" name="prenom" class="rp-texte" required maxlength="60" autocomplete="given-name" value="{{ identite.prenom }}"></label>
+      <label class="rp-champ"><span>Ton courriel</span>
+        <input type="email" name="courriel" class="rp-texte" required maxlength="254" autocomplete="email" inputmode="email" value="{{ identite.courriel }}"></label>
+      <label class="rp-champ"><span>Ton village <small>(facultatif)</small></span>
+        <input type="text" name="village" class="rp-texte" maxlength="100" autocomplete="address-level2" value="{{ identite.village }}"></label>
+      <div class="rp-piege" aria-hidden="true"><label>Site web <input type="text" name="site_web" tabindex="-1" autocomplete="off"></label></div>
+      <p class="rp-aide" style="text-align:left">Déjà membre ? <a href="/connexion/?next=/questions/repondre/%3Fq%3D{{ question.id|urlencode }}">Connecte-toi</a>.</p>
+    </fieldset>
+    {% endif %}
 
     <div class="rp-visible">
       <p id="rep-visible">Qui verra ta réponse ?</p>
