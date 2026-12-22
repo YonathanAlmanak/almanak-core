@@ -152,3 +152,40 @@ class TendancesTest(TestCase):
         self.assertIn("tendances", d)
         self.assertIn("question_vedette_id", d)
         self.assertTrue(all("tendance" in q for q in d["questions"]))
+
+
+@override_settings(MEDIA_ROOT=MEDIA_TMP, MICRO_OUVERT_UI_SIMPLIFIEE=True,
+                   EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+@mock.patch("profiles.inscription._provisionner_nextcloud")
+class CompteurRelaisTest(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.yonathan = User.objects.create_user("yonathan", "y@example.org", "un-mot-de-passe-solide",
+                                                 first_name="Yonathan")
+        UserProfile.objects.get_or_create(user=self.yonathan)
+
+    def test_le_relais_suit_jusqu_a_la_reponse_et_se_compte(self, _nc):
+        self.client.force_login(self.yonathan)
+        merci = self.client.get("/questions/merci/?q=ici")
+        self.assertContains(merci, "par=yonathan")
+        self.assertNotContains(merci, "grâce à toi")
+        self.client.logout()
+
+        form = self.client.get("/questions/repondre/?q=ici&par=yonathan")
+        self.assertContains(form, 'name="relais_par" value="yonathan"')
+        self.client.post("/questions/repondre/", {
+            "question_id": "ici", "corps": "Le lac.", "consent_profil": "1",
+            "prenom": "Gab", "courriel": "gab@example.org", "relais_par": "yonathan"})
+        rep = ReponseQDJ.objects.get(user__email="gab@example.org", question_id="ici")
+        self.assertEqual(rep.relais_par, self.yonathan)
+
+        self.client.force_login(self.yonathan)
+        self.assertContains(self.client.get("/questions/merci/?q=ici"), "voix a pris le micro grâce à toi")
+
+    def test_relais_douteux_ou_soi_meme_ignore(self, _nc):
+        self.client.force_login(self.yonathan)
+        self.client.post("/questions/repondre/", {
+            "question_id": "ici", "corps": "Moi-même.", "consent_profil": "1", "relais_par": "yonathan"})
+        self.assertIsNone(ReponseQDJ.objects.get(user=self.yonathan, question_id="ici").relais_par)
+        r = self.client.get("/questions/repondre/?q=projet&par=<script>")
+        self.assertNotContains(r, 'name="relais_par"')

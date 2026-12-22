@@ -1429,6 +1429,7 @@ def repondre_qdj(request):
     toutes = [{**q, 'texte': _sans_orphelin(q['texte']), 'affiche': affiche(q['id'])} for q in source_choix]
     consent_pub_actif = (not anonyme) and a_consentement_publication(request.user)
     est_accredite = (not anonyme) and _profil(request.user).est_autonome()
+    relais_par = rda.nom_usager_relais(request.POST.get('relais_par') or request.GET.get('par'))
 
     if request.method == 'POST':
         if anonyme and rda.est_un_robot(request.POST):
@@ -1486,6 +1487,7 @@ def repondre_qdj(request):
                     'audio_max_mo': medias.AUDIO_MAX_MO,
                     'mode': mode_err,
                     'erreur': erreur,
+                    'relais_par': relais_par,
                 })
                 resp_err['Permissions-Policy'] = 'camera=(self), microphone=(self)'
                 return resp_err
@@ -1504,13 +1506,16 @@ def repondre_qdj(request):
                     )
                     proprietaire = nouveau_membre[0]
                 en_attente = bool(compte_connu)
-                rep, _ = ReponseQDJ.objects.get_or_create(
+                rep, cree = ReponseQDJ.objects.get_or_create(
                     user=proprietaire,
                     question_id=qid,
                     defaults={'question_texte': question['texte'], 'publie': not en_attente,
                               'en_attente_confirmation': en_attente,
                               'consent_profil': False, 'consent_accueil': False},
                 )
+                if cree and relais_par:
+                    rep.relais_par = User.objects.filter(
+                        username=relais_par, is_active=True).exclude(pk=proprietaire.pk).first()
                 rep.corps = corps
                 rep.citation = citation or corps[:180]
                 rep.consent_profil = consent_profil
@@ -1593,6 +1598,7 @@ def repondre_qdj(request):
         'mode': mode_get,
         'video_max_mo': medias.VIDEO_MAX_MO,
         'audio_max_mo': medias.AUDIO_MAX_MO,
+        'relais_par': relais_par,
     })
     resp_get['Permissions-Policy'] = 'camera=(self), microphone=(self)'
     return resp_get
@@ -1608,7 +1614,8 @@ def merci_qdj(request):
         return redirect('/questions/')
     rep = ReponseQDJ.objects.filter(user=request.user, question_id=qid).first()
     prenom = (request.user.first_name or '').strip() or _nom_public(request.user)
-    lien = 'https://neovillage.org/accueil/?' + urlencode({'q': qid, 'relais': '1', 'de': prenom}) + '#visages'
+    lien = 'https://neovillage.org/accueil/?' + urlencode(
+        {'q': qid, 'relais': '1', 'de': prenom, 'par': request.user.username}) + '#visages'
     texte = question['texte'].strip()
     message = (f"{prenom} te passe le micro 🎙️ « {texte} » Une minute pour répondre depuis ton village, "
                "en vidéo, en vocal ou par écrit. Puis passe-le à ton tour !")
@@ -1620,6 +1627,7 @@ def merci_qdj(request):
         'lien_relais': lien,
         'message_relais': message,
         'nouveau': _profil(request.user).onboarding_etape == 0 and not _profil(request.user).photo,
+        'voix_amenees': ReponseQDJ.objects.filter(relais_par=request.user, publie=True).count(),
     })
 
 
@@ -1837,8 +1845,10 @@ def api_micro_ouvert_accueil(request):
     # Tendance : l'élan récent des voix publiques (Yonathan, 21/12/26 : « celles qui sont trending »).
     from .tendances import en_vogue, scores_par_question
     scores = scores_par_question((r.question_id, r.created, r.nb_resonances) for r in reponses_publiques)
+    relais = Counter(r.question_id for r in reponses_publiques if r.relais_par_id)
     for q in questions:
         q['tendance'] = round(scores.get(q['id'], 0.0), 3)
+        q['relais'] = relais.get(q['id'], 0)
 
     resp = JsonResponse({
         'question_vedette': vedette.question_texte if vedette else None,
