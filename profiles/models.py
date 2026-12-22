@@ -51,6 +51,8 @@ class UserProfile(models.Model):
     # Vide = gardée pour soi ; remplie = visible des membres connectés (widget Anniversaires).
     fete_jour = models.PositiveSmallIntegerField(null=True, blank=True)
     fete_mois = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Q818 : afficher « On fête aujourd'hui… » sur neovillage.org (prénom seulement).
+    fete_publique = models.BooleanField(default=False)
 
     # Suivi de l'onboarding : 0 = pas commencé, 1–8 = étape courante, 9 = terminé
     onboarding_etape = models.PositiveSmallIntegerField(default=0)
@@ -379,6 +381,8 @@ class VoeuFete(models.Model):
     annee = models.PositiveSmallIntegerField()
     message = models.CharField(max_length=280)
     created = models.DateTimeField(default=timezone.now)
+    # Q817 : la personne fêtée peut l'épingler sur son Portrait, comme un témoignage.
+    epingle = models.BooleanField(default=False)
 
     class Meta:
         unique_together = ('source', 'cible', 'annee')

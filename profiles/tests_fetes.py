@@ -158,4 +158,107 @@ class AnniversairesDansMonAlmanakTest(TestCase):
             self.skipTest("route d'export différente")
         data = r.json()
         self.assertNotIn("orenda_score", data)
-        self.assertEqual(data["fete"], {"jour": 14, "mois": 3})
+        self.assertEqual(data["fete"], {"jour": 14, "mois": 3, "publique": False})
+
+
+class EpinglerMotDeFeteTest(TestCase):
+    """Q817 (22/12/26) : la personne fêtée peut épingler un mot reçu sur son Portrait."""
+
+    def setUp(self):
+        self.lea = _membre("lea", fete=(22, 12))
+        self.paul = _membre("paul", fete=(2, 1))
+        self.moi = _membre("moi")
+        self.mot = VoeuFete.objects.create(source=self.moi, cible=self.lea, annee=2026,
+                                           message="Ton rire au salon.")
+
+    def test_la_personne_fetee_epingle_et_le_portrait_le_montre(self):
+        self.client.force_login(self.lea)
+        with _aujourdhui(datetime.date(2026, 12, 22)):
+            r = self.client.post(f"/api/fete/mot/{self.mot.pk}/epingler/", {"epingle": "1"})
+        self.assertEqual(r.status_code, 200)
+        self.mot.refresh_from_db()
+        self.assertTrue(self.mot.epingle)
+        self.client.logout()
+        r = self.client.get("/p/lea/")
+        self.assertContains(r, "Ton rire au salon.")
+        self.assertContains(r, "Mots de fête")
+
+        self.client.force_login(self.lea)
+        with _aujourdhui(datetime.date(2026, 12, 23)):
+            self.client.post(f"/api/fete/mot/{self.mot.pk}/epingler/", {"epingle": "0"})
+        self.client.logout()
+        self.assertNotContains(self.client.get("/p/lea/"), "Ton rire au salon.")
+
+    def test_mot_non_epingle_reste_prive(self):
+        self.assertNotContains(self.client.get("/p/lea/"), "Ton rire au salon.")
+
+    def test_seule_la_personne_fetee_peut_epingler(self):
+        self.client.force_login(self.moi)
+        with _aujourdhui(datetime.date(2026, 12, 22)):
+            r = self.client.post(f"/api/fete/mot/{self.mot.pk}/epingler/", {"epingle": "1"})
+        self.assertEqual(r.status_code, 404)
+        self.mot.refresh_from_db()
+        self.assertFalse(self.mot.epingle)
+
+    def test_mot_pas_encore_ouvert_ne_s_epingle_pas(self):
+        mot = VoeuFete.objects.create(source=self.moi, cible=self.paul, annee=2027, message="Merci pour le bois.")
+        self.client.force_login(self.paul)
+        with _aujourdhui(datetime.date(2026, 12, 22)):
+            r = self.client.post(f"/api/fete/mot/{mot.pk}/epingler/", {"epingle": "1"})
+        self.assertEqual(r.status_code, 400)
+
+    def test_voeux_ouverts(self):
+        VoeuFete.objects.create(source=self.moi, cible=self.paul, annee=2027, message="Pas encore.")
+        VoeuFete.objects.create(source=self.lea, cible=self.paul, annee=2026, message="L'an passé.")
+        ouverts = fetes.voeux_ouverts(self.paul, aujourd_hui=datetime.date(2026, 12, 22))
+        self.assertEqual([v.message for v in ouverts], ["L'an passé."])
+
+    def test_carnet_dans_les_reglages(self):
+        self.client.force_login(self.lea)
+        with _aujourdhui(datetime.date(2026, 12, 23)):
+            r = self.client.get("/reglages/?section=agence")
+        self.assertContains(r, "Mes mots de fête")
+        self.assertContains(r, "Ton rire au salon.")
+
+
+class FeteRenduePubliqueTest(TestCase):
+    """Q818 (22/12/26) : « On fête aujourd'hui… » sur neovillage.org, seulement pour qui l'accepte."""
+
+    def setUp(self):
+        self.lea = _membre("lea", fete=(22, 12))
+        self.paul = _membre("paul", fete=(22, 12))
+        self.ana = _membre("ana", fete=(23, 12))
+        for u in (self.lea, self.ana):
+            u.profile.fete_publique = True
+            u.profile.save()
+
+    def test_api_ne_montre_que_les_fetes_publiques_du_jour(self):
+        with _aujourdhui(datetime.date(2026, 12, 22)):
+            r = self.client.get("/api/fetes-du-jour/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Access-Control-Allow-Origin"], "*")
+        data = r.json()
+        self.assertEqual([f["prenom"] for f in data["fetes"]], ["Lea"])
+        self.assertTrue(data["fetes"][0]["portrait"].endswith("/p/lea/"))
+        self.assertNotIn("annee", str(data))
+
+    def test_compte_inactif_absent(self):
+        self.lea.is_active = False
+        self.lea.save()
+        with _aujourdhui(datetime.date(2026, 12, 22)):
+            self.assertEqual(self.client.get("/api/fetes-du-jour/").json()["fetes"], [])
+
+    def test_case_des_reglages(self):
+        self.client.force_login(self.paul)
+        self.client.post("/reglages/", {"section": "agence", "fete": "22/12", "fete_publique": "1"})
+        self.paul.profile.refresh_from_db()
+        self.assertTrue(self.paul.profile.fete_publique)
+        self.client.post("/reglages/", {"section": "agence", "fete": "22/12"})
+        self.paul.profile.refresh_from_db()
+        self.assertFalse(self.paul.profile.fete_publique)
+
+    def test_sans_date_pas_de_fete_publique(self):
+        self.client.force_login(self.paul)
+        self.client.post("/reglages/", {"section": "agence", "fete": "", "fete_publique": "1"})
+        self.paul.profile.refresh_from_db()
+        self.assertFalse(self.paul.profile.fete_publique)
