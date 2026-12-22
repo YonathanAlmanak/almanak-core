@@ -186,8 +186,7 @@ class CloisonnementTest(TestCase):
             self.assertNotContains(r, absent)
         self.assertNotContains(r, 'id="widget-toutdoux"')
         self.assertNotContains(r, "<h2>Salon Talk</h2>")
-        self.assertNotContains(r, "<h2>Score Orenda</h2>")
-        self.assertNotContains(r, 'class="hero-orenda"')
+        self.assertNotContains(r, 'id="widget-fetes"')
 
     def test_un_pionnier_garde_tout(self):
         self.client.login(username="steve", password="motdepasse-123")

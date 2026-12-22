@@ -264,6 +264,33 @@
       </div>
 
       <div class="form-row">
+        <label class="form-label" for="id_fete">Ma date de fête</label>
+        <input class="form-input" type="text" name="fete" id="id_fete"
+               value="{% if profile.fete_mois %}{{ profile.fete_jour }}/{{ profile.fete_mois }}{% endif %}"
+               placeholder="jour/mois, ex. 14/03" inputmode="numeric" maxlength="5">
+        <span class="form-hint">Le jour et le mois seulement, jamais l'année. Les néovillageois connectés la voient pour te fêter. Laisse vide pour la garder pour toi.</span>
+        <label style="display:flex;gap:.5rem;align-items:flex-start;margin-top:.5rem;font-size:.85rem;cursor:pointer;">
+          <input type="checkbox" name="fete_publique" value="1" {% if profile.fete_publique %}checked{% endif %}>
+          <span>Rendre ma fête publique : le jour venu, neovillage.org affiche « On fête aujourd'hui… » avec mon prénom et un lien vers mon Portrait.</span>
+        </label>
+      </div>
+
+      {% if voeux_ouverts %}
+      <div class="form-row">
+        <span class="form-label">Mes mots de fête</span>
+        <span class="form-hint">Les mots que le village t'a écrits. Ils restent à toi ; épingle ceux que tu veux montrer sur ton Portrait.</span>
+        {% for v in voeux_ouverts %}
+        <p style="margin:.5rem 0 0;font-size:.88rem;line-height:1.45;">« {{ v.message }} »
+          <em style="font-style:normal;font-size:.78rem;color:var(--ink-soft);">— {{ v.source.profile.nom_artiste|default:v.source.first_name|default:v.source.username }}, {{ v.annee }}</em>
+          <button type="button" class="fete-epingler" data-mot="{{ v.pk }}" data-epingle="{{ v.epingle|yesno:'1,0' }}"
+                  style="margin-left:.3rem;padding:0;background:none;border:none;font:inherit;font-size:.75rem;color:#7a5c1e;text-decoration:underline;cursor:pointer;">{% if v.epingle %}📌 Sur mon Portrait{% else %}Épingler sur mon Portrait{% endif %}</button>
+        </p>
+        {% endfor %}
+      </div>
+      {% include "partials/_fete_epingler_js.html" %}
+      {% endif %}
+
+      <div class="form-row">
         <label class="form-label">Engagements récents</label>
         <div id="engagements-liste" class="json-liste"></div>
         <button type="button" class="btn-ajouter" onclick="ajouterEngagement()">+ Ajouter un engagement</button>
@@ -454,10 +481,10 @@
           <span class="widget-toggle-desc">Bouton pour répondre à la question du jour de la communauté.</span>
         </label>
 
-        <label class="widget-toggle {% if 'orenda' not in wc %}active{% endif %}">
-          <input type="checkbox" name="widgets" value="orenda" {% if 'orenda' not in wc %}checked{% endif %}>
-          <span class="widget-toggle-nom">Score Orenda</span>
-          <span class="widget-toggle-desc">Ton score de présence et de confiance dans le réseau.</span>
+        <label class="widget-toggle {% if 'anniversaires' not in wc %}active{% endif %}">
+          <input type="checkbox" name="widgets" value="anniversaires" {% if 'anniversaires' not in wc %}checked{% endif %}>
+          <span class="widget-toggle-nom">Anniversaires</span>
+          <span class="widget-toggle-desc">Les fêtes des deux prochaines semaines, et un mot pour se reconnaître.</span>
         </label>
 
         <label class="widget-toggle {% if 'habitudes' not in wc %}active{% endif %}">

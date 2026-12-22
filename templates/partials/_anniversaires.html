@@ -1,0 +1,93 @@
+{% comment %}Anniversaires (22/12/26) — remplace l'Orenda Score. Inclus par profil.html (widget)
+et par _mon_almanak_simplifie.html (carte). Variable : carte_classe.{% endcomment %}
+<style>
+  /* ── Anniversaires ── */
+  .fete-moi { background: #fbf1dc; border: 1px solid #e8d5a3; border-radius: 8px; padding: .7rem .8rem; margin-bottom: .8rem; }
+  .fete-moi strong { font-family: "Fraunces", serif; color: #7a5c1e; }
+  .fete-mot { font-size: .85rem; color: var(--ink); margin: .45rem 0 0; line-height: 1.45; }
+  .fete-mot em { color: var(--ink-soft); font-style: normal; font-size: .75rem; }
+  .fete-ligne { padding: .5rem 0; border-top: 1px solid var(--line); }
+  h2 + .fete-ligne, .fete-moi + .fete-ligne { border-top: none; }
+  .fete-vide { font-size: .85rem; color: var(--ink-soft); font-style: italic; margin: 0; }
+  .fete-tete { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; }
+  .fete-nom { font-weight: 600; color: var(--ink); text-decoration: none; font-size: .9rem; }
+  .fete-quand { font-size: .75rem; color: var(--ink-soft); white-space: nowrap; }
+  .fete-quand.aujourdhui { color: #7a5c1e; font-weight: 700; }
+  .fete-ligne details summary { font-size: .78rem; color: #7a5c1e; cursor: pointer; margin-top: .25rem; }
+  .fete-ligne textarea { width: 100%; box-sizing: border-box; margin-top: .4rem; font: inherit; font-size: .85rem; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
+  .fete-envoyer { margin-top: .35rem; padding: .3rem .8rem; background: #fbf1dc; color: #7a5c1e; border: 1px solid #e8d5a3; border-radius: 6px; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; }
+  .fete-parti { font-size: .78rem; color: var(--ink-soft); margin-top: .25rem; }
+  .fete-ajouter { display: inline-block; margin-top: .6rem; font-size: .78rem; color: #7a5c1e; }
+  .fete-epingler { display: inline-block; margin-left: .3rem; padding: 0; background: none; border: none; font: inherit; font-size: .72rem; color: #7a5c1e; text-decoration: underline; cursor: pointer; }
+  .fete-note { font-size: .72rem; color: var(--ink-soft); margin: .25rem 0 0; }
+</style>
+    <section class="{{ carte_classe }}" id="widget-fetes" aria-labelledby="titre-fetes">
+      <h2 id="titre-fetes">Anniversaires</h2>
+      {% if voeux_recus is not None %}
+      <div class="fete-moi">
+        <strong>Bonne fête, {{ prenom_fiche }}&nbsp;!</strong>
+        {% for v in voeux_recus %}
+          <p class="fete-mot">{{ v.message }} <em>— {{ v.source.profile.nom_artiste|default:v.source.first_name|default:v.source.username }}</em>
+            <button type="button" class="fete-epingler" data-mot="{{ v.pk }}" data-epingle="{{ v.epingle|yesno:'1,0' }}">{% if v.epingle %}📌 Sur mon Portrait{% else %}Épingler sur mon Portrait{% endif %}</button></p>
+        {% empty %}
+          <p class="fete-mot">Le village le sait. Les mots arrivent ici au fil de la journée.</p>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% for f in fetes %}
+      <div class="fete-ligne">
+        <div class="fete-tete">
+          <a class="fete-nom" href="/p/{{ f.user.username }}/">{{ f.nom }}</a>
+          <span class="fete-quand{% if f.jours == 0 %} aujourdhui{% endif %}">{{ f.quand }}</span>
+        </div>
+        {% if f.deja %}
+          <p class="fete-parti">Ton mot est parti ✓</p>
+        {% else %}
+          <details>
+            <summary>Lui écrire un mot de fête</summary>
+            <form class="fete-form" data-username="{{ f.user.username }}">
+              <textarea name="message" rows="2" maxlength="280" required
+                        placeholder="Ce que je reconnais chez toi…"></textarea>
+              <p class="fete-note">Il s'ouvre le jour de sa fête. Elle pourra l'épingler sur son Portrait.</p>
+              <button type="submit" class="fete-envoyer">Envoyer</button>
+            </form>
+          </details>
+        {% endif %}
+      </div>
+      {% empty %}
+        <p class="fete-vide">Aucune fête dans les deux prochaines semaines.</p>
+      {% endfor %}
+      {% if not profile.fete_mois %}
+        <a class="fete-ajouter" href="{% if micro_ouvert_ui %}#id_fete_fiche{% else %}/reglages/?section=agence#id_fete{% endif %}">Ajoute ta date de fête →</a>
+      {% endif %}
+    </section>
+<script>
+(function () {
+  function csrf() {
+    return document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith('csrftoken='))?.split('=')[1] || '';
+  }
+  document.querySelectorAll('.fete-form').forEach(form => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const bouton = form.querySelector('button');
+      bouton.disabled = true;
+      const corps = new FormData(form);
+      try {
+        const r = await fetch(`/api/fete/${encodeURIComponent(form.dataset.username)}/`, {
+          method: 'POST', headers: {'X-CSRFToken': csrf()}, body: corps,
+        });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.erreur || 'Erreur');
+        const ok = document.createElement('p');
+        ok.className = 'fete-parti';
+        ok.textContent = 'Ton mot est parti ✓';
+        form.closest('details').replaceWith(ok);
+      } catch (err) {
+        bouton.disabled = false;
+        bouton.textContent = 'Réessayer';
+      }
+    });
+  });
+})();
+</script>
+{% include "partials/_fete_epingler_js.html" %}

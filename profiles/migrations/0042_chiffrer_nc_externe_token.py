@@ -14,7 +14,7 @@ def chiffrer_tokens(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("profiles", "0037_evenement_image"),
+        ("profiles", "0041_fetes_epingler_publier"),
     ]
 
     operations = [

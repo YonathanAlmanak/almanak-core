@@ -200,7 +200,9 @@ class MurPionniersTests(TestCase):
         # Non-régression /atelier/
         self.assertEqual(self.client.get("/atelier/").status_code, 200)
 
-    def test_carrousel_capsules_micro_ouvert_separe_du_fil(self):
+    def test_capsules_micro_ouvert_relayables_depuis_le_compositeur(self):
+        # Retours bêta n° 5–6 (21/12/26) : le carrousel façon TikTok est retiré du Mur ;
+        # une capsule se relaie depuis le compositeur, et le filtre « Micro Ouvert » reste.
         ReponseQDJ.objects.create(
             user=self.pionnier,
             question_id="q-swipe",
@@ -208,16 +210,17 @@ class MurPionniersTests(TestCase):
             corps="Construire le Néovillage ensemble.",
             publie=True,
         )
-        self.client.force_login(self.pionnier2)
+        self.client.force_login(self.pionnier)
         r = self.client.get("/mur/")
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, 'id="mur-reels-track"')
-        self.assertContains(r, 'id="mur-capsules-data"')
-        self.assertContains(r, 'id="mur-reel-modal"')
-        self.assertContains(r, "Construire le Néovillage ensemble.")
-        # Sur le filtre Textes, le carrousel Micro Ouvert est masqué pour rester focalisé
-        r_txt = self.client.get("/mur/?filtre=texte")
-        self.assertNotContains(r_txt, 'id="mur-reels-track"')
+        self.assertNotContains(r, 'id="mur-reels-track"')
+        self.assertContains(r, 'name="reponse_qdj_id"')
+        self.assertContains(r, "Ce qui te donne de l&#x27;élan cette semaine ?")
+        self.assertContains(r, "/mur/?filtre=micro_ouvert")
+
+        # Les capsules d'un autre membre ne sont jamais proposées au relais
+        self.client.force_login(self.pionnier2)
+        self.assertNotContains(self.client.get("/mur/"), "Ce qui te donne de l&#x27;élan cette semaine ?")
 
     def test_parvis_affiche_membres_et_pont_talk_selon_role(self):
         from profiles.models import Salon

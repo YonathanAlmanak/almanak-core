@@ -556,7 +556,7 @@ class CycleVieMediasTest(TransactionTestCase):
             self.assertTrue(any(f.endswith(".md") for f in fichiers_voute_apres_depot))
 
             # Enregistrer un fichier archive distinct déjà présent dans la voûte.
-            archive_voute = dossier_voute / "Almanak/Questions du jour/videos/archive-intouchable.mp4"
+            archive_voute = dossier_voute / "Almanak/Micro Ouvert/medias/archive-intouchable.mp4"
             archive_voute.write_bytes(b"ARCHIVE-VOUTE")
 
             # 2) Remplacement de la vidéo locale : l'ancien fichier privé est supprimé, la voûte reste intacte.

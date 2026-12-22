@@ -378,11 +378,9 @@ class InterfaceSimplifieeEtIsolationTest(TestCase):
         self.assertContains(r_profil, '<a href="https://neovillage.org" class="nav-logo nav-logo--nv">Néovillage</a>')
         self.assertNotContains(r_profil, "Neo Village")
         self.assertNotContains(r_profil, 'class="lg-trait"')
-        # Exactement les 4 entrées de navigation attendues
-        self.assertContains(r_profil, ">Mon Almanak</a>")
-        self.assertContains(r_profil, ">Micro Ouvert</a>")
-        self.assertContains(r_profil, ">Invités</a>")
-        self.assertContains(r_profil, ">Réglages</a>")
+        # Navigation unifiée (Mur V1 du 17/12 + calendrier du 21/12) : 5 onglets
+        for onglet in (">Le Mur</a>", ">Micro Ouvert</a>", ">Salons</a>", ">Calendrier</a>", ">Mon Profil</a>"):
+            self.assertContains(r_profil, onglet)
         for retire_nav in (">Pionniers</a>", ">Le Parvis</a>", ">Messages</a>", 'class="badge-pionnier'):
             self.assertNotContains(r_profil, retire_nav)
         # Contenu Mon Almanak simplifié présent et éléments retirés absents
@@ -390,7 +388,7 @@ class InterfaceSimplifieeEtIsolationTest(TestCase):
         self.assertContains(r_profil, "Qui suis-je?")
         self.assertContains(r_profil, "Mes contributions")
         for retire_profil in (
-            "Mon offre", "Score Orenda", "hero-orenda", "Mes collaborateurs",
+            "Mon offre", "Mes collaborateurs",
             "Tout-doux", "Sur la Table", "Brief du matin", 'id="widget-qdj"',
             'id="voute-details"',
         ):
@@ -441,10 +439,10 @@ class InterfaceSimplifieeEtIsolationTest(TestCase):
         r_profil = self.client.get("/profil/")
         self.assertEqual(r_profil.status_code, 200)
         self.assertContains(r_profil, 'class="lg-trait"')
-        self.assertContains(r_profil, ">Pionniers</a>")
-        self.assertContains(r_profil, ">Le Parvis</a>")
-        self.assertContains(r_profil, ">Messages</a>")
-        self.assertContains(r_profil, 'class="hero-orenda"')
+        # La navigation est la même dans les deux modes depuis le Mur V1 (17/12/26)
+        for onglet in (">Le Mur</a>", ">Micro Ouvert</a>", ">Salons</a>", ">Calendrier</a>", ">Mon Profil</a>"):
+            self.assertContains(r_profil, onglet)
+        self.assertContains(r_profil, 'id="widget-fetes"')
 
 
 @override_settings(
@@ -848,7 +846,7 @@ class ExperienceVideoExclusiveTest(TestCase):
             "consent_profil": "1",
             "video": vid,
         })
-        self.assertRedirects(r_ok, "/questions/", fetch_redirect_response=False)
+        self.assertRedirects(r_ok, "/questions/merci/?q=medaille", fetch_redirect_response=False)
         rep_vid = ReponseQDJ.objects.get(user=self.membre, question_id="medaille")
         self.assertTrue(bool(rep_vid.video))
         self.assertEqual(rep_vid.type_reponse(), "video")
@@ -909,7 +907,7 @@ class ExperienceVideoExclusiveTest(TestCase):
                 "consent_profil": "1",
                 "video": SimpleUploadedFile("micro-ouvert.mp4", fmp4_path.read_bytes(), content_type="video/mp4"),
             })
-            self.assertRedirects(r_fmp4, "/questions/", fetch_redirect_response=False)
+            self.assertRedirects(r_fmp4, "/questions/merci/?q=ici", fetch_redirect_response=False)
             rep_fmp4 = ReponseQDJ.objects.get(user=self.membre, question_id="ici")
             r_play1 = self.client.get(rep_fmp4.video.url, HTTP_RANGE="bytes=0-255")
             self.assertEqual(r_play1.status_code, 206)
@@ -935,7 +933,7 @@ class ExperienceVideoExclusiveTest(TestCase):
                     "consent_profil": "1",
                     "video": SimpleUploadedFile("trim.MOV", hevc_mov.read_bytes(), content_type="video/quicktime"),
                 })
-                self.assertRedirects(r_hevc, "/questions/", fetch_redirect_response=False)
+                self.assertRedirects(r_hevc, "/questions/merci/?q=projet", fetch_redirect_response=False)
                 rep_hevc = ReponseQDJ.objects.get(user=self.membre, question_id="projet")
                 self.assertTrue(rep_hevc.video.name.endswith(".mp4"))
                 chemin_out = Path(MICRO_TMP) / rep_hevc.video.name

@@ -159,6 +159,17 @@
         <span class="nv-compteur" id="nv-compteur">{{ profile.bio_courte|length }} / 600</span>
       </div>
 
+      <div class="nv-champ">
+        <label for="id_fete_fiche">Ma date de fête <small>(jour et mois, jamais l'année)</small></label>
+        <input type="text" id="id_fete_fiche" name="fete" maxlength="12" inputmode="numeric" placeholder="Ex. : 14/03"
+               value="{% if profile.fete_mois %}{{ profile.fete_jour }}/{{ profile.fete_mois }}{% endif %}">
+        <small>Les néovillageois connectés la voient pour te fêter. Laisse vide pour la garder pour toi.</small>
+        <label for="id_fete_publique" style="display:flex;gap:.5rem;align-items:flex-start;margin-top:.4rem;font-weight:400;font-size:.85rem;cursor:pointer;">
+          <input type="checkbox" id="id_fete_publique" name="fete_publique" value="1" {% if profile.fete_publique %}checked{% endif %}>
+          <span>Rendre ma fête publique sur neovillage.org (« On fête aujourd'hui… », prénom seulement)</span>
+        </label>
+      </div>
+
       <div id="nv-bloc-carte" style="background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:.85rem .95rem;">
         <label for="id_consent_carte" style="display:flex;gap:.65rem;align-items:flex-start;margin:0;cursor:pointer;font-size:.87rem;line-height:1.45;color:var(--ink);">
           <input type="checkbox" id="id_consent_carte" name="consent_carte" value="1"
@@ -176,6 +187,8 @@
       <button type="submit" class="nv-btn">Enregistrer ma fiche</button>
     </form>
   </section>
+
+  {% include "partials/_anniversaires.html" with carte_classe="nv-carte" %}
 
   <!-- Contributions Micro Ouvert -->
   <section class="nv-carte" aria-labelledby="titre-mes-voix">

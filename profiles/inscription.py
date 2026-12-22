@@ -77,6 +77,52 @@ def _generer_username_unique(prenom):
     return candidat
 
 
+def creer_membre(prenom, courriel, *, nom_complet="", village="", password="", coords=None,
+                 invitation=None, consentement_pub=False,
+                 source_consentement=ConsentementPublication.SOURCE_INSCRIPTION):
+    """Crée le compte et le profil d'une nouvelle personne (à appeler dans une transaction)."""
+    username = _generer_username_unique(prenom)
+    user = User.objects.create_user(
+        username=username,
+        email=courriel,
+        password=password or None,
+        first_name=prenom,
+        last_name=nom_complet,
+    )
+    if not password:
+        user.set_unusable_password()
+        user.save(update_fields=["password"])
+    profile, _ = UserProfile.objects.get_or_create(user=user)
+    # Une personne invitée par un pionnier entre directement comme pionnier parrainé (accès Mur V1).
+    # Une inscription autonome sans invitation reste en statut collaborateur jusqu'à son premier vouch.
+    profile.role = UserProfile.MEMBER if invitation is not None else UserProfile.COLLABORATEUR
+    profile.nom_artiste = prenom
+    profile.village = village
+    if coords:
+        profile.lat, profile.lon = coords
+    profile.onboarding_etape = 0
+    if invitation is not None:
+        profile.parrain = invitation.parrain
+        profile.entente_acceptee_le = timezone.now()
+    profile.save()
+
+    # L'inscription seule n'est jamais une autorisation de publication :
+    # seule la case explicitement cochée par la personne crée la preuve de consentement.
+    if consentement_pub:
+        enregistrer_consentement_publication(user, accorde=True, source=source_consentement)
+    return user, profile
+
+
+def coordonnees_village(village):
+    """Géolocalisation douce à l'échelle du village (référentiel hors-ligne d'abord, zéro blocage)."""
+    if not village:
+        return None
+    try:
+        return centroide_village_connu(village) or resoudre_coordonnees_village(village)
+    except Exception:
+        return None
+
+
 def _provisionner_nextcloud(user, profile, prenom, courriel, parrain_nom="",
                             nc_externe_url="", nc_externe_token=""):
     """Crée le compte Nextcloud + la voûte. Ne bloque jamais l'inscription.
@@ -219,13 +265,7 @@ def inscription(request, jeton=None):
     if User.objects.filter(email__iexact=courriel).exists():
         return err("Ce courriel est déjà lié à un compte. Connecte-toi par courriel ou avec ton mot de passe.")
 
-    # Géolocalisation douce à l'échelle du village (référentiel hors-ligne d'abord, zéro blocage)
-    coords = None
-    if village:
-        try:
-            coords = centroide_village_connu(village) or resoudre_coordonnees_village(village)
-        except Exception:
-            coords = None
+    coords = coordonnees_village(village)
 
     with transaction.atomic():
         inv_verrou = None
@@ -244,39 +284,11 @@ def inscription(request, jeton=None):
                     status=410,
                 )
 
-        username = _generer_username_unique(prenom)
-        user = User.objects.create_user(
-            username=username,
-            email=courriel,
-            password=password or None,
-            first_name=prenom,
-            last_name=nom_complet,
+        user, profile = creer_membre(
+            prenom, courriel, nom_complet=nom_complet, village=village, password=password,
+            coords=coords, invitation=inv_verrou, consentement_pub=consentement_pub,
         )
-        if not password:
-            user.set_unusable_password()
-            user.save(update_fields=["password"])
-        profile, _ = UserProfile.objects.get_or_create(user=user)
-        # Une personne invitée par un pionnier entre directement comme pionnier parrainé (accès Mur V1).
-        # Une inscription autonome sans invitation reste en statut collaborateur jusqu'à son premier vouch.
-        profile.role = UserProfile.MEMBER if inv_verrou is not None else UserProfile.COLLABORATEUR
-        profile.nom_artiste = prenom
-        profile.village = village
-        if coords:
-            profile.lat, profile.lon = coords
-        profile.onboarding_etape = 0
-        if inv_verrou is not None:
-            profile.parrain = inv_verrou.parrain
-            profile.entente_acceptee_le = timezone.now()
-        profile.save()
-
-        # L'inscription seule n'est jamais une autorisation de publication :
-        # seule la case explicitement cochée par la personne crée la preuve de consentement.
-        if consentement_pub:
-            enregistrer_consentement_publication(
-                user,
-                accorde=True,
-                source=ConsentementPublication.SOURCE_INSCRIPTION,
-            )
+        username = user.username
 
         if inv_verrou is not None:
             inv_verrou.utilisee_par = user
