@@ -137,7 +137,7 @@ class ParcoursPionnierEtAccueilAlmaTests(TestCase):
         self.assertIn("# Mon profil Almanak — Camille", voute_md)
         self.assertIn("Sainte-Émélie-de-l'Énergie", voute_md)
         self.assertIn("[[2-Projets/", voute_md)
-        self.assertIn("[[3-Casquettes/Artisan|Artisan]]", voute_md)
+        self.assertIn("[[3-Rôles/Artisan|Artisan]]", voute_md)
         self.assertIn("[[4-Ressources/", voute_md)
         self.assertIn("parrain: Yonathan", voute_md)
 
@@ -145,8 +145,8 @@ class ParcoursPionnierEtAccueilAlmaTests(TestCase):
         chemins = {n["chemin"] for n in dernier["profil"]["voute_notes"]}
         self.assertIn("_Hub.md", chemins)
         self.assertIn("Mon profil Almanak.md", chemins)
-        self.assertIn("3-Casquettes/Artisan.md", chemins)
-        self.assertIn("3-Casquettes/Permaculteur.md", chemins)
+        self.assertIn("3-Rôles/Artisan.md", chemins)
+        self.assertIn("3-Rôles/Permaculteur.md", chemins)
         self.assertTrue(any(c.startswith("2-Projets/") for c in chemins))
         self.assertTrue(any(c.startswith("4-Ressources/") and "nourricière" in c for c in chemins))
         self.assertTrue(any(c.startswith("4-Ressources/") and "Affûtage" in c for c in chemins))
@@ -162,7 +162,7 @@ class ParcoursPionnierEtAccueilAlmaTests(TestCase):
         self.assertTrue(any(n.endswith("/CLAUDE.md") for n in noms_zip))
         self.assertTrue(any(n.endswith("/SKILLS.md") for n in noms_zip))
         self.assertTrue(any(n.endswith("/1-Inbox/_Contexte.md") for n in noms_zip))
-        self.assertTrue(any(n.endswith("/3-Casquettes/Artisan.md") for n in noms_zip))
+        self.assertTrue(any(n.endswith("/3-Rôles/Artisan.md") for n in noms_zip))
 
     def test_missions_depart_mur_se_cochent_automatiquement_puis_disparaissent(self):
         self.client.post(

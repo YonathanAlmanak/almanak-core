@@ -165,7 +165,7 @@ def creer_voute_pioneer(nc_username: str) -> bool:
       Almanak/
         1-Inbox/
         2-Projets/
-        3-Casquettes/
+        3-Rôles/
         4-Ressources/
         5-Archives/
     + Almanak/Bienvenue.md
@@ -182,7 +182,7 @@ def creer_voute_pioneer(nc_username: str) -> bool:
             "Almanak",
             "Almanak/1-Inbox",
             "Almanak/2-Projets",
-            "Almanak/3-Casquettes",
+            "Almanak/3-Rôles",
             "Almanak/4-Ressources",
             "Almanak/5-Archives",
         ]
@@ -205,7 +205,7 @@ Ta voûte Almanak est maintenant prête.
 
 - **1-Inbox/** — tes captures rapides, idées brutes, notes à trier
 - **2-Projets/** — tes projets actifs (un sous-dossier par projet)
-- **3-Casquettes/** — tes rôles récurrents (Artiste, Entrepreneur, Parent…)
+- **3-Rôles/** — tes rôles récurrents (Artiste, Entrepreneur, Parent…)
 - **4-Ressources/** — tes références externes, lectures, inspirations
 - **5-Archives/** — tes projets terminés ou en pause
 
@@ -290,7 +290,7 @@ class VouteAdapter:
         jour = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         lignes = ["---", "type: index", "tags: [index, almanak]", f"created: {jour}", "status: actif",
                   "---", "", "# Index de la voûte", ""]
-        for d in ("Racine", "1-Inbox", "2-Projets", "3-Casquettes", "4-Ressources", "5-Archives"):
+        for d in ("Racine", "1-Inbox", "2-Projets", "3-Rôles", "4-Ressources", "5-Archives"):
             lignes += [f"## {d}", ""] + [f"- [[{c}]]" for c in sorted(par_dossier.pop(d, []))] + [""]
         for d, chemins in sorted(par_dossier.items()):
             lignes += [f"## {d}", ""] + [f"- [[{c}]]" for c in sorted(chemins)] + [""]
@@ -322,7 +322,7 @@ status: actif
 # La voûte de {nom}
 
 Cinq dossiers, le même classement pour tout le village : 1-Inbox (ce qui arrive), 2-Projets,
-3-Casquettes, 4-Ressources, 5-Archives. Chacun a son `_Contexte.md` ; lire celui du dossier avant d'y écrire.
+3-Rôles, 4-Ressources, 5-Archives. Chacun a son `_Contexte.md` ; lire celui du dossier avant d'y écrire.
 `INDEX.md` est la table des matières, tenue à jour par Almanak.
 
 Une note = une idée. Chaque note a ses étiquettes en tête : type, tags, created, status.
@@ -485,7 +485,7 @@ Cette voûte est un espace à ton nom, d'où tu peux collaborer avec le Néovill
 ton Portrait, tes réponses au Micro ouvert, ton offre culturelle.
 
 - **1-Inbox/** : ce que tu déposes y arrive, étiqueté, avant d'être rangé.
-- **2-Projets/**, **3-Casquettes/**, **4-Ressources/**, **5-Archives/** : le rangement.
+- **2-Projets/**, **3-Rôles/**, **4-Ressources/**, **5-Archives/** : le rangement.
 - **Ce qu'Alma sait de moi.md** : ce qu'elle retient de toi. Tu peux le lire et le corriger.
 
 Le même classement sert à tout le village.
@@ -514,7 +514,7 @@ _Alma complète cette page au fil de ton Portrait et de tes réponses au Micro o
 
         for dossier in [
             "Almanak", "Almanak/1-Inbox", "Almanak/2-Projets",
-            "Almanak/3-Casquettes", "Almanak/4-Ressources", "Almanak/5-Archives",
+            "Almanak/3-Rôles", "Almanak/4-Ressources", "Almanak/5-Archives",
         ]:
             self.creer_dossier(dossier)
 
@@ -535,7 +535,7 @@ Ta voûte Almanak est un second cerveau personnel — un espace où tes idées, 
 |---|---|
 | **1-Inbox/** | Captures rapides, non triées — idées brutes, notes vocales, liens |
 | **2-Projets/** | Projets actifs — un sous-dossier par projet |
-| **3-Casquettes/** | Tes rôles récurrents — Artiste, Entrepreneur, Parent… |
+| **3-Rôles/** | Tes rôles récurrents — Artiste, Entrepreneur, Parent… |
 | **4-Ressources/** | Références externes — lectures, inspirations, ressources |
 | **5-Archives/** | Projets terminés ou en pause |
 
@@ -573,7 +573,7 @@ status: à trier
 ```
 
 ## Traitement
-Chaque semaine : lire chaque note, décider → Projets, Casquettes, Ressources ou Archives.
+Chaque semaine : lire chaque note, décider → Projets, Rôles, Ressources ou Archives.
 """)
 
         # ── 2-Projets ────────────────────────────────────────────────────────
@@ -604,19 +604,19 @@ status: actif | hypothèse | à trier | archivé
 Ne jamais mettre le détail dans `_Hub.md` — seulement la vue d'ensemble et les liens.
 """)
 
-        # ── 3-Casquettes ──────────────────────────────────────────────────────
-        self.ecrire("Almanak/3-Casquettes/_Contexte.md", f"""---
+        # ── 3-Rôles ──────────────────────────────────────────────────────
+        self.ecrire("Almanak/3-Rôles/_Contexte.md", f"""---
 type: contexte
 tags: [casquettes, roles, almanak]
 created: {aujourd_hui}
 status: actif
 ---
 
-# Casquettes — rôles récurrents de {nom}
+# Rôles récurrents de {nom}
 
 Même structure que `2-Projets/` : un sous-dossier par rôle, avec `_Hub.md` + `CONTEXT.md`.
 
-## Casquettes à créer (suggestions)
+## Rôles à créer (suggestions)
 - Artiste et créateur
 - Entrepreneur
 - Parent

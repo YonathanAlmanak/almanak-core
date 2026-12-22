@@ -779,7 +779,7 @@ class VouteDepotTest(TestCase):
         self.assertNotIn(":", o.voute_chemin)
         # Plus de partage depuis l'audit : la voûte est dans le compte de la personne
         self.assertIn(f"{self.RACINE}/Bienvenue.md", self.nc.fichiers)
-        for d in ("1-Inbox", "2-Projets", "3-Casquettes", "4-Ressources", "5-Archives"):
+        for d in ("1-Inbox", "2-Projets", "3-Rôles", "4-Ressources", "5-Archives"):
             self.assertIn(f"{self.RACINE}/{d}/_Contexte.md", self.nc.fichiers)
         self.assertTrue(o.voute_chemin.startswith("Almanak/1-Inbox/"))
         self.assertIn(f"{self.RACINE}/_Contexte.md", self.nc.fichiers)

@@ -83,7 +83,7 @@ NC_BASE = "https://atelier.neovillage.org"
 
 
 
-VOUTE_STRUCTURE = ["1-Inbox", "2-Projets", "3-Casquettes", "4-Ressources", "5-Archives"]
+VOUTE_STRUCTURE = ["1-Inbox", "2-Projets", "3-Rôles", "4-Ressources", "5-Archives"]
 
 # Tous les widgets du tableau de bord ; ceux que voit un collaborateur (chantier du 30/11/26).
 WIDGETS_TOUS = [

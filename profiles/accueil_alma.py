@@ -200,7 +200,7 @@ def construire_voute_atomique(user, profile: UserProfile) -> list[dict]:
     - `_Hub.md` : vue d'ensemble avec `[[wikiliens]]` uniquement (jamais le détail).
     - `Mon profil Almanak.md` : fiche générale d'identité + liens vers les notes atomiques.
     - `2-Projets/<Projet>.md` : 1 note atomique par projet actif.
-    - `3-Casquettes/<Casquette>.md` : 1 note atomique par casquette.
+    - `3-Rôles/<Casquette>.md` : 1 note atomique par casquette.
     - `4-Ressources/<Concept>.md` : 1 note atomique par passion ou savoir-faire (dédoublonné).
     """
     nom = nom_public_utilisateur(user)
@@ -237,10 +237,10 @@ def construire_voute_atomique(user, profile: UserProfile) -> list[dict]:
         ])
         notes_projets.append({"chemin": chemin, "titre": titre, "categorie": "2-Projets", "contenu": md})
 
-    # 2. Notes atomiques : Casquettes -> 3-Casquettes/
+    # 2. Notes atomiques : Casquettes -> 3-Rôles/
     for casq in profile.casquettes_liste()[:6]:
         titre = _nom_fichier_note(casq, "Casquette")
-        chemin = f"3-Casquettes/{titre}.md"
+        chemin = f"3-Rôles/{titre}.md"
         md = "\n".join([
             _frontmatter("casquette", ["casquette", "almanak"], jour, {"auteur": nom}),
             "",
@@ -255,7 +255,7 @@ def construire_voute_atomique(user, profile: UserProfile) -> list[dict]:
             "- [[_Hub|Vue d'ensemble de ma voûte]]",
             "",
         ])
-        notes_casquettes.append({"chemin": chemin, "titre": titre, "categorie": "3-Casquettes", "contenu": md})
+        notes_casquettes.append({"chemin": chemin, "titre": titre, "categorie": "3-Rôles", "contenu": md})
 
     # 3. Notes atomiques : Passions & Savoir-faire à transmettre -> 4-Ressources/ (dédoublonné)
     for passion in _decouper_items(profile.passions, max_items=6):
@@ -328,7 +328,7 @@ def construire_voute_atomique(user, profile: UserProfile) -> list[dict]:
     if notes_casquettes:
         a_contenu = True
         lignes_profil.append("## Mes casquettes")
-        lignes_profil.extend([f"- [[3-Casquettes/{n['titre']}|{n['titre']}]]" for n in notes_casquettes])
+        lignes_profil.extend([f"- [[3-Rôles/{n['titre']}|{n['titre']}]]" for n in notes_casquettes])
         lignes_profil.append("")
     if notes_projets:
         a_contenu = True
@@ -359,8 +359,8 @@ def construire_voute_atomique(user, profile: UserProfile) -> list[dict]:
         "## Mes projets (`2-Projets/`)",
         *([f"- [[2-Projets/{n['titre']}|{n['titre']}]]" for n in notes_projets] or ["_À compléter._"]),
         "",
-        "## Mes casquettes (`3-Casquettes/`)",
-        *([f"- [[3-Casquettes/{n['titre']}|{n['titre']}]]" for n in notes_casquettes] or ["_À compléter._"]),
+        "## Mes casquettes (`3-Rôles/`)",
+        *([f"- [[3-Rôles/{n['titre']}|{n['titre']}]]" for n in notes_casquettes] or ["_À compléter._"]),
         "",
         "## Passions & savoir-faire (`4-Ressources/`)",
         *([f"- [[4-Ressources/{n['titre']}|{n['titre']}]]" for n in notes_ressources] or ["_À compléter._"]),
@@ -406,7 +406,7 @@ def _synchroniser_voute_nextcloud(user, profile: UserProfile, notes: list[dict])
                 if adapter._absent("Almanak/_Hub.md"):
                     adapter.ecrire("Almanak/_Hub.md", contenu)
             else:
-                # Notes atomiques (2-Projets/, 3-Casquettes/, 4-Ressources/) : création non destructive uniquement
+                # Notes atomiques (2-Projets/, 3-Rôles/, 4-Ressources/) : création non destructive uniquement
                 cible = f"Almanak/{chemin}"
                 if adapter._absent(cible):
                     adapter.ecrire(cible, contenu)
