@@ -527,6 +527,10 @@ class PipelineMediasTest(TransactionTestCase):
                 cible.write_text(contenu, encoding="utf-8")
                 return True
 
+            def lire_contenu(self, chemin):
+                cible = dossier_voute / chemin
+                return cible.read_text(encoding="utf-8") if cible.is_file() else None
+
             def delete(self, *args, **kwargs):
                 raise AssertionError("Aucune suppression dans la voûte Nextcloud n'est autorisée.")
 
@@ -538,14 +542,14 @@ class PipelineMediasTest(TransactionTestCase):
             )
             self.assertEqual(r.status_code, 302)
 
-            notes_qdj = list((dossier_voute / "Almanak/Questions du jour").glob("*.md"))
+            notes_qdj = list((dossier_voute / "Almanak/1-Inbox").glob("Micro Ouvert — *.md"))
             self.assertEqual(len(notes_qdj), 1)
             texte_note = notes_qdj[0].read_text(encoding="utf-8")
             self.assertIn("consent_profil: false", texte_note)
             self.assertIn("consent_accueil: false", texte_note)
 
             # La vidéo déposée dans la voûte est déjà dépourvue de GPS (nettoyée avant stockage).
-            videos_voute = list((dossier_voute / "Almanak/Questions du jour/videos").glob("*.mp4"))
+            videos_voute = list((dossier_voute / "Almanak/Micro Ouvert/medias").glob("*.mp4"))
             self.assertEqual(len(videos_voute), 1)
             self.assertNotIn(b"45.5017", videos_voute[0].read_bytes())
 

@@ -189,3 +189,60 @@ class CompteurRelaisTest(TestCase):
         self.assertIsNone(ReponseQDJ.objects.get(user=self.yonathan, question_id="ici").relais_par)
         r = self.client.get("/questions/repondre/?q=projet&par=<script>")
         self.assertNotContains(r, 'name="relais_par"')
+
+
+class VouteInboxTest(TestCase):
+    """Q811 : la réponse arrive « à trier » dans 1-Inbox/ ; le tri d'Alma n'est jamais défait."""
+
+    def setUp(self):
+        self.u = User.objects.create_user("lea", "lea@example.org", "un-mot-de-passe-solide")
+        p, _ = UserProfile.objects.get_or_create(user=self.u)
+        p.nc_username, p.voute_initialisee = "lea", True
+        p.save()
+        self.fichiers = {}
+        fichiers = self.fichiers
+
+        class FausseVoute:
+            def __init__(self, profil):
+                pass
+
+            def creer_dossier(self, chemin):
+                return True
+
+            def deposer(self, chemin, flux, mime):
+                fichiers[chemin] = flux.read()
+                return True
+
+            def ecrire(self, chemin, md):
+                fichiers[chemin] = md
+                return True
+
+            def lire_contenu(self, chemin):
+                return fichiers.get(chemin)
+
+        self.patch = mock.patch("profiles.views.VouteAdapter", FausseVoute)
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+
+    def test_note_a_trier_dans_inbox(self):
+        from .views import _ecrire_qdj_dans_voute
+        rep = ReponseQDJ.objects.create(user=self.u, question_id="ici", corps="Le lac.",
+                                        question_texte="Qu'est-ce qui te garde ici, dans ton village ?")
+        _ecrire_qdj_dans_voute(self.u, rep)
+        chemins = list(self.fichiers)
+        self.assertEqual(len(chemins), 1)
+        self.assertTrue(chemins[0].startswith("Almanak/1-Inbox/Micro Ouvert — "))
+        self.assertNotIn("?", chemins[0])
+        md = self.fichiers[chemins[0]]
+        for cle in ("type: micro-ouvert", "tags: [micro-ouvert]", "created:", "status: à trier", "question_id: ici"):
+            self.assertIn(cle, md)
+
+    def test_consentement_ne_recree_pas_une_note_triee(self):
+        from .views import _ecrire_qdj_dans_voute
+        rep = ReponseQDJ.objects.create(user=self.u, question_id="ici", corps="Le lac.", question_texte="Ici ?")
+        _ecrire_qdj_dans_voute(self.u, rep, inclure_media=False)
+        self.assertEqual(self.fichiers, {})
+        _ecrire_qdj_dans_voute(self.u, rep)
+        self.fichiers.clear()  # Alma l'a triée hors de l'Inbox
+        _ecrire_qdj_dans_voute(self.u, rep, inclure_media=False)
+        self.assertEqual(self.fichiers, {})

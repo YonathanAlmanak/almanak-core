@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import re
 import uuid
 from collections import Counter
 from pathlib import Path
@@ -97,8 +98,25 @@ WIDGETS_TOUS = [
 WIDGETS_COLLABORATEUR = []
 
 
+VOUTE_INBOX = "Almanak/1-Inbox"
+VOUTE_MEDIAS_MICRO = "Almanak/Micro Ouvert/medias"
+
+
+def _nom_note_micro_ouvert(rep):
+    """« Micro Ouvert — 2026-12-22 — Qu'est-ce qui te garde ici, dans ton village.md » (sans caractères interdits)."""
+    titre = re.sub(r'[\\/:*?"<>|#^\[\]]+', '', rep.question_texte or rep.question_id).strip(' .')
+    titre = re.sub(r'\s+', ' ', titre)[:70].rstrip(' .') or rep.question_id
+    return f"Micro Ouvert — {rep.created.strftime('%Y-%m-%d')} — {titre}.md"
+
+
 def _ecrire_qdj_dans_voute(user, rep, *, inclure_media=True):
-    """Écrit/met à jour une réponse QDJ dans la voûte Nextcloud du pionnier (streaming sans RAM)."""
+    """Dépose une réponse Micro Ouvert dans 1-Inbox/ de la voûte du membre, pour qu'Alma la trie (Q811).
+
+    La note arrive « à trier » dans 1-Inbox/ ; le média vit dans un dossier stable
+    (Almanak/Micro Ouvert/medias/) et la note l'intègre par ![[nom]], lien qui survit au tri.
+    Une simple mise à jour des consentements (inclure_media=False) ne recrée jamais une note
+    déjà triée hors de l'Inbox. Le média est transféré en flux (sans charger 100 Mo en RAM).
+    """
     try:
         profile = user.profile
     except Exception:
@@ -108,36 +126,39 @@ def _ecrire_qdj_dans_voute(user, rep, *, inclure_media=True):
 
     adapter = VouteAdapter(profile)
     date_str = rep.created.strftime('%Y-%m-%d')
+    chemin = f"{VOUTE_INBOX}/{_nom_note_micro_ouvert(rep)}"
+    if not inclure_media and adapter.lire_contenu(chemin) is None:
+        return
 
-    # Dossiers
-    adapter.creer_dossier("Almanak/Questions du jour")
-    if rep.video and inclure_media:
-        adapter.creer_dossier("Almanak/Questions du jour/videos")
-
-    # Vidéo — transfert en flux (sans charger jusqu'à 100 Mo en mémoire)
-    video_ref = ""
-    if rep.video:
-        ext_vid = os.path.splitext(rep.video.name)[1].lower() or ".mp4"
-        video_nom = f"{date_str}-{rep.question_id}{ext_vid}"
-        video_chemin = f"Almanak/Questions du jour/videos/{video_nom}"
+    adapter.creer_dossier(VOUTE_INBOX)
+    media_ref = ""
+    for champ, sorte in (("video", "video"), ("audio", "audio")):
+        fichier = getattr(rep, champ)
+        if not fichier:
+            continue
+        ext = os.path.splitext(fichier.name)[1].lower() or (".mp4" if sorte == "video" else ".m4a")
+        media_nom = f"{date_str}-{rep.question_id}{ext}"
         if inclure_media:
             try:
-                mime_vid = medias_prives._type_mime_sur(Path(rep.video.name), "video")
-                with rep.video.open('rb') as flux:
-                    if adapter.deposer(video_chemin, flux, mime_vid):
-                        video_ref = f"\n[▶ Vidéo](videos/{video_nom})\n"
+                adapter.creer_dossier(VOUTE_MEDIAS_MICRO)
+                mime = medias_prives._type_mime_sur(Path(fichier.name), sorte)
+                with fichier.open('rb') as flux:
+                    if not adapter.deposer(f"{VOUTE_MEDIAS_MICRO}/{media_nom}", flux, mime):
+                        continue
             except Exception as exc:
-                logger.warning(
-                    "Copie vidéo QDJ vers la voûte impossible (rep=%s) : %s", rep.pk, exc
-                )
-        else:
-            video_ref = f"\n[▶ Vidéo](videos/{video_nom})\n"
+                logger.warning("Copie %s Micro Ouvert vers la voûte impossible (rep=%s) : %s", sorte, rep.pk, exc)
+                continue
+        media_ref += f"\n![[{media_nom}]]\n"
 
-    # Fichier Markdown (inclut les marqueurs factuels de consentement — CONS-05)
+    # Frontmatter du vault + marqueurs factuels de consentement (CONS-05)
+    question = (rep.question_texte or "").replace('"', "'")
     md = f"""---
-type: question-du-jour
-question_id: {rep.question_id}
+type: micro-ouvert
+tags: [micro-ouvert]
 created: {date_str}
+status: à trier
+question_id: {rep.question_id}
+question: "{question}"
 publie: {"true" if rep.publie else "false"}
 consent_profil: {"true" if rep.consent_profil else "false"}
 consent_accueil: {"true" if rep.consent_accueil else "false"}
@@ -150,9 +171,7 @@ consent_accueil: {"true" if rep.consent_accueil else "false"}
         md += f"> « {rep.citation} »\n\n"
     if rep.corps:
         md += rep.corps.strip() + "\n"
-    md += video_ref
-
-    chemin = f"Almanak/Questions du jour/{date_str} — {rep.question_id}.md"
+    md += media_ref
     adapter.ecrire(chemin, md)
 
 
