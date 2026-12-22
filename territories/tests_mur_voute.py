@@ -80,6 +80,8 @@ class MurVouteCommuneTests(TestCase):
         self.assertTrue(mur_voute.synchroniser(pub))
         self.assertFalse(PublicationMur.objects.get(pk=pub.pk).voute_en_attente)
 
+        # La conversation va dans le dossier partagé par le compte du village, pas dans Almanak/.
+        self.assertTrue(mur_voute.chemin_conversation(pub).startswith("Mur/"))
         conv = self._conversation(pub)
         self.assertIn("type: conversation-mur", conv)
         self.assertIn("Corvée de bois samedi ?", conv)
