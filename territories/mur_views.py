@@ -250,6 +250,7 @@ def mur_pionniers(request):
                     "auteur_username": c.auteur.username,
                     "texte": c.texte if not c.retire else "",
                     "retire": c.retire,
+                    "mention_retire": mur_voute.mention_commentaire_retire(_nom_affiche(c.auteur), c.retire_le or c.cree_le),
                     "cree_le": c.cree_le,
                     "peut_supprimer": not c.retire and (c.auteur_id == request.user.id or request.user.is_superuser),
                 }
@@ -796,18 +797,20 @@ def mur_personnel_commenter(request, username: str, pk: int):
 @login_required
 @require_POST
 def mur_personnel_commentaire_supprimer(request, username: str, pk: int):
-    """Supprime un commentaire sur un mur personnel (auteur du commentaire, propriétaire du mur ou superadmin)."""
+    """Retire un commentaire sur un mur personnel (seul son auteur peut le retirer, soft-delete partout).
+
+    Décision du 22 déc. : le texte d'un commentaire reste à son auteur ; le propriétaire d'un mur
+    ne retire pas le commentaire d'une autre personne (seul le village masque avec trace, avis et appel).
+    """
     cible = get_object_or_404(User, username=username, is_active=True)
     c = get_object_or_404(CommentaireMur, pk=pk, publication__auteur=cible)
-    if c.auteur_id != request.user.id and cible.pk != request.user.id and not request.user.is_superuser:
-        return HttpResponse("Accès refusé.", status=403)
+    if c.auteur_id != request.user.id:
+        return HttpResponse("Seul l'auteur d'un commentaire peut le retirer.", status=403)
     pub_id = c.publication_id
+    c.retire = True
+    c.retire_le = timezone.now()
+    c.texte = ""
+    c.save(update_fields=["retire", "retire_le", "texte"])
     if est_pionnier_parraine(cible):
-        c.retire = True
-        c.retire_le = timezone.now()
-        c.texte = ""
-        c.save(update_fields=["retire", "retire_le", "texte"])
         mur_voute.a_jour(pub_id)
-    else:
-        c.delete()
     return redirect(_url_mur_perso(cible.username, f"pub-{pub_id}"))

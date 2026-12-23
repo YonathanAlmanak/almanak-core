@@ -327,11 +327,32 @@ class MurPionniersTests(TestCase):
             comm = CommentaireMur.objects.get(publication=pub_pub)
             self.assertContains(self.client.get(f"/p/{self.collab.username}/"), "Magnifiques semis !")
 
-            # 8. Le propriétaire du mur peut modérer (supprimer) le commentaire d'un visiteur + supprimer ses posts
+            # 8. Décision du 22 déc. : le propriétaire du mur NE PEUT PAS retirer le commentaire d'un autre (403).
+            #    Seul l'auteur du commentaire (Marie) peut le retirer — et sur un mur gratuit aussi,
+            #    il reste dans le fil comme « Commentaire retiré par Marie, le … » (soft-delete, jamais c.delete()).
+            from territories import mur_voute
             self.client.force_login(self.collab)
-            self.client.post(f"/p/{self.collab.username}/commentaire/{comm.pk}/supprimer/")
-            self.assertFalse(CommentaireMur.objects.filter(pk=comm.pk).exists())
+            self.assertEqual(
+                self.client.post(f"/p/{self.collab.username}/commentaire/{comm.pk}/supprimer/").status_code,
+                403,
+            )
+            comm.refresh_from_db()
+            self.assertFalse(comm.retire)
+            self.assertEqual(comm.texte, "Magnifiques semis !")
 
+            self.client.force_login(self.pionnier)
+            r_ret = self.client.post(f"/p/{self.collab.username}/commentaire/{comm.pk}/supprimer/")
+            self.assertEqual(r_ret.status_code, 302)
+            comm.refresh_from_db()
+            self.assertTrue(comm.retire)
+            self.assertEqual(comm.texte, "")
+            self.assertIsNotNone(comm.retire_le)
+            r_apres = self.client.get(f"/p/{self.collab.username}/")
+            self.assertContains(r_apres, f"Commentaire retiré par Marie, le {mur_voute.date_courte(comm.retire_le)}")
+            self.assertNotContains(r_apres, "Magnifiques semis !")
+
+            # Le propriétaire peut toujours supprimer sa propre publication (+ nettoyage fichier photo)
+            self.client.force_login(self.collab)
             chemin_photo = Path(self.tmpdir.name) / pub_pub.image_relatif
             self.assertTrue(chemin_photo.is_file())
             self.client.post(f"/p/{self.collab.username}/pub/{pub_pub.pk}/action/", {"action": "supprimer"})

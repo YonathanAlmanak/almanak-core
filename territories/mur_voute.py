@@ -41,6 +41,21 @@ logger = logging.getLogger(__name__)
 DOSSIER = "4-Ressources/Mur"
 AVIS = "Ton commentaire sera lu par les personnes qui suivent cette publication, et par leur IA."
 _MARQUE = re.compile(r"^<!-- commentaire id=(\d+) auteur=(\S+) date=(\S+)(?: retire)? -->$")
+_MOIS_FR = (
+    "", "janv.", "févr.", "mars", "avr.", "mai", "juin",
+    "juill.", "août", "sept.", "oct.", "nov.", "déc.",
+)
+
+
+def date_courte(dt) -> str:
+    """Date courte en français (ex. « 23 déc. »)."""
+    d = timezone.localtime(dt) if dt else timezone.localtime()
+    return f"{d.day} {_MOIS_FR[d.month]}"
+
+
+def mention_commentaire_retire(nom: str, dt) -> str:
+    """Mention affichée pour un commentaire retiré (voûte et écran, jamais barré)."""
+    return f"Commentaire retiré par {nom}, le {date_courte(dt)}"
 
 
 class VouteVillage(VouteAdapter):
@@ -86,8 +101,25 @@ def chemin_conversation(pub):
     return f"{dossier_village()}/{nom_fichier(pub)}"
 
 
+def chemin_archive(pub):
+    """Emplacement d'une conversation retirée, archivée dans la voûte commune."""
+    return f"{dossier_village()}/Archives/{nom_fichier(pub)}"
+
+
 def lien_web(pub):
     return f"{settings.ALMANAK_URL}/mur/#pub-{pub.pk}"
+
+
+def _personnes(pub, commentaires=None) -> list[str]:
+    """Liste ordonnée sans doublon des participants (auteur + commentateurs)."""
+    noms = [_nom(pub.auteur)]
+    if commentaires is None:
+        commentaires = pub.commentaires.select_related("auteur", "auteur__profile").order_by("cree_le", "pk")
+    for c in commentaires:
+        n = _nom(c.auteur)
+        if n not in noms:
+            noms.append(n)
+    return noms
 
 
 def extrait(pub, limite=280):
@@ -95,27 +127,45 @@ def extrait(pub, limite=280):
     return texte[:limite] + ("…" if len(texte) > limite else "")
 
 
-def conversation(pub):
-    """La conversation complète en Markdown : elle se comprend seule, pour une personne ou son IA."""
+def conversation(pub, *, archive: bool = False):
+    """La conversation complète en Markdown : elle se comprend seule, pour une personne ou son IA.
+
+    Si `archive=True` (publication retirée), la conversation complète reste conservée aux archives
+    de la voûte commune avec le statut `retiré` et un bandeau explicite.
+    """
     jour = timezone.localtime(pub.cree_le).date().isoformat()
+    jour_retrait = timezone.localdate().isoformat()
     commentaires = list(pub.commentaires.select_related("auteur", "auteur__profile").order_by("cree_le", "pk"))
     resonances = list(pub.resonances.select_related("auteur", "auteur__profile").order_by("cree_le", "pk"))
+    personnes = _personnes(pub, commentaires)
+    tags = "[almanak, mur, conversation, retiré]" if archive else "[almanak, mur, conversation]"
     lignes = [
         "---",
         "type: conversation",
         f"titre: {_q(pub.titre_affiche())}",
         f"publication: {pub.pk}",
         f"auteur: {_q(_nom(pub.auteur))}",
+        f"personnes: [{', '.join(_q(p) for p in personnes)}]",
         f"genre: {pub.type}",
         "partage: pionniers",
-        "tags: [almanak, mur, conversation]",
+        f"tags: {tags}",
         f"created: {jour}",
-        "status: actif",
+        f"status: {'retiré' if archive else 'actif'}",
+    ]
+    if archive:
+        lignes.append(f"retire_le: {jour_retrait}")
+    lignes += [
         f"lien: {lien_web(pub)}",
         "---", "",
         f"# {pub.titre_affiche()}", "",
-        f"Publiée par {_nom(pub.auteur)} le {jour}.", "",
+        f"Publiée par {_nom(pub.auteur)} le {jour}. Lien vers la conversation : {lien_web(pub)}", "",
     ]
+    if archive:
+        lignes += [
+            f"> **Publication retirée le {jour_retrait}** — cette conversation a été déplacée aux archives "
+            "de la voûte commune et n'est plus diffusée sur le Mur. Chacun peut demander le retrait de son commentaire.",
+            "",
+        ]
     if pub.texte:
         lignes += [pub.texte.strip(), ""]
     if pub.lien:
@@ -126,10 +176,11 @@ def conversation(pub):
     for c in commentaires:
         moment = timezone.localtime(c.cree_le)
         if c.retire:
+            mention = mention_commentaire_retire(_nom(c.auteur), c.retire_le or c.cree_le)
             lignes += [
-                f"### ~~{_nom(c.auteur)}~~ · {moment:%Y-%m-%d %H:%M}",
+                f"### {_nom(c.auteur)} · {moment:%Y-%m-%d %H:%M}",
                 f"<!-- commentaire id={c.pk} auteur={c.auteur.username} date={c.cree_le.isoformat()} retire -->",
-                "> _Commentaire retiré._", "",
+                f"> _{mention}._", "",
             ]
         else:
             lignes += [
@@ -169,35 +220,60 @@ def lire_conversation(markdown):
              "texte": "\n".join(c.pop("lignes")).strip()} for c in commentaires]
 
 
-def fiche_renvoi(pub, personne):
+def fiche_renvoi(pub, personne, *, archive: bool = False):
     """La fiche de renvoi dans la voûte d'une personne : où est la discussion, et quand elle y a pris part."""
     derniere = pub.commentaires.filter(auteur=personne).order_by("-cree_le").values_list("cree_le", flat=True).first()
     participation = timezone.localtime(derniere).date().isoformat() if derniere else "aucun commentaire (suivi)"
     jour = timezone.localtime(pub.cree_le).date().isoformat()
-    return "\n".join([
+    jour_retrait = timezone.localdate().isoformat()
+    personnes = _personnes(pub)
+    cible_discussion = chemin_archive(pub) if archive else chemin_conversation(pub)
+    tags = "[almanak, mur, renvoi, retiré]" if archive else "[almanak, mur, renvoi]"
+    lignes = [
         "---",
         "type: renvoi-mur",
         f"titre: {_q(pub.titre_affiche())}",
         f"publication: {pub.pk}",
         f"auteur: {_q(_nom(pub.auteur))}",
-        "tags: [almanak, mur, renvoi]",
+        f"personnes: [{', '.join(_q(p) for p in personnes)}]",
+        f"tags: {tags}",
         f"created: {jour}",
-        "status: actif",
+        f"status: {'retiré' if archive else 'actif'}",
+    ]
+    if archive:
+        lignes.append(f"retire_le: {jour_retrait}")
+    lignes += [
         f"derniere_participation: {_q(participation)}",
-        f"discussion: {_q(chemin_conversation(pub))}",
+        f"discussion: {_q(cible_discussion)}",
         f"lien: {lien_web(pub)}",
         "---", "",
         f"# {pub.titre_affiche()}", "",
         f"Publiée par {_nom(pub.auteur)} le {jour}.", "",
-        f"> {extrait(pub)}" if extrait(pub) else "",
-        "",
-        f"Ta dernière participation : {participation}.", "",
-        "**Discussion complète** : dans la voûte commune du village, "
-        f"`{chemin_conversation(pub)}` (dossier `{dossier_village()}` partagé avec toi par "
-        f"{settings.NC_VOUTE_VILLAGE}). Aussi sur le Mur : {lien_web(pub)}", "",
-        "_Fiche de renvoi tenue à jour par l'Almanak : la conversation est confiée à la voûte "
-        "commune et n'est pas copiée ici, pour qu'un retrait s'applique partout._",
-    ]) + "\n"
+    ]
+    if archive:
+        lignes += [
+            f"> **Publication retirée le {jour_retrait}** — cette conversation a été déplacée aux archives "
+            "de la voûte commune et n'est plus diffusée sur le Mur.",
+            "",
+            f"Ta dernière participation : {participation}.", "",
+            "**Conversation archivée** : dans la voûte commune du village, "
+            f"`{cible_discussion}` (dossier `{dossier_village()}/Archives` partagé avec toi par "
+            f"{settings.NC_VOUTE_VILLAGE}).", "",
+            "_Fiche de renvoi tenue à jour par l'Almanak : la conversation retirée reste conservée dans les "
+            "archives de la voûte commune. Chacun peut demander le retrait de son commentaire._",
+        ]
+    else:
+        lignes += [
+            f"> {extrait(pub)}" if extrait(pub) else "",
+            "",
+            f"Ta dernière participation : {participation}.", "",
+            "**Discussion complète** : dans la voûte commune du village, "
+            f"`{cible_discussion}` (dossier `{dossier_village()}` partagé avec toi par "
+            f"{settings.NC_VOUTE_VILLAGE}). Aussi sur le Mur : {lien_web(pub)}", "",
+            "_Fiche de renvoi tenue à jour par l'Almanak : la conversation est confiée à la voûte "
+            "commune et n'est pas copiée ici, pour qu'un retrait s'applique partout._",
+        ]
+    return "\n".join(lignes) + "\n"
 
 
 CONTEXTE_MUR = """---
@@ -249,40 +325,40 @@ def synchroniser(pub):
     return ok
 
 
-def _trace_retrait(pub):
-    jour = timezone.localdate().isoformat()
-    return "\n".join([
-        "---", "type: conversation", f"publication: {pub.pk}", "tags: [almanak, mur, retiré]",
-        f"created: {timezone.localtime(pub.cree_le).date().isoformat()}", "status: retiré", "---", "",
-        f"# Publication retirée ({pub.pk})", "",
-        f"Cette publication a été retirée le {jour} ; sa conversation n'est plus diffusée.", "",
-    ])
-
-
-def _ecrire_retrait(fichier, trace, profils_pk):
+def _ecrire_retrait(fichier, contenu_archive, fiches_archive):
+    """Archive la conversation complète dans la voûte commune, retire la copie active et met à jour les fiches."""
     try:
         village = VouteVillage()
         if village.base_url:
-            village.ecrire(f"{dossier_village()}/{fichier}", trace)
-        for profile in UserProfile.objects.filter(pk__in=profils_pk).select_related("user"):
-            VouteAdapter(profile).ecrire(f"{DOSSIER}/{fichier}", trace)
+            ok_archive = village.ecrire(f"{dossier_village()}/Archives/{fichier}", contenu_archive)
+            if ok_archive:
+                village.supprimer(f"{dossier_village()}/{fichier}")
+        for profile_pk, fiche_md in fiches_archive:
+            profile = UserProfile.objects.filter(pk=profile_pk).select_related("user").first()
+            if profile and profile.nc_username:
+                VouteAdapter(profile).ecrire(f"{DOSSIER}/{fichier}", fiche_md)
     except Exception:
-        logger.exception("Mur : retrait dans les voûtes impossible (%s)", fichier)
+        logger.exception("Mur : archivage du retrait dans les voûtes impossible (%s)", fichier)
     finally:
         connection.close()
 
 
 def retirer(pub):
-    """À appeler juste avant de supprimer la publication : la conversation n'est plus diffusée.
+    """À appeler juste avant de supprimer la publication : la conversation va aux archives.
 
     Décision de Steve (22/12/26) : la conversation va aux archives de la voûte commune, marquée
     « publication retirée ». Les fiches de renvoi pointent vers l'archive. Chacun peut demander
     qu'on retire son commentaire.
     """
-    profils_pk = list(UserProfile.objects.filter(
-        user__suivis_mur__publication=pub, voute_initialisee=True).exclude(nc_username="")
-        .values_list("pk", flat=True))
-    args = (nom_fichier(pub), _trace_retrait(pub), profils_pk)
+    fichier = nom_fichier(pub)
+    contenu_archive = conversation(pub, archive=True)
+    profils = list(
+        UserProfile.objects.filter(user__suivis_mur__publication=pub, voute_initialisee=True)
+        .exclude(nc_username="")
+        .select_related("user")
+    )
+    fiches_archive = [(p.pk, fiche_renvoi(pub, p.user, archive=True)) for p in profils]
+    args = (fichier, contenu_archive, fiches_archive)
     if settings.VOUTES_ACTIVES:
         transaction.on_commit(lambda: threading.Thread(target=_ecrire_retrait, args=args, daemon=True).start())
     return args
