@@ -71,10 +71,10 @@ class MurVouteCommuneTests(TestCase):
         return VouteMemoire.ecrits.get(("village", mur_voute.chemin_conversation(pub)))
 
     def test_dossier_4_ressources_mur(self):
-        """Les conversations et fiches de renvoi vont dans 4-Ressources/Mur/ (décision Steve, 22/12/26)."""
+        """Les fiches de renvoi vont dans 4-Ressources/Mur/ ; la conversation, dans le dossier partagé Mur/."""
         pub = self._publier(self.marie, "Test dossier")
         mur_voute.synchroniser(pub)
-        self.assertTrue(mur_voute.chemin_conversation(pub).startswith("4-Ressources/Mur/"))
+        self.assertTrue(mur_voute.chemin_conversation(pub).startswith("Mur/"))
         fichier = f"4-Ressources/Mur/{mur_voute.nom_fichier(pub)}"
         self.assertIn(("marie", fichier), VouteMemoire.ecrits)
 
@@ -91,7 +91,7 @@ class MurVouteCommuneTests(TestCase):
         self.assertTrue(mur_voute.synchroniser(pub))
         self.assertFalse(PublicationMur.objects.get(pk=pub.pk).voute_en_attente)
 
-        self.assertTrue(mur_voute.chemin_conversation(pub).startswith("4-Ressources/Mur/"))
+        self.assertTrue(mur_voute.chemin_conversation(pub).startswith("Mur/"))
         conv = self._conversation(pub)
         self.assertIn("type: conversation", conv)
         self.assertIn("Corvée de bois samedi ?", conv)

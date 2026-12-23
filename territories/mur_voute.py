@@ -2,8 +2,9 @@
 Les conversations du Mur dans les voûtes (décision de Steve, 22/12/26, accord de Yonathan).
 
 Une seule version de chaque conversation, dans la voûte commune du village, dossier
-`4-Ressources/Mur` (décision « où ranger les communications », 22/12/26) :
-    4-Ressources/Mur/2026-12-22 — Titre (123).md
+`4-Ressources/Mur` (décision « où ranger les communications », 22/12/26). Le compte du village
+le partage : almanak-bot et les pionniers le voient sous le nom `Mur` à leur racine.
+    Mur/2026-12-22 — Titre (123).md
 Chaque personne qui suit la publication reçoit dans sa voûte une fiche de renvoi au même nom,
 dans 4-Ressources/Mur/ : titre, auteur, extrait, date de sa dernière participation et chemin
 de la discussion. Pas de copie : un retrait s'applique partout au prochain passage.
