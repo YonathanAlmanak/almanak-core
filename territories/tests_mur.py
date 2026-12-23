@@ -190,12 +190,14 @@ class MurPionniersTests(TestCase):
         self.assertEqual(c.auteur, self.pionnier2)
         self.assertContains(self.client.get("/mur/"), "Super idée le four à pain !")
 
-        # Marie ne peut pas supprimer le commentaire de Luc (403), Luc oui
+        # Marie ne peut pas retirer le commentaire de Luc (403), Luc oui (soft-delete, phase 2)
         self.client.force_login(self.pionnier)
         self.assertEqual(self.client.post(f"/mur/commentaire/{c.pk}/supprimer/").status_code, 403)
         self.client.force_login(self.pionnier2)
         self.client.post(f"/mur/commentaire/{c.pk}/supprimer/")
-        self.assertFalse(CommentaireMur.objects.filter(pk=c.pk).exists())
+        c.refresh_from_db()
+        self.assertTrue(c.retire)
+        self.assertEqual(c.texte, "")
 
         # Non-régression /atelier/
         self.assertEqual(self.client.get("/atelier/").status_code, 200)

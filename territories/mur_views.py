@@ -235,9 +235,10 @@ def mur_pionniers(request):
                     "id": c.pk,
                     "auteur_nom": _nom_affiche(c.auteur),
                     "auteur_username": c.auteur.username,
-                    "texte": c.texte,
+                    "texte": c.texte if not c.retire else "",
+                    "retire": c.retire,
                     "cree_le": c.cree_le,
-                    "peut_supprimer": c.auteur_id == request.user.id or request.user.is_superuser,
+                    "peut_supprimer": not c.retire and (c.auteur_id == request.user.id or request.user.is_superuser),
                 }
                 for c in p.commentaires.all()
             ],
@@ -480,13 +481,16 @@ def mur_commenter(request, pk: int):
 @login_required
 @require_POST
 def mur_commentaire_supprimer(request, pk: int):
-    """Supprime un commentaire (auteur ou superadmin)."""
+    """Retire un commentaire : le texte disparaît, la place reste (principe « confié »)."""
     c = get_object_or_404(CommentaireMur, pk=pk)
     if c.auteur_id != request.user.id and not request.user.is_superuser:
         return HttpResponse("Accès refusé.", status=403)
     pub_id = c.publication_id
-    c.delete()
-    mur_voute.a_jour(pub_id)  # retiré de la conversation commune et des fiches au prochain passage
+    c.retire = True
+    c.retire_le = timezone.now()
+    c.texte = ""
+    c.save(update_fields=["retire", "retire_le", "texte"])
+    mur_voute.a_jour(pub_id)
     return redirect(f"/mur/#pub-{pub_id}")
 
 

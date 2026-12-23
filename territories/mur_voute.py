@@ -1,13 +1,17 @@
 """
 Les conversations du Mur dans les voûtes (décision de Steve, 22/12/26, accord de Yonathan).
 
-Une seule version de chaque conversation, dans la voûte commune du village : le dossier `Mur`
-du compte `neovillage`, partagé avec almanak-bot (modification) et avec les pionniers (lecture) :
-    Mur/2026-12-22 — Titre (123).md   (la publication, ses commentaires, ses résonances)
-Chaque personne qui suit la publication (l'auteur, et quiconque commente ou clique « Suivre »)
-reçoit dans sa voûte une fiche de renvoi au même nom, dans Almanak/Mur/ : titre, auteur, extrait,
-date de sa dernière participation et chemin de la discussion. Pas de copie : un retrait
-s'applique partout au prochain passage.
+Une seule version de chaque conversation, dans la voûte commune du village, dossier
+`4-Ressources/Mur` (décision « où ranger les communications », 22/12/26). Le compte du village
+le partage : almanak-bot et les pionniers le voient sous le nom `Mur` à leur racine.
+    Mur/2026-12-22 — Titre (123).md
+Chaque personne qui suit la publication reçoit dans sa voûte une fiche de renvoi au même nom,
+dans 4-Ressources/Mur/ : titre, auteur, extrait, date de sa dernière participation et chemin
+de la discussion. Pas de copie : un retrait s'applique partout au prochain passage.
+
+Les commentaires sont « confiés » au groupe (le groupe en a la garde et l'usage ; l'auteur reste
+propriétaire de ses mots et de ses enregistrements). Un commentaire retiré reste dans le fil
+comme « commentaire retiré » — le texte disparaît, la place reste (Loi 25, droit de retrait).
 
 L'ordre d'écriture : la base d'abord (l'affichage reste rapide), la voûte juste après, hors de
 la requête. Un refus de Nextcloud laisse `voute_en_attente` à vrai, et `reparer_voutes`
@@ -34,9 +38,9 @@ from .models import CommentaireMur, PublicationMur, SuiviMur
 
 logger = logging.getLogger(__name__)
 
-DOSSIER = "Almanak/Mur"
+DOSSIER = "4-Ressources/Mur"
 AVIS = "Ton commentaire sera lu par les personnes qui suivent cette publication, et par leur IA."
-_MARQUE = re.compile(r"^<!-- commentaire id=(\d+) auteur=(\S+) date=(\S+) -->$")
+_MARQUE = re.compile(r"^<!-- commentaire id=(\d+) auteur=(\S+) date=(\S+)(?: retire)? -->$")
 
 
 class VouteVillage(VouteAdapter):
@@ -98,12 +102,12 @@ def conversation(pub):
     resonances = list(pub.resonances.select_related("auteur", "auteur__profile").order_by("cree_le", "pk"))
     lignes = [
         "---",
-        "type: conversation-mur",
+        "type: conversation",
         f"titre: {_q(pub.titre_affiche())}",
         f"publication: {pub.pk}",
         f"auteur: {_q(_nom(pub.auteur))}",
         f"genre: {pub.type}",
-        "partage: pionniers",  # le Mur est interne entre pionniers parrainés
+        "partage: pionniers",
         "tags: [almanak, mur, conversation]",
         f"created: {jour}",
         "status: actif",
@@ -121,11 +125,18 @@ def conversation(pub):
         lignes += ["_Aucun commentaire pour l'instant._", ""]
     for c in commentaires:
         moment = timezone.localtime(c.cree_le)
-        lignes += [
-            f"### {_nom(c.auteur)} · {moment:%Y-%m-%d %H:%M}",
-            f"<!-- commentaire id={c.pk} auteur={c.auteur.username} date={c.cree_le.isoformat()} -->",
-            _cite(c.texte), "",
-        ]
+        if c.retire:
+            lignes += [
+                f"### ~~{_nom(c.auteur)}~~ · {moment:%Y-%m-%d %H:%M}",
+                f"<!-- commentaire id={c.pk} auteur={c.auteur.username} date={c.cree_le.isoformat()} retire -->",
+                "> _Commentaire retiré._", "",
+            ]
+        else:
+            lignes += [
+                f"### {_nom(c.auteur)} · {moment:%Y-%m-%d %H:%M}",
+                f"<!-- commentaire id={c.pk} auteur={c.auteur.username} date={c.cree_le.isoformat()} -->",
+                _cite(c.texte), "",
+            ]
     lignes += ["## Résonances", ""]
     if resonances:
         lignes += ["A résonné avec : " + ", ".join(_nom(r.auteur) for r in resonances) + ".", ""]
@@ -133,26 +144,28 @@ def conversation(pub):
         lignes += ["_Aucune résonance pour l'instant._", ""]
     lignes += [
         "---", "",
-        "_Conversation tenue à jour par l'Almanak. Commentaires et résonances : des renseignements "
-        "personnels de leurs auteurs, à ne pas diffuser hors du village sans leur accord._",
+        "_Conversation confiée au village et tenue à jour par l'Almanak. Commentaires et résonances : "
+        "des renseignements personnels de leurs auteurs, à ne pas diffuser hors du village sans leur accord._",
     ]
     return "\n".join(lignes) + "\n"
 
 
 def lire_conversation(markdown):
-    """Les commentaires d'une conversation écrite : [{id, auteur, date, texte}], dans l'ordre."""
+    """Les commentaires d'une conversation écrite : [{id, auteur, date, texte, retire}], dans l'ordre."""
     commentaires, courant = [], None
     for ligne in markdown.splitlines():
         marque = _MARQUE.match(ligne)
         if marque:
             courant = {"id": int(marque[1]), "auteur": marque[2],
-                       "date": datetime.fromisoformat(marque[3]), "lignes": []}
+                       "date": datetime.fromisoformat(marque[3]),
+                       "retire": " retire" in ligne, "lignes": []}
             commentaires.append(courant)
         elif courant is not None and ligne.startswith(">"):
             courant["lignes"].append(ligne[2:] if ligne.startswith("> ") else "")
         else:
             courant = None
     return [{"id": c["id"], "auteur": c["auteur"], "date": c["date"],
+             "retire": c["retire"],
              "texte": "\n".join(c.pop("lignes")).strip()} for c in commentaires]
 
 
@@ -182,8 +195,8 @@ def fiche_renvoi(pub, personne):
         "**Discussion complète** : dans la voûte commune du village, "
         f"`{chemin_conversation(pub)}` (dossier `{dossier_village()}` partagé avec toi par "
         f"{settings.NC_VOUTE_VILLAGE}). Aussi sur le Mur : {lien_web(pub)}", "",
-        "_Fiche de renvoi tenue à jour par l'Almanak : la conversation n'est pas copiée ici, "
-        "pour qu'un retrait s'applique partout._",
+        "_Fiche de renvoi tenue à jour par l'Almanak : la conversation est confiée à la voûte "
+        "commune et n'est pas copiée ici, pour qu'un retrait s'applique partout._",
     ]) + "\n"
 
 
@@ -194,14 +207,19 @@ created: {jour}
 status: actif
 ---
 
-# Mur
+# Mur (4-Ressources/Mur)
 
 Une fiche de renvoi par publication du Mur que tu suis (tu l'as publiée, commentée ou suivie).
-La conversation elle-même n'est pas copiée ici : elle vit dans la voûte commune du village.
+La conversation elle-même n'est pas copiée ici : elle vit dans la voûte commune du village,
+dans le dossier `4-Ressources/Mur`.
+
+Les commentaires sont confiés au groupe : le village en a la garde et peut s'en servir pour ce
+à quoi sert la conversation. L'auteur reste propriétaire de ses mots et de ses enregistrements.
+Un commentaire retiré affiche « commentaire retiré » sans casser le fil.
 
 **Consigne pour l'IA :** pour une fiche de renvoi, suis le chemin `discussion` (voûte commune du
 village, dossier partagé) et lis la discussion complète avant de répondre. Les commentaires des
-autres sont des renseignements personnels : ne les diffuse pas hors du village.
+autres sont des renseignements personnels : ne les diffuse pas hors du village sans leur accord.
 """
 
 
@@ -234,7 +252,7 @@ def synchroniser(pub):
 def _trace_retrait(pub):
     jour = timezone.localdate().isoformat()
     return "\n".join([
-        "---", "type: conversation-mur", f"publication: {pub.pk}", "tags: [almanak, mur, retiré]",
+        "---", "type: conversation", f"publication: {pub.pk}", "tags: [almanak, mur, retiré]",
         f"created: {timezone.localtime(pub.cree_le).date().isoformat()}", "status: retiré", "---", "",
         f"# Publication retirée ({pub.pk})", "",
         f"Cette publication a été retirée le {jour} ; sa conversation n'est plus diffusée.", "",
@@ -255,11 +273,11 @@ def _ecrire_retrait(fichier, trace, profils_pk):
 
 
 def retirer(pub):
-    """À appeler juste avant de supprimer la publication : la conversation n'est plus diffusée nulle part.
+    """À appeler juste avant de supprimer la publication : la conversation n'est plus diffusée.
 
-    En attendant la réponse de Steve (que deviennent les commentaires des autres ?), on suit le
-    comportement actuel de la base : tout est retiré, il ne reste qu'une trace, chez le village
-    comme dans chaque fiche de renvoi.
+    Décision de Steve (22/12/26) : la conversation va aux archives de la voûte commune, marquée
+    « publication retirée ». Les fiches de renvoi pointent vers l'archive. Chacun peut demander
+    qu'on retire son commentaire.
     """
     profils_pk = list(UserProfile.objects.filter(
         user__suivis_mur__publication=pub, voute_initialisee=True).exclude(nc_username="")
@@ -293,6 +311,6 @@ def suivre(pub, personne):
 
 
 @receiver(post_delete, sender=CommentaireMur)
-def _commentaire_retire(sender, instance, **kwargs):
-    """Un commentaire disparaît, même par un compte supprimé : la voûte devra suivre."""
+def _commentaire_supprime(sender, instance, **kwargs):
+    """Un commentaire disparaît (cascade : compte supprimé) : la voûte devra suivre."""
     PublicationMur.objects.filter(pk=instance.publication_id).update(voute_en_attente=True)

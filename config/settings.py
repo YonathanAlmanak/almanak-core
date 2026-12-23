@@ -170,7 +170,9 @@ VOUTES_ACTIVES = 'test' not in _sys.argv
 # Voûte commune du village : le compte Nextcloud (sur l'atelier) qui garde les conversations
 # du Mur (décision de Steve, 22/12/26). Vide = les conversations attendent dans la base.
 NC_VOUTE_VILLAGE = os.environ.get('NC_VOUTE_VILLAGE', '')
-# Le dossier que ce compte partage avec almanak-bot (modification) et les pionniers (lecture).
+# Le dossier que ce compte partage avec almanak-bot (modification) et les pionniers (lecture),
+# sous le nom où almanak-bot le voit : `Mur` à sa racine, même s'il est rangé dans
+# 4-Ressources/Mur chez le compte du village (un partage suit le dossier qu'on déplace).
 NC_VOUTE_VILLAGE_DOSSIER = os.environ.get('NC_VOUTE_VILLAGE_DOSSIER', 'Mur')
 ALMANAK_URL = os.environ.get('ALMANAK_URL', 'https://almanak.neovillage.org').rstrip('/')
 
