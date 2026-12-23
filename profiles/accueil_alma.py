@@ -32,7 +32,7 @@ from config.geocodage import (
 from config.modele_voute import fichiers as fichiers_modele_voute
 
 from .inscription import nom_public_utilisateur
-from .models import UserProfile
+from .models import JetonActivationProfil, ReponseQDJ, UserProfile
 
 logger = logging.getLogger(__name__)
 
@@ -439,24 +439,159 @@ def _serialiser_profil(user, profile: UserProfile) -> dict:
     }
 
 
-def _echo_alma_repli(etape_id: str, prenom: str, valeur: str, passe: bool) -> str:
-    """Écho chaleureux instantané si Ollama est occupé ou désactivé."""
+_STOPWORDS_FR = frozenset({
+    "avec", "dans", "pour", "plus", "tres", "tout", "tous", "toute", "toutes",
+    "mais", "aussi", "comme", "cette", "cet", "cest", "sont", "etre", "avoir",
+    "faire", "fait", "bien", "bon", "bonne", "beaucoup", "peu", "petit", "petite",
+    "grand", "grande", "autre", "autres", "meme", "memes", "quel", "quelle",
+    "quels", "quelles", "quand", "alors", "donc", "entre", "chez", "vers", "sans",
+    "sous", "sur", "par", "les", "des", "une", "mon", "ton", "son", "mes", "tes",
+    "ses", "nos", "vos", "leur", "leurs", "nous", "vous", "elle", "elles", "ils",
+    "moi", "toi", "lui", "qui", "que", "quoi", "dont", "ou", "est", "suis", "ete",
+    "aime", "aimer", "passion", "passions", "projet", "projets", "village",
+    "villages", "neovillage", "almanak", "quebec", "monde", "gens", "personnes",
+    "personne", "vie", "ans", "annee", "annees", "depuis", "autour", "moment",
+    "temps", "chose", "choses", "truc", "trucs", "idee", "idees", "envie", "besoin",
+    "cherche", "chercher", "partager", "partage", "creer", "creation", "montrer",
+    "aider", "aide", "travailler", "travail", "vivre", "vivant", "vivante",
+    "local", "locale", "locaux", "locales", "voisin", "voisins", "voisine",
+    "voisines", "actif", "active", "actifs", "debut", "debuter", "lancer",
+    "monter", "faire", "aller", "venir", "voir", "dire", "savoir", "pouvoir",
+    "vouloir", "devoir", "etre", "notre", "votre", "ici", "la", "deja", "encore",
+    "toujours", "jamais", "rien", "peut", "peux", "veux", "voudrais", "jardin",
+})
+
+# Remarque : « jardin » n'est PAS un mot vide (vrai centre d'intérêt). On le retire.
+_STOPWORDS_FR = _STOPWORDS_FR - {"jardin"}
+
+
+def _normaliser_mot(mot: str) -> str:
+    """Normalise un mot français en racine simple (sans accents, singulier approximatif)."""
+    decomp = unicodedata.normalize("NFD", (mot or "").strip().lower())
+    sans = "".join(ch for ch in decomp if unicodedata.category(ch) != "Mn")
+    sans = re.sub(r"[^a-z0-9]+", "", sans)
+    if len(sans) >= 5 and sans.endswith(("s", "x")):
+        sans = sans[:-1]
+    return sans
+
+
+def _extraire_tokens_interets(texte: str) -> set[str]:
+    """Extrait les mots-clés porteurs de sens (>= 4 caractères, hors mots vides)."""
+    brut = (texte or "").strip()
+    if not brut:
+        return set()
+    tokens: set[str] = set()
+    for mot in re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ0-9]{4,}", brut):
+        norm = _normaliser_mot(mot)
+        if len(norm) >= 4 and norm not in _STOPWORDS_FR:
+            tokens.add(norm)
+    return tokens
+
+
+def _extraire_etiquettes_publiques(profile: UserProfile) -> list[tuple[str, set[str]]]:
+    """Extrait des étiquettes courtes publiques (passions, casquettes, spécialités, savoir-faire, projets)."""
+    sources = [
+        profile.passions,
+        profile.casquettes,
+        profile.specialites,
+        profile.peut_enseigner,
+        profile.offre_culturelle,
+    ]
+    etiquettes: list[tuple[str, set[str]]] = []
+    vus: set[str] = set()
+    for src in sources:
+        for item in _decouper_items(src or "", max_items=8):
+            propre = re.sub(r"\s+", " ", item).strip(" .;,:-")
+            if not propre or len(propre) > 42:
+                continue
+            toks = _extraire_tokens_interets(propre)
+            cle = _cle_concept(propre)
+            if toks and cle and cle not in vus:
+                vus.add(cle)
+                etiquettes.append((propre, toks))
+    return etiquettes
+
+
+def _extrait_reflet(valeur: str, max_len: int = 68) -> str:
+    """Extrait un fragment court et fidèle des mots du pionnier pour un mini-reflet naturel."""
+    propre = re.sub(r"\s+", " ", (valeur or "").strip()).strip(" «»\"'")
+    if not propre:
+        return ""
+    # Si plusieurs phrases, privilégier la première si elle est déjà expressive
+    premiere = re.split(r"(?<=[.!?])\s+", propre, maxsplit=1)[0].strip()
+    cible = premiere if 14 <= len(premiere) <= max_len else propre
+    if len(cible) > max_len:
+        coupe = cible[:max_len].rsplit(" ", 1)[0].strip(" .-,;:")
+        cible = (coupe or cible[:max_len].strip()) + "…"
+    return cible
+
+
+def _echo_alma_repli(
+    etape_id: str,
+    prenom: str,
+    valeur: str,
+    passe: bool,
+    *,
+    casquettes: list[str] | None = None,
+    peut_enseigner: str = "",
+) -> str:
+    """Mini-reflet empathique instantané (reprend concrètement ce que le pionnier vient de confier)."""
     if passe:
         return f"Pas de souci {prenom}, on garde ça ouvert — tu pourras le compléter quand tu voudras."
-    court = (valeur or "").strip()[:90]
-    if etape_id == "village":
-        return f"Super, {court} est noté dans ton portrait et ta voûte !" if court else "Parfait, j'ai bien noté ton ancrage."
+    court = _extrait_reflet(valeur, 68)
+    casq_propres = [c.strip() for c in (casquettes or []) if c and c.strip()][:3]
+
     if etape_id == "photo":
-        return f"Belle présence, {prenom} ! Ta photo donne tout de suite un visage humain à ton portrait."
+        return f"Belle présence, {prenom} ! Ta photo donne tout de suite un visage humain et chaleureux à ton portrait."
+    if etape_id == "village":
+        if court:
+            return f"Super, je t'entends bien enraciné(e) à {court} ! C'est noté dans ton portrait et ta voûte."
+        return "Parfait, j'ai bien noté ton ancrage."
     if etape_id == "bio":
+        if court and casq_propres:
+            return (
+                f"J'entends bien ta couleur, {prenom} — « {court} » ({', '.join(casq_propres)}). "
+                "Ça donne tout de suite envie de jaser autour du feu !"
+            )
+        if court:
+            return f"Merci {prenom} — j'aime beaucoup comme tu te présentes : « {court} ». Ça pose tout de suite une vraie présence !"
+        if casq_propres:
+            return f"Belle palette, {prenom} ({', '.join(casq_propres)}) ! Je note tes casquettes dans ton portrait et ta voûte."
         return "Merci pour cette présentation — ça pose tout de suite une belle couleur autour du feu de camp."
     if etape_id == "passions":
+        items = _decouper_items(valeur, max_items=3)
+        if items:
+            if len(items) == 1:
+                resume = _extrait_reflet(items[0], 54)
+            else:
+                resume = f"{_extrait_reflet(items[0], 32)} et {_extrait_reflet(items[1], 32)}"
+            return (
+                f"J'entends un bel élan autour de {resume}, {prenom} ! "
+                "Je range ça dans ta voûte — je garde aussi l'œil ouvert pour d'autres membres qui vibrent là-dessus."
+            )
         return "J'adore cet élan ! Je l'ajoute dans ta voûte pour t'aider à croiser des gens qui vibrent sur la même longueur d'onde."
     if etape_id == "projets":
+        if court:
+            return f"Super concret, {prenom} : « {court} » ! C'est vivant, je l'inscris dans tes projets actifs et dans ta voûte."
         return "C'est concret et vivant — j'inscris ça dans tes projets actifs sur ton portrait."
     if etape_id == "experience":
+        ens_court = _extrait_reflet(peut_enseigner, 48)
+        if court and ens_court:
+            return (
+                f"Quelle richesse à partager, {prenom} — entre « {court} » et ce que tu peux transmettre ({ens_court}), "
+                "le village va être choyé !"
+            )
+        if court:
+            return f"Merci de partager ce parcours, {prenom} — « {court} », c'est une vraie force pour le village. Je range ça dans ta voûte."
+        if ens_court:
+            return f"Beau savoir-faire à transmettre ({ens_court}), {prenom} ! Je l'ajoute dans ta voûte."
         return "Quelle richesse à partager au village ! C'est rangé dans tes savoir-faire."
     if etape_id == "reseau":
+        if court:
+            return (
+                f"Je t'entends bien, {prenom} : tu cherches surtout « {court} ». "
+                "Merci pour ta confiance — ton portrait est en place et les bases de ta voûte sont prêtes !"
+            )
         return f"Merci {prenom} ! Ton portrait est en place et les bases de ta voûte sont prêtes."
     return "C'est noté dans ta voûte !"
 
@@ -486,7 +621,7 @@ def _appel_ollama_accueil(messages: list[dict], *, num_predict: int = 95, timeou
     if os.environ.get("ALMA_ONBOARDING_LLM", "1") == "0":
         return ""
     ollama_url = os.environ.get("ALMA_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
-    modele = os.environ.get("ALMA_ACCUEIL_MODEL", "qwen2.5:3b")
+    modele = os.environ.get("ALMA_ACCUEIL_MODEL", "qwen2.5:1.5b")
     threads = int(os.environ.get("ALMA_ACCUEIL_THREADS", "6"))
     payload = {
         "model": modele,
@@ -514,29 +649,296 @@ def _appel_ollama_accueil(messages: list[dict], *, num_predict: int = 95, timeou
         return ""
 
 
-def _generer_echo_alma(etape_id: str, prenom: str, valeur: str, passe: bool) -> str:
-    """Demande un écho court et humain à Alma (1–2 phrases) avec repli instantané garanti."""
-    repli = _echo_alma_repli(etape_id, prenom, valeur, passe)
-    if passe or not (valeur or "").strip():
+def _generer_echo_alma(
+    etape_id: str,
+    prenom: str,
+    valeur: str,
+    passe: bool,
+    *,
+    casquettes: list[str] | None = None,
+    peut_enseigner: str = "",
+) -> str:
+    """Demande un mini-reflet empathique et humain à Alma (1–2 phrases) avec repli instantané garanti."""
+    repli = _echo_alma_repli(
+        etape_id,
+        prenom,
+        valeur,
+        passe,
+        casquettes=casquettes,
+        peut_enseigner=peut_enseigner,
+    )
+    morceaux = [(valeur or "").strip()]
+    if casquettes:
+        morceaux.append("Casquettes : " + ", ".join(c for c in casquettes if c))
+    if (peut_enseigner or "").strip():
+        morceaux.append("Peut transmettre : " + peut_enseigner.strip())
+    resume_reponse = " | ".join(m for m in morceaux if m)
+    if passe or not resume_reponse:
         return repli
     prompt_sys = (
         "Tu es Alma, l'hôtesse chaleureuse du Néovillage (Québec). "
         "Tutoie toujours, parle simplement et humainement en français du Québec. "
-        "Réponds en 1 ou 2 courtes phrases chaleureuses (max 32 mots) qui rebondissent "
-        "concrètement sur ce que la personne vient de partager pour son portrait. "
+        "Fais un vrai mini-reflet empathique (1 ou 2 courtes phrases, max 38 mots) qui reprend "
+        "concrètement au moins un détail ou un thème que la personne vient de partager pour qu'elle se sente vraiment entendue. "
         "Ne pose AUCUNE question, n'invente aucun fait et n'utilise pas de markdown."
     )
     txt = _appel_ollama_accueil(
         [
             {"role": "system", "content": prompt_sys},
-            {"role": "user", "content": f"Prénom : {prenom}. Rubrique : {etape_id}. Réponse : {valeur[:400]}"},
+            {"role": "user", "content": f"Prénom : {prenom}. Rubrique : {etape_id}. Réponse : {resume_reponse[:420]}"},
         ],
-        num_predict=75,
-        timeout=12,
+        num_predict=85,
+        timeout=10,
     )
-    if 12 <= len(txt) <= 280:
+    if 15 <= len(txt) <= 320 and "**" not in txt and not txt.startswith("#"):
         return txt
     return repli
+
+
+def _trouver_affinites_publiques(user, profile: UserProfile, *, max_affinites: int = 2) -> list[dict]:
+    """Repère 1 à 2 membres actifs aux affinités proches — niveau 1 strictement public (Loi 25).
+
+    N'utilise QUE des données déjà publiques sur `/p/<username>/` et les capsules Micro Ouvert
+    publiées avec consentement (`publie=True, consent_profil=True`). Aucun nom inventé,
+    aucune info privée (courriel, nom de famille, mur interne, champ saboteur).
+    """
+    if not user or not getattr(user, "pk", None):
+        return []
+
+    # Mots-clés du membre connecté (pour trouver ses affinités)
+    mon_texte = " ".join(
+        filter(
+            None,
+            [
+                profile.passions,
+                profile.casquettes,
+                profile.specialites,
+                profile.peut_enseigner,
+                profile.offre_culturelle,
+                profile.bio_courte,
+                profile.relations_cherchees,
+                profile.je_cherche,
+            ],
+        )
+    )
+    mes_tokens = _extraire_tokens_interets(mon_texte)
+    mon_village_cle = _cle_concept(profile.village or "")
+
+    # Comptes C1 en attente d'activation : jamais suggérés
+    en_attente_ids = set(
+        JetonActivationProfil.objects.filter(utilise_le__isnull=True).values_list("user_id", flat=True)
+    )
+
+    # Capsules Micro Ouvert publiques et consenties (regroupées par membre)
+    micro_par_user: dict[int, dict] = {}
+    for rep in (
+        ReponseQDJ.objects.filter(
+            publie=True,
+            consent_profil=True,
+            en_attente_confirmation=False,
+            user__is_active=True,
+        )
+        .exclude(user=user)
+        .only("user_id", "question_texte", "corps", "citation")
+        .order_by("-created")[:250]
+    ):
+        if rep.user_id in en_attente_ids:
+            continue
+        entree = micro_par_user.setdefault(rep.user_id, {"nb": 0, "tokens": set()})
+        entree["nb"] += 1
+        entree["tokens"].update(
+            _extraire_tokens_interets(f"{rep.question_texte or ''} {rep.corps or ''} {rep.citation or ''}")
+        )
+
+    candidats_qs = (
+        UserProfile.objects.filter(user__is_active=True)
+        .exclude(user=user)
+        .select_related("user")
+        .only(
+            "user_id",
+            "user__username",
+            "user__first_name",
+            "nom_artiste",
+            "village",
+            "photo",
+            "bio_courte",
+            "passions",
+            "casquettes",
+            "specialites",
+            "peut_enseigner",
+            "offre_culturelle",
+        )
+    )
+    if en_attente_ids:
+        candidats_qs = candidats_qs.exclude(user_id__in=en_attente_ids)
+
+    evalues: list[dict] = []
+    for cand in candidats_qs[:200]:
+        u_cand = cand.user
+        nom_cand = nom_public_utilisateur(u_cand)
+        if not nom_cand:
+            continue
+
+        etiquettes = _extraire_etiquettes_publiques(cand)
+        bio_tokens = _extraire_tokens_interets(cand.bio_courte or "")
+        micro_info = micro_par_user.get(u_cand.pk, {"nb": 0, "tokens": set()})
+        nb_micro = micro_info["nb"]
+
+        # Ne pas recommander une coquille entièrement vide (aucune bio, aucune étiquette, aucun Micro Ouvert)
+        if not etiquettes and not (cand.bio_courte or "").strip() and nb_micro == 0:
+            continue
+
+        score = 0
+        theme_commun = ""
+        tokens_trouves: set[str] = set()
+
+        for label, toks in etiquettes:
+            communs = mes_tokens & toks
+            if communs:
+                score += 5 * len(communs)
+                tokens_trouves.update(communs)
+                if not theme_commun or len(label) < len(theme_commun):
+                    theme_commun = label
+
+        communs_bio = (mes_tokens & bio_tokens) - tokens_trouves
+        if communs_bio:
+            score += 2 * len(communs_bio)
+            tokens_trouves.update(communs_bio)
+
+        communs_micro = (mes_tokens & micro_info["tokens"]) - tokens_trouves
+        if communs_micro:
+            score += 3 * len(communs_micro)
+            tokens_trouves.update(communs_micro)
+
+        meme_village = bool(mon_village_cle and _cle_concept(cand.village or "") == mon_village_cle)
+        if meme_village:
+            score += 4
+
+        if nb_micro > 0:
+            score += 2 if score > 0 else 1
+
+        evalues.append(
+            {
+                "score": score,
+                "match_reel": bool(tokens_trouves or meme_village),
+                "theme": theme_commun,
+                "meme_village": meme_village,
+                "nb_micro": nb_micro,
+                "has_photo": bool(cand.photo),
+                "nom": nom_cand,
+                "username": u_cand.username,
+                "village": (cand.village or "").strip(),
+                "photo_url": cand.photo.url if cand.photo else "",
+                "user_id": u_cand.pk,
+            }
+        )
+
+    evalues.sort(
+        key=lambda x: (x["score"], x["nb_micro"] > 0, x["has_photo"], x["user_id"]),
+        reverse=True,
+    )
+
+    resultats: list[dict] = []
+    deja_pris: set[int] = set()
+
+    def _construire_carte(item: dict, kind: str) -> dict:
+        nom = item["nom"]
+        theme = item["theme"]
+        if kind == "micro_ouvert":
+            if theme:
+                phrase = (
+                    f"Tu devrais aller voir les Micro Ouvert de {nom} "
+                    f"(qui touche aussi à « {theme} »), tu devrais résonner avec son univers !"
+                )
+            elif item["match_reel"]:
+                phrase = f"Tu devrais aller voir les Micro Ouvert de {nom}, tu devrais résonner avec sa voix !"
+            else:
+                phrase = f"Tu devrais aller voir les Micro Ouvert de {nom}, ça donne tout de suite le pouls du village !"
+            return {
+                "type": "micro_ouvert",
+                "nom": nom,
+                "username": item["username"],
+                "village": item["village"],
+                "photo_url": item["photo_url"],
+                "url": f"/p/{item['username']}/#micro-ouvert",
+                "theme": theme,
+                "nb_micro": item["nb_micro"],
+                "phrase": phrase,
+                "cta": f"Voir les Micro Ouvert de {nom} →",
+            }
+        if theme:
+            phrase = f"Tu devrais aller dire bonjour à {nom}, qui aime aussi {theme} !"
+        elif item["meme_village"] and item["village"]:
+            phrase = f"Tu devrais aller dire bonjour à {nom}, qui est aussi à {item['village']} !"
+        else:
+            vil = f" ({item['village']})" if item["village"] else ""
+            phrase = f"Tu pourrais aussi aller dire bonjour à {nom}{vil} pour faire une première rencontre au village."
+        return {
+            "type": "profil",
+            "nom": nom,
+            "username": item["username"],
+            "village": item["village"],
+            "photo_url": item["photo_url"],
+            "url": f"/p/{item['username']}/",
+            "theme": theme,
+            "nb_micro": item["nb_micro"],
+            "phrase": phrase,
+            "cta": f"Aller dire bonjour à {nom} →",
+        }
+
+    # 1. Choisir en priorité 1 membre avec affinité profil (de préférence sans bloquer le meilleur Micro Ouvert)
+    meilleurs_micro = [it for it in evalues if it["nb_micro"] > 0]
+    meilleur_micro = next((it for it in meilleurs_micro if it["match_reel"]), None) or (meilleurs_micro[0] if meilleurs_micro else None)
+
+    carte_profil = None
+    carte_micro = None
+
+    # Chercher d'abord un match profil distinct du meilleur Micro Ouvert (pour offrir les deux pistes !)
+    for item in evalues:
+        if not item["match_reel"]:
+            continue
+        if meilleur_micro and item["user_id"] == meilleur_micro["user_id"] and len(evalues) > 1:
+            continue
+        carte_profil = _construire_carte(item, "profil")
+        deja_pris.add(item["user_id"])
+        break
+
+    # 2. Ajouter la recommandation Micro Ouvert (ex. « voir les Micro Ouvert de Ginette »)
+    if meilleur_micro and meilleur_micro["user_id"] not in deja_pris and len(deja_pris) < max_affinites:
+        carte_micro = _construire_carte(meilleur_micro, "micro_ouvert")
+        deja_pris.add(meilleur_micro["user_id"])
+
+    if carte_profil:
+        resultats.append(carte_profil)
+    if carte_micro and len(resultats) < max_affinites:
+        resultats.append(carte_micro)
+
+    # 3. S'il reste de la place, compléter avec d'autres vraies affinités (ou 1 profil actif de repli si 0 résultat)
+    for item in evalues:
+        if len(resultats) >= max_affinites:
+            break
+        if item["user_id"] in deja_pris:
+            continue
+        if item["match_reel"] or len(resultats) == 0:
+            kind = "micro_ouvert" if (item["nb_micro"] > 0 and not carte_micro) else "profil"
+            resultats.append(_construire_carte(item, kind))
+            deja_pris.add(item["user_id"])
+
+    return resultats
+
+
+def _construire_cloture_alma(user, profile: UserProfile, affinites: list[dict]) -> str:
+    """Message chaleureux de fin de fiche : invite au Parvis + Micro Ouvert + affinités niveau 1."""
+    prenom = nom_public_utilisateur(user)
+    base = (
+        f"Bravo {prenom}, ta fiche et les bases de ta voûte sont prêtes ! "
+        "Pour la suite, je te suggère de passer dire bonjour dans le Salon de discussion (Le Parvis) "
+        "et d'aller faire un tour au Micro Ouvert pour découvrir les voix du village."
+    )
+    if affinites:
+        pistes = " ".join(a["phrase"] for a in affinites if a.get("phrase"))
+        return f"{base} {pistes}"
+    return base
 
 
 def _generer_dialogue_alma(
@@ -621,6 +1023,11 @@ def accueil_alma_page(request):
             etape_depart = 5
         elif not (profile.relations_cherchees or profile.je_cherche):
             etape_depart = 6
+        elif profile.onboarding_etape >= 8:
+            etape_depart = len(ETAPES_ALMA)
+
+    affinites_init = _trouver_affinites_publiques(request.user, profile) if etape_depart >= len(ETAPES_ALMA) else []
+    cloture_init = _construire_cloture_alma(request.user, profile, affinites_init) if etape_depart >= len(ETAPES_ALMA) else ""
 
     intro_parrain = (
         f"C'est {parrain_nom} qui t'ouvre la porte du village. "
@@ -649,6 +1056,8 @@ def accueil_alma_page(request):
         "casquettes_suggestions": CASQUETTES_SUGGESTIONS,
         "municipalites": NOMS_MUNICIPALITES,
         "profil": _serialiser_profil(request.user, profile),
+        "affinites": affinites_init,
+        "message_cloture": cloture_init,
         "url_destination": "/mur/" if not profile.is_collaborateur() else f"/p/{request.user.username}/",
     }
     return render(
@@ -779,11 +1188,22 @@ def api_accueil_alma_etape(request):
         voute_sync = _synchroniser_voute_nextcloud(request.user, profile, notes_voute)
 
     prenom = nom_public_utilisateur(request.user)
-    echo = _generer_echo_alma(etape_id, prenom, valeur, passe)
+    casquettes_envoyees = corps.get("casquettes") if isinstance(corps.get("casquettes"), list) else None
+    enseigner_envoye = (corps.get("peut_enseigner") or "").strip() if etape_id == "experience" else ""
+    echo = _generer_echo_alma(
+        etape_id,
+        prenom,
+        valeur,
+        passe,
+        casquettes=casquettes_envoyees,
+        peut_enseigner=enseigner_envoye,
+    )
 
     # Index suivant
     idx_courant = next(i for i, e in enumerate(ETAPES_ALMA) if e["id"] == etape_id)
     termine = idx_courant + 1 >= len(ETAPES_ALMA)
+    affinites = _trouver_affinites_publiques(request.user, profile) if termine else []
+    message_cloture = _construire_cloture_alma(request.user, profile, affinites) if termine else ""
 
     return JsonResponse({
         "ok": True,
@@ -792,6 +1212,8 @@ def api_accueil_alma_etape(request):
         "termine": termine,
         "prochain_index": idx_courant + 1 if not termine else len(ETAPES_ALMA),
         "voute_sync": voute_sync,
+        "affinites": affinites,
+        "message_cloture": message_cloture,
         "profil": _serialiser_profil(request.user, profile),
     })
 

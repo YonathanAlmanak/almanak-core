@@ -227,16 +227,18 @@ def journaliser_action_admin(request, *, action, resume, cible_user=None, cible_
 def revoquer_sessions_utilisateur(user):
     """Invalide immédiatement toutes les sessions Django actives appartenant à `user`."""
     cible_id = str(user.pk)
-    supprimees = 0
-    for sess in Session.objects.all().iterator():
+    cles_a_supprimer = []
+    for sess in Session.objects.all().iterator(chunk_size=200):
         try:
             donnees = sess.get_decoded()
         except Exception:
             continue
         if str(donnees.get("_auth_user_id", "")) == cible_id:
-            sess.delete()
-            supprimees += 1
-    return supprimees
+            cles_a_supprimer.append(sess.session_key)
+    if not cles_a_supprimer:
+        return 0
+    Session.objects.filter(session_key__in=cles_a_supprimer).delete()
+    return len(cles_a_supprimer)
 
 
 def _deposer_lien_unique_session(request, *, titre, url, avertissement, cible_username):

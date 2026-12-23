@@ -17,10 +17,13 @@ import os
 import re
 import uuid
 from pathlib import Path
+from urllib.parse import quote
 
 from django.conf import settings
 from django.contrib import messages as flash
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import User
+from django.db.models import Q
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -205,6 +208,16 @@ def mur_pionniers(request):
     qs = (
         PublicationMur.objects.select_related("auteur", "auteur__profile", "reponse_qdj")
         .prefetch_related("commentaires__auteur__profile", "resonances__auteur__profile")
+        .filter(auteur__is_active=True)
+        .exclude(auteur__profile__role=UserProfile.COLLABORATEUR)
+        .filter(
+            Q(auteur__is_superuser=True)
+            | Q(auteur__profile__role__in=(UserProfile.ADMIN, UserProfile.SUPERADMIN))
+            | Q(auteur__profile__parrain__isnull=False)
+            | Q(auteur__vouches_recus__isnull=False)
+            | Q(auteur__invitation_recue__isnull=False)
+        )
+        .distinct()
     )
     if filtre in ("texte", "republication", "micro_ouvert"):
         qs = qs.filter(type=filtre)
@@ -558,7 +571,8 @@ def mur_media(request, pk: int):
     if not est_publique:
         if not request.user.is_authenticated:
             return HttpResponse("Connexion requise.", status=401)
-        if pub.auteur_id != request.user.id and not est_pionnier_parraine(request.user):
+        auteur_est_pionnier = est_pionnier_parraine(pub.auteur)
+        if pub.auteur_id != request.user.id and not (auteur_est_pionnier and est_pionnier_parraine(request.user)):
             return HttpResponse("Accès refusé.", status=403)
 
     chemin, _ = resoudre_chemin_sur(racine_medias_mur(), pub.image_relatif)
@@ -597,3 +611,203 @@ def super_admin_mur_action(request, pk: int):
         pub.save(update_fields=["statut_editorial", "modifie_le"])
         flash.success(request, "Publication écartée de neovillage.org (elle reste sur le Mur interne).")
     return redirect("/super-admin/sources/")
+
+
+# ── Mur personnel sur /p/<username>/ (ouvert à chaque membre sur son propre mur) ──
+
+
+def _peut_interagir_mur_personnel(user, pub: PublicationMur) -> bool:
+    """True si `user` a le droit de résonner ou commenter sur cette publication du mur personnel."""
+    if not user or not getattr(user, "is_authenticated", False) or not user.is_active:
+        return False
+    if pub.visible_page_publique:
+        return True
+    if pub.auteur_id == user.id:
+        return True
+    if est_pionnier_parraine(pub.auteur) and est_pionnier_parraine(user):
+        return True
+    return False
+
+
+def _url_mur_perso(username: str, ancre: str = "mon-mur") -> str:
+    return f"/p/{quote(username, safe='')}/#{ancre}"
+
+
+@login_required
+@require_POST
+def mur_personnel_publier(request, username: str):
+    """Permet à tout membre connecté (pionnier ou compte gratuit niveau 1) de publier sur son propre mur."""
+    cible = get_object_or_404(User, username=username, is_active=True)
+    if request.user.pk != cible.pk:
+        return HttpResponse("Tu peux uniquement publier sur ton propre mur.", status=403)
+
+    titre = (request.POST.get("titre") or "").strip()[:180]
+    texte = (request.POST.get("texte") or "").strip()[:2500]
+    lien = (request.POST.get("lien") or "").strip()[:500]
+    visibilite = (request.POST.get("visibilite") or "public").strip().lower()
+    visible_public = visibilite != "prive"
+
+    auteur_est_pionnier = est_pionnier_parraine(request.user)
+    propose_site = auteur_est_pionnier and request.POST.get("propose_neovillage") == "1"
+
+    titre_lien = ""
+    image_lien = ""
+    youtube_id = ""
+    type_pub = PublicationMur.TEXTE
+    if lien:
+        if not lien.startswith(("http://", "https://")):
+            lien = "https://" + lien
+        try:
+            apercu = _extraire_apercu_lien(lien)
+            titre_lien = apercu["titre_lien"]
+            image_lien = apercu["image_lien"]
+            youtube_id = apercu["youtube_id"]
+        except ErreurUrlInterdite as exc:
+            flash.error(request, f"Lien refusé : {exc}")
+            return redirect(_url_mur_perso(cible.username))
+        if not texte:
+            type_pub = PublicationMur.REPUBLICATION
+
+    image_relatif = ""
+    image_mime = ""
+    fichier_photo = request.FILES.get("photo")
+    if fichier_photo:
+        try:
+            image_relatif, image_mime = _sauver_photo_mur(fichier_photo)
+        except ValueError as exc:
+            flash.error(request, str(exc))
+            return redirect(_url_mur_perso(cible.username))
+
+    if not texte and not lien and not image_relatif:
+        flash.error(request, "Écris un petit mot, ajoute une photo ou partage un lien avant de publier.")
+        return redirect(_url_mur_perso(cible.username))
+
+    statut_editorial = PublicationMur.EN_ATTENTE if propose_site else PublicationMur.INTERNE
+    pub = PublicationMur.objects.create(
+        auteur=request.user,
+        type=type_pub,
+        titre=titre,
+        texte=texte,
+        lien=lien,
+        titre_lien=titre_lien,
+        image_lien=image_lien,
+        youtube_id=youtube_id,
+        image_relatif=image_relatif,
+        image_mime=image_mime,
+        visible_page_publique=visible_public,
+        propose_neovillage=propose_site,
+        statut_editorial=statut_editorial,
+    )
+    if auteur_est_pionnier:
+        mur_voute.suivre(pub, request.user)
+        mur_voute.a_jour(pub.pk)
+
+    if visible_public:
+        flash.success(request, "Publié sur ton mur !")
+    elif auteur_est_pionnier:
+        flash.success(request, "Publié en mode pionniers seulement.")
+    else:
+        flash.success(request, "Enregistré sur ton mur en mode privé (visible par toi seulement).")
+    return redirect(_url_mur_perso(cible.username, f"pub-{pub.pk}"))
+
+
+@login_required
+@require_POST
+def mur_personnel_action(request, username: str, pk: int):
+    """Bascule visibilité (public / privé) ou suppression d'une publication de son mur."""
+    cible = get_object_or_404(User, username=username, is_active=True)
+    pub = get_object_or_404(PublicationMur, pk=pk, auteur=cible)
+    est_auteur = pub.auteur_id == request.user.id
+    est_sa = request.user.is_superuser or UserProfile.objects.filter(user=request.user, role=UserProfile.SUPERADMIN).exists()
+    if not est_auteur and not est_sa:
+        return HttpResponse("Accès refusé.", status=403)
+
+    action = (request.POST.get("action") or "").strip()
+    if action == "bascule_public":
+        pub.visible_page_publique = not pub.visible_page_publique
+        pub.save(update_fields=["visible_page_publique", "modifie_le"])
+        if pub.visible_page_publique:
+            flash.success(request, "Publication rendue publique sur ton mur.")
+        elif est_pionnier_parraine(cible):
+            flash.success(request, "Publication passée en mode pionniers seulement.")
+        else:
+            flash.success(request, "Publication passée en mode privé (moi seulement).")
+        return redirect(_url_mur_perso(cible.username, f"pub-{pub.pk}"))
+
+    if action == "supprimer":
+        _supprimer_photo_mur(pub.image_relatif)
+        if est_pionnier_parraine(cible):
+            mur_voute.retirer(pub)
+        pub.delete()
+        flash.success(request, "Publication supprimée de ton mur.")
+        return redirect(_url_mur_perso(cible.username))
+
+    return redirect(_url_mur_perso(cible.username, f"pub-{pub.pk}"))
+
+
+@login_required
+@require_POST
+def mur_personnel_reagir(request, username: str, pk: int):
+    """Bascule la Résonance sobre sur une publication d'un mur personnel."""
+    cible = get_object_or_404(User, username=username, is_active=True)
+    pub = get_object_or_404(PublicationMur, pk=pk, auteur=cible)
+    if not _peut_interagir_mur_personnel(request.user, pub):
+        return JsonResponse({"ok": False, "erreur": "Publication privée."}, status=403)
+
+    existant = ResonanceMur.objects.filter(publication=pub, auteur=request.user).first()
+    if existant:
+        existant.delete()
+        actif = False
+    else:
+        ResonanceMur.objects.create(publication=pub, auteur=request.user)
+        actif = True
+
+    if est_pionnier_parraine(cible):
+        mur_voute.a_jour(pub.pk)
+
+    resonances = list(pub.resonances.select_related("auteur", "auteur__profile").all())
+    _, texte = _texte_resonances(resonances, request.user.id)
+    if "application/json" in (request.META.get("HTTP_ACCEPT") or "") or request.META.get("HTTP_X_REQUESTED_WITH") == "XMLHttpRequest":
+        return JsonResponse({"ok": True, "actif": actif, "texte": texte})
+    return redirect(_url_mur_perso(cible.username, f"pub-{pub.pk}"))
+
+
+@login_required
+@require_POST
+def mur_personnel_commenter(request, username: str, pk: int):
+    """Ajoute un commentaire court sous une publication d'un mur personnel."""
+    cible = get_object_or_404(User, username=username, is_active=True)
+    pub = get_object_or_404(PublicationMur, pk=pk, auteur=cible)
+    if not _peut_interagir_mur_personnel(request.user, pub):
+        return HttpResponse("Publication privée.", status=403)
+
+    texte = (request.POST.get("texte") or "").strip()[:600]
+    if not texte:
+        flash.error(request, "Écris un petit mot avant d'envoyer.")
+        return redirect(_url_mur_perso(cible.username, f"pub-{pub.pk}"))
+
+    CommentaireMur.objects.create(publication=pub, auteur=request.user, texte=texte)
+    if est_pionnier_parraine(cible) and est_pionnier_parraine(request.user):
+        mur_voute.suivre(pub, request.user)
+        mur_voute.a_jour(pub.pk)
+    return redirect(_url_mur_perso(cible.username, f"pub-{pub.pk}"))
+
+
+@login_required
+@require_POST
+def mur_personnel_commentaire_supprimer(request, username: str, pk: int):
+    """Supprime un commentaire sur un mur personnel (auteur du commentaire, propriétaire du mur ou superadmin)."""
+    cible = get_object_or_404(User, username=username, is_active=True)
+    c = get_object_or_404(CommentaireMur, pk=pk, publication__auteur=cible)
+    if c.auteur_id != request.user.id and cible.pk != request.user.id and not request.user.is_superuser:
+        return HttpResponse("Accès refusé.", status=403)
+    pub_id = c.publication_id
+    if est_pionnier_parraine(cible):
+        c.retire = True
+        c.retire_le = timezone.now()
+        c.texte = ""
+        c.save(update_fields=["retire", "retire_le", "texte"])
+        mur_voute.a_jour(pub_id)
+    else:
+        c.delete()
+    return redirect(_url_mur_perso(cible.username, f"pub-{pub_id}"))

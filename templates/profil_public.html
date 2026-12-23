@@ -703,10 +703,13 @@
       <div class="portrait-accroche">{{ profil.offre_culturelle }}</div>
       {% endif %}
 
-      <!-- Publications choisies par le pionnier pour sa page publique -->
+      <!-- Raccourcis propriétaire + Mur personnel sur /p/<username>/ -->
       {% if est_moi %}
       <div style="display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1rem;">
-        <a href="/mur/" style="display:inline-flex;align-items:center;min-height:36px;padding:0 .9rem;border-radius:999px;background:var(--accent);color:#fff;font-size:.83rem;font-weight:600;text-decoration:none;">+ Publier sur le Mur</a>
+        <a href="/accueil-alma/" style="display:inline-flex;align-items:center;min-height:36px;padding:0 .9rem;border-radius:999px;background:var(--accent);color:#fff;font-size:.83rem;font-weight:600;text-decoration:none;">✦ Compléter avec Alma</a>
+        {% if not est_collaborateur %}
+        <a href="/mur/" style="display:inline-flex;align-items:center;min-height:36px;padding:0 .9rem;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:.83rem;font-weight:600;text-decoration:none;">🌿 Mur des pionniers</a>
+        {% endif %}
         <a href="/reglages/?section=agence" style="display:inline-flex;align-items:center;min-height:36px;padding:0 .9rem;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:.83rem;font-weight:600;text-decoration:none;">✎ Modifier mon profil</a>
         <button type="button" onclick="if(window.ALMANAK_OUVRIR_REVUE)window.ALMANAK_OUVRIR_REVUE('bug');" style="display:inline-flex;align-items:center;min-height:36px;padding:0 .9rem;border-radius:999px;border:1px solid #d89c9c;background:var(--surface);color:#a8471f;font-size:.83rem;font-weight:600;cursor:pointer;">🐛 Signaler un bug</button>
         {% if user.is_superuser or user_profile.is_superadmin %}
@@ -715,27 +718,7 @@
       </div>
       {% endif %}
 
-      {% publications_publiques_de pionnier as pubs_mur %}
-      {% if pubs_mur %}
-      <section class="portrait-offres" aria-label="Publications publiques">
-        <h2 class="portrait-offres-titre">Publications de {{ profil.nom_artiste|default:pionnier.first_name|default:pionnier.username }}</h2>
-        {% for p in pubs_mur %}
-        <article class="portrait-offre" id="pub-{{ p.pk }}">
-          {% if p.image_relatif %}
-            <img src="/mur/media/{{ p.pk }}/" alt="" loading="lazy" class="portrait-offre-img">
-          {% elif p.image_lien %}
-            <img src="{{ p.image_lien }}" alt="" loading="lazy" class="portrait-offre-img">
-          {% endif %}
-          <div>
-            <div class="portrait-offre-type">{{ p.get_type_display }} · {{ p.cree_le|date:"j F Y" }}</div>
-            <div class="portrait-offre-nom">{{ p.titre_affiche }}</div>
-            {% if p.texte %}<p class="portrait-offre-desc">{{ p.texte|truncatechars:260 }}</p>{% endif %}
-            {% if p.lien %}<a href="{{ p.lien }}" target="_blank" rel="noopener">Ouvrir le lien →</a>{% endif %}
-          </div>
-        </article>
-        {% endfor %}
-      </section>
-      {% endif %}
+      {% include "partials/_mur_personnel.html" %}
 
       <!-- Offres culturelles (chantier collaborateur, 30/11/26) -->
       {% if offres %}
@@ -939,7 +922,7 @@
 
       <!-- I. Micro Ouvert -->
       {% if micro_ouvert %}
-      <div class="portrait-section mo-section">
+      <div class="portrait-section mo-section" id="micro-ouvert">
         <div class="mo-entete">
           <span class="portrait-section-label" style="margin-bottom:0">🎙 Micro ouvert</span>
           <a href="/questions/?user={{ pionnier.username }}" class="mo-voir-tout">Toutes les réponses →</a>
@@ -978,7 +961,7 @@
         </div>
       </div>
       {% elif reponses_qdj %}
-      <div class="portrait-section">
+      <div class="portrait-section" id="micro-ouvert">
         <span class="portrait-section-label">Micro ouvert</span>
         <div class="qdj-liste">
           {% for rep in reponses_qdj %}

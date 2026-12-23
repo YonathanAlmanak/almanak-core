@@ -1,0 +1,380 @@
+{% load mur_tags %}
+{% publications_mur_personnel pionnier user as mur_perso_posts %}
+{% est_pionnier_membre pionnier as auteur_est_pionnier %}
+
+{% if est_moi or mur_perso_posts %}
+<style>
+  .mp-section { display: grid; gap: .95rem; margin: 1.1rem 0 1.4rem; }
+  .mp-head {
+    display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap;
+  }
+  .mp-titre {
+    margin: 0; font-family: "Fraunces", Georgia, serif; font-size: 1.15rem; font-weight: 600; color: var(--ink);
+  }
+  .mp-sous { font-size: .78rem; color: var(--ink-soft); }
+
+  /* Compositeur façon mur personnel */
+  .mp-composer {
+    background: var(--surface); border: 1.5px solid var(--line); border-radius: 16px;
+    padding: 1rem 1.05rem; display: grid; gap: .75rem;
+    box-shadow: 0 2px 10px rgba(0,0,0,.04);
+  }
+  .mp-composer-top { display: flex; gap: .75rem; align-items: flex-start; }
+  .mp-av {
+    width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none;
+    background: var(--accent-soft, #f3e7d3); color: var(--ink);
+    display: grid; place-items: center; font-weight: 700; font-size: .95rem;
+    border: 1.5px solid var(--line);
+  }
+  .mp-textarea {
+    width: 100%; min-height: 76px; padding: .68rem .85rem; border-radius: 12px;
+    border: 1.2px solid var(--line); background: var(--bg); color: var(--ink);
+    font: inherit; font-size: .95rem; line-height: 1.48; resize: vertical; box-sizing: border-box;
+  }
+  .mp-textarea:focus, .mp-input:focus, .mp-select:focus { outline: none; border-color: var(--accent); }
+  .mp-extras { display: grid; gap: .55rem; }
+  .mp-input {
+    width: 100%; padding: .55rem .8rem; border-radius: 10px;
+    border: 1.2px solid var(--line); background: var(--bg); color: var(--ink);
+    font: inherit; font-size: .88rem; box-sizing: border-box;
+  }
+  .mp-bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: .55rem; padding-top: .5rem; border-top: 1px dashed var(--line);
+  }
+  .mp-outils { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+  .mp-chip-btn {
+    display: inline-flex; align-items: center; gap: .32rem;
+    padding: .38rem .75rem; border-radius: 999px; border: 1.2px solid var(--line);
+    background: var(--bg); color: var(--ink); font: 600 .8rem/1 inherit; cursor: pointer;
+  }
+  .mp-chip-btn:hover, .mp-chip-btn.actif { border-color: var(--accent); color: var(--accent); }
+  .mp-photo-nom { font-size: .78rem; color: var(--accent); font-weight: 600; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mp-bar-droite { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .mp-select {
+    padding: .38rem .7rem; border-radius: 999px; border: 1.2px solid var(--line);
+    background: var(--bg); color: var(--ink); font: 600 .78rem/1.2 inherit; cursor: pointer;
+  }
+  .mp-btn-publier {
+    min-height: 38px; padding: 0 1.15rem; border-radius: 999px; border: 0;
+    background: var(--accent); color: #fff; font: 600 .88rem/1 inherit; cursor: pointer;
+  }
+  .mp-btn-publier:hover { opacity: .92; }
+
+  /* Fil des publications du mur */
+  .mp-fil { display: grid; gap: .95rem; }
+  .mp-vide {
+    background: var(--bg); border: 1px dashed var(--line); border-radius: 14px;
+    padding: 1.1rem; text-align: center; font-size: .88rem; color: var(--ink-soft);
+  }
+  .mp-carte {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    padding: 1rem 1.05rem; display: grid; gap: .72rem;
+  }
+  .mp-carte-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+  .mp-carte-auteur { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+  .mp-carte-meta { display: grid; gap: .1rem; min-width: 0; }
+  .mp-carte-nom { font-weight: 700; font-size: .92rem; color: var(--ink); }
+  .mp-carte-date { font-size: .76rem; color: var(--ink-soft); display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+  .mp-badge-vis {
+    font-size: .69rem; font-weight: 700; padding: .1rem .5rem; border-radius: 999px;
+    background: var(--bg); border: 1px solid var(--line); color: var(--ink-soft);
+  }
+  .mp-badge-vis--pub { color: var(--accent); border-color: rgba(46,74,51,.3); }
+  .mp-menu { position: relative; }
+  .mp-menu summary {
+    list-style: none; cursor: pointer; width: 32px; height: 32px; border-radius: 50%;
+    display: grid; place-items: center; color: var(--ink-soft); font-weight: 700;
+  }
+  .mp-menu summary::-webkit-details-marker { display: none; }
+  .mp-menu summary:hover { background: var(--bg); color: var(--ink); }
+  .mp-menu-pop {
+    position: absolute; right: 0; top: 36px; z-index: 20; min-width: 195px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: .35rem; display: grid; gap: .2rem;
+  }
+  .mp-menu-btn {
+    width: 100%; text-align: left; border: 0; background: none; padding: .48rem .65rem;
+    border-radius: 8px; font: 600 .8rem/1.3 inherit; color: var(--ink); cursor: pointer;
+  }
+  .mp-menu-btn:hover { background: var(--bg); }
+  .mp-menu-btn--danger { color: #b43b2a; }
+
+  .mp-carte-titre { margin: 0; font-family: "Fraunces", Georgia, serif; font-size: 1.06rem; font-weight: 600; color: var(--ink); }
+  .mp-carte-texte { margin: 0; font-size: .94rem; line-height: 1.58; color: var(--ink); white-space: pre-wrap; word-break: break-word; }
+  .mp-carte-photo {
+    width: 100%; max-height: 460px; object-fit: cover; border-radius: 12px;
+    border: 1px solid var(--line); display: block;
+  }
+  .mp-lien-card {
+    display: flex; gap: .8rem; align-items: center; text-decoration: none; color: inherit;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    padding: .65rem .8rem;
+  }
+  .mp-lien-card:hover { border-color: var(--accent); }
+  .mp-lien-thumb { width: 92px; height: 64px; object-fit: cover; border-radius: 8px; flex: none; }
+  .mp-lien-info { min-width: 0; display: grid; gap: .18rem; }
+  .mp-lien-titre { font-weight: 600; font-size: .88rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mp-lien-url { font-size: .75rem; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Résonance & commentaires */
+  .mp-pied {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: .5rem; padding-top: .55rem; border-top: 1px solid var(--line);
+  }
+  .mp-res-txt { font-size: .8rem; color: var(--ink-soft); }
+  .mp-btn-res {
+    display: inline-flex; align-items: center; gap: .35rem;
+    padding: .34rem .82rem; border-radius: 999px; border: 1.2px solid var(--line);
+    background: var(--bg); color: var(--ink); font: 600 .8rem/1 inherit; cursor: pointer;
+  }
+  .mp-btn-res.actif { background: var(--accent-soft, #f3e7d3); border-color: var(--accent); color: var(--accent); }
+
+  .mp-comms { display: grid; gap: .48rem; padding-top: .2rem; }
+  .mp-comm {
+    background: var(--bg); border-radius: 10px; padding: .48rem .72rem;
+    font-size: .84rem; line-height: 1.42; display: flex; justify-content: space-between; gap: .5rem; align-items: flex-start;
+  }
+  .mp-comm-auteur { font-weight: 700; color: var(--ink); text-decoration: none; margin-right: .35rem; }
+  .mp-comm-auteur:hover { text-decoration: underline; }
+  .mp-comm-sup {
+    border: 0; background: none; color: var(--ink-soft); cursor: pointer; font-size: .85rem; padding: 0 .2rem; flex: none;
+  }
+  .mp-comm-sup:hover { color: #b43b2a; }
+  .mp-comm-form { display: flex; gap: .45rem; margin-top: .15rem; }
+  .mp-comm-form input {
+    flex: 1; min-width: 0; padding: .48rem .75rem; border-radius: 999px;
+    border: 1.2px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: .84rem;
+  }
+  .mp-comm-form button {
+    padding: .48rem .9rem; border-radius: 999px; border: 0;
+    background: var(--accent); color: #fff; font: 600 .8rem/1 inherit; cursor: pointer;
+  }
+</style>
+
+<section class="mp-section" id="mon-mur" aria-label="Mur personnel de {{ profil.nom_artiste|default:pionnier.first_name|default:pionnier.username }}">
+  <div class="mp-head">
+    <h2 class="mp-titre">{% if est_moi %}Mon mur{% else %}Le mur de {{ profil.nom_artiste|default:pionnier.first_name|default:pionnier.username }}{% endif %}</h2>
+    {% if est_moi %}
+    <span class="mp-sous">Partage librement pensées, photos et liens sur ta page.</span>
+    {% endif %}
+  </div>
+
+  {% if est_moi %}
+  <form class="mp-composer" method="post" action="/p/{{ pionnier.username|urlencode }}/publier/" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="mp-composer-top">
+      {% if profil.photo %}
+        <img class="mp-av" src="{{ profil.photo.url }}" alt="">
+      {% else %}
+        <span class="mp-av" aria-hidden="true">{{ profil.nom_artiste|default:pionnier.first_name|default:pionnier.username|first|upper }}</span>
+      {% endif %}
+      <textarea class="mp-textarea" name="texte" maxlength="2500" placeholder="Qu’as-tu envie de partager sur ton mur aujourd’hui ?" aria-label="Publier sur mon mur"></textarea>
+    </div>
+
+    <div class="mp-extras" id="mp-extras-lien" hidden>
+      <input type="text" class="mp-input" name="titre" maxlength="180" placeholder="Titre court (facultatif)">
+      <input type="url" class="mp-input" name="lien" maxlength="500" placeholder="Coller un lien (YouTube, Substack, site web…)">
+    </div>
+
+    <div class="mp-bar">
+      <div class="mp-outils">
+        <label class="mp-chip-btn" title="Ajouter une photo">
+          📷 Photo
+          <input type="file" name="photo" id="mp-photo-input" accept="image/jpeg,image/png,image/webp" style="display:none;">
+        </label>
+        <span class="mp-photo-nom" id="mp-photo-nom"></span>
+        <button type="button" class="mp-chip-btn" id="mp-toggle-lien">🔗 Lien / Titre</button>
+      </div>
+      <div class="mp-bar-droite">
+        <select name="visibilite" class="mp-select" aria-label="Visibilité de la publication">
+          <option value="public" selected>🌍 Public sur mon mur</option>
+          {% if auteur_est_pionnier %}
+          <option value="prive">🌿 Pionniers seulement</option>
+          {% else %}
+          <option value="prive">🔒 Moi seulement (privé)</option>
+          {% endif %}
+        </select>
+        <button type="submit" class="mp-btn-publier">Publier</button>
+      </div>
+    </div>
+  </form>
+  {% endif %}
+
+  <div class="mp-fil">
+    {% for item in mur_perso_posts %}
+    <article class="mp-carte" id="pub-{{ item.pub.pk }}">
+      <div class="mp-carte-head">
+        <div class="mp-carte-auteur">
+          {% if item.auteur_photo %}
+            <img class="mp-av" src="{{ item.auteur_photo }}" alt="">
+          {% else %}
+            <span class="mp-av" aria-hidden="true">{{ item.auteur_initiale }}</span>
+          {% endif %}
+          <div class="mp-carte-meta">
+            <span class="mp-carte-nom">{{ item.auteur_nom }}</span>
+            <span class="mp-carte-date">
+              {{ item.pub.cree_le|date:"j F Y · H:i" }}
+              {% if est_moi %}
+                {% if item.pub.visible_page_publique %}
+                  <span class="mp-badge-vis mp-badge-vis--pub">🌍 Public</span>
+                {% elif auteur_est_pionnier %}
+                  <span class="mp-badge-vis">🌿 Pionniers</span>
+                {% else %}
+                  <span class="mp-badge-vis">🔒 Privé</span>
+                {% endif %}
+              {% endif %}
+            </span>
+          </div>
+        </div>
+
+        {% if est_moi or user.is_superuser %}
+        <details class="mp-menu">
+          <summary aria-label="Options de la publication">⋯</summary>
+          <div class="mp-menu-pop">
+            <form method="post" action="/p/{{ pionnier.username|urlencode }}/pub/{{ item.pub.pk }}/action/">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="bascule_public">
+              <button type="submit" class="mp-menu-btn">
+                {% if item.pub.visible_page_publique %}
+                  {% if auteur_est_pionnier %}🌿 Passer en pionniers seulement{% else %}🔒 Passer en privé (moi seulement){% endif %}
+                {% else %}
+                  🌍 Rendre public sur mon mur
+                {% endif %}
+              </button>
+            </form>
+            <form method="post" action="/p/{{ pionnier.username|urlencode }}/pub/{{ item.pub.pk }}/action/" onsubmit="return confirm('Supprimer cette publication ?');">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="supprimer">
+              <button type="submit" class="mp-menu-btn mp-menu-btn--danger">🗑 Supprimer</button>
+            </form>
+          </div>
+        </details>
+        {% endif %}
+      </div>
+
+      {% if item.pub.titre %}
+      <h3 class="mp-carte-titre">{{ item.pub.titre }}</h3>
+      {% endif %}
+
+      {% if item.pub.texte %}
+      <p class="mp-carte-texte">{{ item.pub.texte }}</p>
+      {% endif %}
+
+      {% if item.pub.image_relatif %}
+      <img class="mp-carte-photo" src="/mur/media/{{ item.pub.pk }}/" alt="{{ item.pub.titre|default:'Photo partagée' }}" loading="lazy">
+      {% endif %}
+
+      {% if item.pub.lien %}
+      <a class="mp-lien-card" href="{{ item.pub.lien }}" target="_blank" rel="noopener noreferrer">
+        {% if item.pub.image_lien %}
+          <img class="mp-lien-thumb" src="{{ item.pub.image_lien }}" alt="" loading="lazy">
+        {% endif %}
+        <div class="mp-lien-info">
+          <span class="mp-lien-titre">{{ item.pub.titre_lien|default:item.pub.lien }}</span>
+          <span class="mp-lien-url">{{ item.pub.lien }}</span>
+        </div>
+      </a>
+      {% endif %}
+
+      <div class="mp-pied">
+        <span class="mp-res-txt" id="mp-res-txt-{{ item.pub.pk }}">{{ item.texte_resonance }}</span>
+        {% if user.is_authenticated %}
+        <button type="button"
+                class="mp-btn-res{% if item.moi_resonne %} actif{% endif %}"
+                data-mp-reagir="/p/{{ pionnier.username|urlencode }}/pub/{{ item.pub.pk }}/reagir/"
+                data-mp-target="mp-res-txt-{{ item.pub.pk }}">
+          ✦ {% if item.moi_resonne %}Résonne ✓{% else %}Résonne{% endif %}
+        </button>
+        {% endif %}
+      </div>
+
+      {% if item.commentaires or user.is_authenticated %}
+      <div class="mp-comms">
+        {% for c in item.commentaires %}
+        <div class="mp-comm">
+          <div>
+            {% if c.retire %}
+              <em style="color:var(--ink-soft);">commentaire retiré</em>
+            {% else %}
+              <a class="mp-comm-auteur" href="/p/{{ c.auteur_username|urlencode }}/">{{ c.auteur_nom }}</a>
+              <span>{{ c.texte }}</span>
+            {% endif %}
+          </div>
+          {% if c.peut_supprimer %}
+          <form method="post" action="/p/{{ pionnier.username|urlencode }}/commentaire/{{ c.id }}/supprimer/" style="margin:0;">
+            {% csrf_token %}
+            <button type="submit" class="mp-comm-sup" title="Supprimer ce commentaire" aria-label="Supprimer">×</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endfor %}
+
+        {% if user.is_authenticated %}
+        <form class="mp-comm-form" method="post" action="/p/{{ pionnier.username|urlencode }}/pub/{{ item.pub.pk }}/commenter/">
+          {% csrf_token %}
+          <input type="text" name="texte" maxlength="600" placeholder="Laisser un petit mot…" aria-label="Commenter cette publication" required>
+          <button type="submit">Envoyer</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </article>
+    {% empty %}
+      {% if est_moi %}
+      <div class="mp-vide">
+        Ton mur est prêt — écris ton premier mot, partage une photo ou un lien ci-dessus !
+      </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+
+  <input type="hidden" id="mp-csrf" value="{{ csrf_token }}">
+</section>
+
+<script>
+(function () {
+  var toggleLien = document.getElementById('mp-toggle-lien');
+  var extrasLien = document.getElementById('mp-extras-lien');
+  if (toggleLien && extrasLien) {
+    toggleLien.addEventListener('click', function () {
+      var ouvert = !extrasLien.hidden;
+      extrasLien.hidden = ouvert;
+      toggleLien.classList.toggle('actif', !ouvert);
+    });
+  }
+  var photoInp = document.getElementById('mp-photo-input');
+  var photoNom = document.getElementById('mp-photo-nom');
+  if (photoInp && photoNom) {
+    photoInp.addEventListener('change', function () {
+      photoNom.textContent = (photoInp.files && photoInp.files[0]) ? photoInp.files[0].name : '';
+    });
+  }
+  var csrfEl = document.getElementById('mp-csrf');
+  var csrf = csrfEl ? csrfEl.value : '';
+  document.querySelectorAll('[data-mp-reagir]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var url = btn.getAttribute('data-mp-reagir');
+      var cible = document.getElementById(btn.getAttribute('data-mp-target'));
+      if (!url) return;
+      btn.disabled = true;
+      fetch(url, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrf, 'Accept': 'application/json' },
+        credentials: 'same-origin'
+      })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.ok) {
+          btn.classList.toggle('actif', !!d.actif);
+          btn.textContent = d.actif ? '✦ Résonne ✓' : '✦ Résonne';
+          if (cible) cible.textContent = d.texte || '';
+        }
+      })
+      .catch(function () {})
+      .finally(function () { btn.disabled = false; });
+    });
+  });
+})();
+</script>
+{% endif %}

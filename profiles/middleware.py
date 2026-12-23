@@ -31,6 +31,7 @@ CHEMINS_PERMIS = (
     "/api/question-du-jour/",
     "/api/micro-ouvert/",
     "/micro-ouvert/media/",
+    "/mur/media/",
     "/api/portraits/",
     "/api/carte/",
     "/carte/",

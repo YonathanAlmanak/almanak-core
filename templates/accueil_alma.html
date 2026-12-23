@@ -169,10 +169,30 @@
 
   .aa-fin-card {
     background: linear-gradient(135deg, #2d3d2f 0%, #3b4f3d 100%); color: #f6f2e8;
-    border-radius: 16px; padding: 1.25rem; display: grid; gap: .8rem;
+    border-radius: 16px; padding: 1.25rem; display: grid; gap: .95rem;
   }
   .aa-fin-card h2 { margin: 0; font-family: "Fraunces", Georgia, serif; font-size: 1.35rem; color: #fff; }
   .aa-fin-card p { margin: 0; font-size: .9rem; line-height: 1.5; color: #e2dac9; }
+  .aa-affinites { display: grid; gap: .6rem; }
+  .aa-affinites-titre {
+    font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .09em;
+    color: var(--logo-or);
+  }
+  .aa-aff-carte {
+    display: flex; align-items: flex-start; gap: .75rem; padding: .8rem .9rem;
+    border-radius: 12px; background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.18);
+    text-decoration: none; color: #fff; transition: background .15s ease, transform .15s ease;
+  }
+  .aa-aff-carte:hover { background: rgba(255,255,255,.16); transform: translateY(-1px); }
+  .aa-aff-av {
+    width: 42px; height: 42px; border-radius: 50%; object-fit: cover; flex: none;
+    background: var(--logo-or); color: #1a120c; display: grid; place-items: center;
+    font-weight: 800; font-size: 1rem; border: 1.5px solid rgba(255,255,255,.4);
+  }
+  .aa-aff-corps { display: grid; gap: .25rem; min-width: 0; }
+  .aa-aff-phrase { font-size: .88rem; line-height: 1.45; color: #f8f3e8; }
+  .aa-aff-cta { font-size: .78rem; font-weight: 700; color: var(--logo-or); }
+  .aa-fin-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
 
   @media (max-width: 860px) {
     .aa-shell { grid-template-columns: 1fr; }
@@ -212,15 +232,15 @@
 
     <div class="aa-fin-card" id="aa-fin-card" hidden>
       <h2>Ton portrait et ta voûte sont amorcés !</h2>
-      <p>Tu peux continuer à dialoguer avec Alma juste ci-dessous, cliquer sur ta photo ou n’importe quelle section à droite pour l’ajuster, ou entrer tout de suite dans le village.</p>
-      <div style="display:flex;flex-wrap:wrap;gap:.6rem;">
+      <p>Tu peux continuer vers le <strong>Salon de discussion (Le Parvis)</strong> pour dire bonjour, aller écouter le <strong>Micro Ouvert</strong>, ou publier un premier mot sur ton propre mur.</p>
+      <div class="aa-affinites" id="aa-affinites-wrap" hidden></div>
+      <div class="aa-fin-actions">
+        <a href="/parvis/" class="aa-btn" style="background:var(--logo-or);color:#1a120c;">💬 Aller au Salon de discussion (Le Parvis)</a>
+        <a href="/questions/" class="aa-btn aa-btn--soft" style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.35);">🎙️ Passer voir le Micro Ouvert</a>
+        <a href="/p/{{ user.username }}/#mon-mur" class="aa-btn aa-btn--soft" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.3);">📝 Publier sur mon mur</a>
         {% if est_pionnier %}
-        <a href="/mur/" class="aa-btn" style="background:var(--logo-or);color:#1a120c;">Entrer sur Le Mur des pionniers →</a>
-        {% else %}
-        <a href="/questions/" class="aa-btn" style="background:var(--logo-or);color:#1a120c;">Découvrir le Micro Ouvert →</a>
+        <a href="/mur/" class="aa-btn aa-btn--soft" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.3);">Entrer sur Le Mur des pionniers →</a>
         {% endif %}
-        <a href="/p/{{ user.username }}/" class="aa-btn aa-btn--soft" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.3);">Voir ma page publique</a>
-        <a href="/parvis/" class="aa-btn aa-btn--soft" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.3);">Dire bonjour sur Le Parvis</a>
       </div>
     </div>
   </section>
@@ -271,6 +291,9 @@
   var INIT = JSON.parse(dataEl.textContent || '{}');
   var ETAPES = INIT.etapes || [];
   var profil = INIT.profil || {};
+  var affinites = INIT.affinites || [];
+  var messageCloture = INIT.message_cloture || '';
+  var clotureAffichee = false;
   var idx = INIT.etape_depart || 0;
   var csrf = (document.getElementById('aa-csrf') || {}).value || '';
   var historique = [];
@@ -532,10 +555,41 @@
     lierEntreeEnvoi(inp, envoyerLibre);
   }
 
+  function afficherAffinites(liste) {
+    var wrap = document.getElementById('aa-affinites-wrap');
+    if (!wrap) return;
+    if (!liste || !liste.length) {
+      wrap.hidden = true;
+      wrap.innerHTML = '';
+      return;
+    }
+    wrap.hidden = false;
+    wrap.innerHTML =
+      '<div class="aa-affinites-titre">✦ Quelques belles rencontres suggérées par Alma</div>' +
+      liste.map(function (a) {
+        var av = a.photo_url
+          ? '<img class="aa-aff-av" src="' + esc(a.photo_url) + '" alt="">'
+          : '<span class="aa-aff-av">' + esc((a.nom || '?').slice(0, 1).toUpperCase()) + '</span>';
+        var lieu = a.village ? ' · ' + esc(a.village) : '';
+        return '<a class="aa-aff-carte" href="' + esc(a.url) + '">' +
+          av +
+          '<div class="aa-aff-corps">' +
+            '<span class="aa-aff-phrase">' + esc(a.phrase) + '</span>' +
+            '<span class="aa-aff-cta">' + esc(a.cta) + lieu + '</span>' +
+          '</div>' +
+        '</a>';
+      }).join('');
+  }
+
   function afficherEtape(forcerQuestion) {
     majProgression();
     if (idx >= ETAPES.length) {
       finEl.hidden = false;
+      afficherAffinites(affinites);
+      if (messageCloture && !clotureAffichee) {
+        clotureAffichee = true;
+        ajouterBulle('alma', messageCloture);
+      }
       afficherDialogueLibre();
       return;
     }
@@ -714,6 +768,11 @@
             if (st) st.textContent = 'Synchronisée ✓';
           }
           if (d.echo) ajouterBulle('alma', d.echo);
+          if (Array.isArray(d.affinites)) affinites = d.affinites;
+          if (d.message_cloture) {
+            messageCloture = d.message_cloture;
+            clotureAffichee = false;
+          }
           if (d.dialogue_seulement) {
             // Reste sur l'étape courante et vide le champ pour poursuivre le dialogue
             if (inp) { inp.value = ''; inp.focus(); }

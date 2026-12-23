@@ -3,14 +3,16 @@
 import io
 import json
 import os
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from PIL import Image
 
-from profiles.models import Invitation, MessageSalon, ReponseQDJ, Salon, UserProfile
+from profiles.models import Invitation, JetonActivationProfil, MessageSalon, ReponseQDJ, Salon, UserProfile
 from territories.models import PublicationMur
 
 
@@ -233,3 +235,122 @@ class ParcoursPionnierEtAccueilAlmaTests(TestCase):
         r_page = self.client.get("/accueil-alma/")
         self.assertContains(r_page, 'id="aa-fiche-avatar-btn"')
         self.assertContains(r_page, 'id="aa-quick-photo"')
+
+    @patch.dict(os.environ, {"ALMA_ONBOARDING_LLM": "0"})
+    def test_mini_reflets_orientation_parvis_micro_et_affinites_niveau1_loi25(self):
+        # 1. Membres publics actifs pour les affinités
+        steve = User.objects.create_user("steve", "steve@example.org", "pass1234", first_name="Steve")
+        UserProfile.objects.create(
+            user=steve,
+            role=UserProfile.MEMBER,
+            nom_artiste="Steve",
+            village="Sainte-Émélie-de-l'Énergie",
+            passions="Menuiserie, autonomie énergétique, forêt",
+            bio_courte="Bâtisseur et menuisier passionné.",
+        )
+
+        ginette = User.objects.create_user("ginette", "ginette@example.org", "pass1234", first_name="Ginette")
+        UserProfile.objects.create(
+            user=ginette,
+            role=UserProfile.MEMBER,
+            nom_artiste="Ginette",
+            village="Rawdon",
+            passions="Permaculture, potager, entraide",
+            bio_courte="Jardinière communautaire.",
+        )
+        ReponseQDJ.objects.create(
+            user=ginette,
+            question_id="q-ginette",
+            question_texte="Qu'est-ce qui t'anime au village ?",
+            corps="Partager nos semences et faire grandir la permaculture locale.",
+            publie=True,
+            consent_profil=True,
+        )
+
+        # 2. Comptes qui ne doivent JAMAIS être recommandés (Loi 25 / inactif / C1 non activé / non consenti)
+        secret = User.objects.create_user("secret", "secret@example.org", "pass1234", first_name="Secret")
+        UserProfile.objects.create(
+            user=secret,
+            role=UserProfile.MEMBER,
+            nom_artiste="Secret",
+            saboteur="menuiserie permaculture confidentiel",
+        )
+        ReponseQDJ.objects.create(
+            user=secret,
+            question_id="q-secret",
+            question_texte="Question privée",
+            corps="Menuiserie secrète non consentie.",
+            publie=True,
+            consent_profil=False,
+        )
+
+        inactif = User.objects.create_user("inactif", "inactif@example.org", "pass1234", first_name="Inactif", is_active=False)
+        UserProfile.objects.create(user=inactif, passions="Menuiserie, permaculture")
+
+        en_attente = User.objects.create_user("en_attente", "att@example.org", "pass1234", first_name="Attente")
+        UserProfile.objects.create(user=en_attente, passions="Menuiserie, permaculture", bio_courte="En attente")
+        JetonActivationProfil.objects.create(
+            user=en_attente,
+            jeton_hash="hash-test-c1-inactif",
+            expire_le=timezone.now() + timedelta(days=7),
+        )
+
+        # 3. Un compte gratuit niveau 1 (collaborateur) complète sa fiche avec Alma
+        self.client.post(
+            "/inscription/",
+            {"prenom": "Julie", "village": "", "courriel": "julie@example.org", "password": ""},
+        )
+        etapes = [
+            {"etape": "photo", "passer": True},
+            {"etape": "village", "valeur": "Rawdon", "consent_carte": True},
+            {"etape": "bio", "valeur": "J'adore travailler le bois et le jardinage.", "casquettes": ["Artisan"]},
+            {"etape": "passions", "valeur": "Menuiserie, permaculture"},
+            {"etape": "projets", "valeur": "Un atelier de menuiserie partagé"},
+            {"etape": "experience", "valeur": "10 ans en ébénisterie", "peut_enseigner": "Affûtage de ciseaux"},
+            {"etape": "reseau", "valeur": "Des voisins pour échanger outils et semences"},
+        ]
+        echos = {}
+        dernier = None
+        for payload in etapes:
+            r = self.client.post(
+                "/api/alma/accueil-guide/",
+                data=json.dumps(payload),
+                content_type="application/json",
+            )
+            self.assertEqual(r.status_code, 200)
+            dernier = r.json()
+            echos[payload["etape"]] = dernier["echo"]
+
+        # Mini-reflets personnalisés : Alma reprend des éléments concrets de chaque réponse
+        self.assertIn("Rawdon", echos["village"])
+        self.assertIn("bois", echos["bio"].lower())
+        self.assertIn("Menuiserie", echos["passions"])
+        self.assertIn("atelier de menuiserie", echos["projets"].lower())
+        self.assertIn("Affûtage", echos["experience"])
+        self.assertIn("outils", echos["reseau"].lower())
+
+        # Fin de fiche : orientation Parvis + Micro Ouvert + affinités publiques niveau 1
+        self.assertTrue(dernier["termine"])
+        cloture = dernier["message_cloture"]
+        self.assertIn("Parvis", cloture)
+        self.assertIn("Micro Ouvert", cloture)
+
+        affs = dernier["affinites"]
+        self.assertGreaterEqual(len(affs), 1)
+        self.assertLessEqual(len(affs), 2)
+        usernames_aff = {a["username"] for a in affs}
+        self.assertIn("steve", usernames_aff)
+        self.assertIn("ginette", usernames_aff)
+        # Jamais de fuite Loi 25 / comptes non publics
+        self.assertNotIn("secret", usernames_aff)
+        self.assertNotIn("inactif", usernames_aff)
+        self.assertNotIn("en_attente", usernames_aff)
+        for a in affs:
+            self.assertNotIn("@", json.dumps(a))
+            self.assertNotIn("confidentiel", json.dumps(a).lower())
+            if a["username"] == "ginette":
+                self.assertEqual(a["type"], "micro_ouvert")
+                self.assertEqual(a["url"], "/p/ginette/#micro-ouvert")
+            if a["username"] == "steve":
+                self.assertEqual(a["url"], "/p/steve/")
+                self.assertIn("Menuiserie", a["phrase"])

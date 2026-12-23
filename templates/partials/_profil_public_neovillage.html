@@ -1,3 +1,4 @@
+{% load mur_tags %}
 <style>
   .nv-pub-wrap { max-width: 640px; margin: 0 auto; display: grid; gap: 1.15rem; padding-bottom: 2.5rem; }
   .nv-pub-retour {
@@ -98,7 +99,9 @@
   </section>
   {% endif %}
 
-  <section class="nv-pub-carte" aria-labelledby="nv-pub-voix">
+  {% include "partials/_mur_personnel.html" %}
+
+  <section class="nv-pub-carte" id="micro-ouvert" aria-labelledby="nv-pub-voix">
     <h2 id="nv-pub-voix">Contributions Micro Ouvert</h2>
     {% if reponses_publiques_nv %}
     <div class="nv-pub-videos">
@@ -125,7 +128,8 @@
 
   <div class="nv-pub-actions-bas">
     {% if est_moi %}
-      <a href="/profil/" class="nv-pub-btn nv-pub-btn--vert">Modifier ma fiche personnelle</a>
+      <a href="/accueil-alma/" class="nv-pub-btn nv-pub-btn--vert">✦ Compléter avec Alma</a>
+      <a href="/profil/" class="nv-pub-btn nv-pub-btn--contour">Modifier ma fiche</a>
       <a href="/questions/repondre/" class="nv-pub-btn nv-pub-btn--micro">Prendre le micro</a>
     {% elif est_connecte %}
       <a href="/questions/" class="nv-pub-btn nv-pub-btn--micro">Écouter le village</a>
