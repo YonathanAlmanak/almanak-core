@@ -7,3 +7,4 @@ class ProfilesConfig(AppConfig):
     def ready(self):
         from . import medias_prives
         medias_prives.connecter_signaux_cycle_vie()
+        from . import groupes_atelier  # noqa: F401  (les groupes de l'atelier suivent les rôles)
