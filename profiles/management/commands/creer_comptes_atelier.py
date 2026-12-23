@@ -14,7 +14,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, appliquer=False, **opts):
         bilan = {}
-        for p in UserProfile.objects.filter(nc_username="").select_related("user").order_by("user__date_joined"):
+        for p in UserProfile.objects.filter(nc_username="", user__is_active=True).select_related("user").order_by("user__date_joined"):
             etat = comptes_atelier.provisionner(p) if appliquer else comptes_atelier.a_creer(p)
             bilan[etat] = bilan.get(etat, 0) + 1
             self.stdout.write(f"{p.user.username} ({p.role}) : {etat}")

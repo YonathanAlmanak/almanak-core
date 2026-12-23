@@ -30,8 +30,8 @@ from .voute_depots import assurer_voute
 
 logger = logging.getLogger(__name__)
 
-CREE, RELIE, SANS_COURRIEL, CONFLIT, REFUSE, DEJA = (
-    "créé", "relié", "sans courriel", "conflit", "refusé", "déjà relié")
+CREE, RELIE, SANS_COURRIEL, CONFLIT, REFUSE, DEJA, INACTIF = (
+    "créé", "relié", "sans courriel", "conflit", "refusé", "déjà relié", "désactivé")
 
 
 def a_creer(profile):
@@ -46,6 +46,8 @@ def provisionner(profile):
     user = profile.user
     if profile.nc_username:
         return DEJA
+    if not user.is_active:
+        return INACTIF  # un compte retiré ou désactivé ne reçoit jamais de courriel
     if not user.email:
         return SANS_COURRIEL
     nom = profile.nom_artiste or user.first_name or user.username

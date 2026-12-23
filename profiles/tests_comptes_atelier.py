@@ -41,6 +41,16 @@ class ComptesAtelierTests(TestCase):
         p.refresh_from_db()
         self.assertEqual(p.nc_username, "marie")
 
+    def test_un_compte_desactive_n_est_jamais_touche(self):
+        p = self._membre("compte-retire-1", "ancien@example.org")
+        p.user.is_active = False
+        p.user.save()
+        self.assertEqual(ca.provisionner(p), ca.INACTIF)
+        sortie = StringIO()
+        call_command("creer_comptes_atelier", "--appliquer", stdout=sortie)
+        self.assertEqual(self.crees, {})
+        self.assertNotIn("compte-retire-1", sortie.getvalue())
+
     def test_sans_courriel_rien_n_est_cree(self):
         p = self._membre("luc")
         self.assertEqual(ca.provisionner(p), ca.SANS_COURRIEL)
