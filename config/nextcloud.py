@@ -79,6 +79,43 @@ def creer_utilisateur(username, password, display_name="", email=""):
         return False, str(exc)
 
 
+def _ocs_json(methode, chemin, data=None):
+    """(vrai si réussi, données, message) d'un appel OCS en JSON, avec almanak-bot."""
+    bot_user, bot_pass = lire_acces_bot()
+    if not bot_user:
+        return False, None, "Credentials du bot Nextcloud absents."
+    resp = requests.request(methode, f"{NC_MEMBRES_URL}/ocs/v1.php/cloud/{chemin}",
+                            params={"format": "json"}, data=data, auth=(bot_user, bot_pass),
+                            headers={"OCS-APIRequest": "true", "Accept": "application/json"}, timeout=15)
+    if resp.status_code != 200:
+        return False, None, f"HTTP {resp.status_code}"
+    ocs = resp.json().get("ocs", {})
+    meta = ocs.get("meta", {})
+    return meta.get("statuscode") == 100, ocs.get("data"), meta.get("message") or ""
+
+
+def creer_utilisateur_bienvenue(username, display_name, email):
+    """Crée un compte sans mot de passe : Nextcloud envoie un courriel de bienvenue
+    avec un lien pour choisir son mot de passe (Q831, 22/12/26). (ok, message)"""
+    try:
+        ok, _, msg = _ocs_json("POST", "users", {"userid": username, "email": email,
+                                                 "displayName": display_name or username})
+        return ok, msg
+    except Exception as exc:
+        logger.warning("creer_utilisateur_bienvenue %s : %s", username, exc)
+        return False, str(exc)
+
+
+def courriel_du_compte(username):
+    """Le courriel d'un compte de l'atelier, '' s'il n'en a pas, None s'il n'existe pas ou reste illisible."""
+    import urllib.parse
+    try:
+        ok, data, _ = _ocs_json("GET", f"users/{urllib.parse.quote(username, safe='')}")
+    except Exception:
+        return None
+    return ((data or {}).get("email") or "") if ok else None
+
+
 def ecrire_dans_voute(nc_username: str, chemin_relatif: str, contenu: str) -> bool:
     """
     Écrit (ou écrase) un fichier texte dans la voûte Nextcloud d'un pionnier.
