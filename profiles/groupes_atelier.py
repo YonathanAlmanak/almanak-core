@@ -4,6 +4,8 @@ Les groupes de l'atelier suivent les rôles d'Almanak (Q829, 22/12/26).
     membres         toute personne inscrite (sauf les collaborateurs)
     pionniers       les membres parrainés : parrain, garant (Vouch) ou invitation
     collaborateurs  les invités d'un pionnier
+    ambassadeurs    les pionniers dont au moins 3 personnes se portent garantes (Q830 :
+                    on triangule la confiance) ; la personne vers qui on se tourne au village
 
 Les groupes disent qui peut voir (le partage des dossiers, comme `Mur` du compte du
 village) ; ce qu'on montre, et dans quel ordre, reste dans Almanak. La base est la source :
@@ -26,15 +28,20 @@ from .models import Invitation, UserProfile, Vouch
 
 logger = logging.getLogger(__name__)
 
-MEMBRES, PIONNIERS, COLLABORATEURS = "membres", "pionniers", "collaborateurs"
-GROUPES = (MEMBRES, PIONNIERS, COLLABORATEURS)
+MEMBRES, PIONNIERS, COLLABORATEURS, AMBASSADEURS = "membres", "pionniers", "collaborateurs", "ambassadeurs"
+GROUPES = (MEMBRES, PIONNIERS, COLLABORATEURS, AMBASSADEURS)
+GARANTS_AMBASSADEUR = 3
 
 
 def groupes_voulus(profile):
     if profile.is_collaborateur():
         return {COLLABORATEURS}
     from territories.mur_views import est_pionnier_parraine
-    return {MEMBRES, PIONNIERS} if est_pionnier_parraine(profile.user) else {MEMBRES}
+    if not est_pionnier_parraine(profile.user):
+        return {MEMBRES}
+    if Vouch.objects.filter(cible_id=profile.user_id).count() >= GARANTS_AMBASSADEUR:
+        return {MEMBRES, PIONNIERS, AMBASSADEURS}
+    return {MEMBRES, PIONNIERS}
 
 
 def _ocs(methode, chemin, data=None):

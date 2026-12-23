@@ -61,6 +61,17 @@ class GroupesAtelierTests(TestCase):
         self.assertEqual(self.atelier.groupes["invite"], {"collaborateurs"})
         self.assertEqual(self.atelier.groupes["luc"], {"membres", "pionniers"})
 
+    def test_trois_garants_font_un_ambassadeur(self):
+        luc = self._membre("luc")
+        garants = [self.boss] + [User.objects.create_user(f"g{i}", f"g{i}@example.org", "x") for i in range(2)]
+        for g in garants[:2]:
+            Vouch.objects.create(source=g, cible=luc.user)
+        ga.synchroniser(luc)
+        self.assertEqual(self.atelier.groupes["luc"], {"membres", "pionniers"})
+        Vouch.objects.create(source=garants[2], cible=luc.user)
+        ga.synchroniser(luc)
+        self.assertEqual(self.atelier.groupes["luc"], {"membres", "pionniers", "ambassadeurs"})
+
     def test_almanak_retire_des_groupes_geres_sans_toucher_aux_autres(self):
         self.atelier.groupes["marie"] = {"pionniers", "batisseurs", "admin"}
         marie = self._membre("marie")  # plus de parrain : n'est plus pionnière
@@ -80,7 +91,7 @@ class GroupesAtelierTests(TestCase):
     def test_creer_groupes_accepte_les_groupes_deja_la(self):
         self.atelier.existants.add("membres")
         self.assertTrue(ga.creer_groupes())
-        self.assertTrue({"membres", "pionniers", "collaborateurs"} <= self.atelier.existants)
+        self.assertTrue({"membres", "pionniers", "collaborateurs", "ambassadeurs"} <= self.atelier.existants)
 
     def test_un_garant_retire_declenche_une_mise_a_jour(self):
         luc = self._membre("luc")
