@@ -76,6 +76,7 @@ from territories.sources_views import (
     super_admin_sources,
     super_admin_sources_sync_tout,
 )
+from profiles.comptes_atelier import mon_courriel
 from territories.mur_views import (
     mur_commentaire_supprimer,
     mur_commenter,
@@ -663,6 +664,7 @@ urlpatterns = [
     path("api/profil/carrousel/photo/<int:index>/supprimer/", api_carrousel_photo_supprimer),
     # Souveraineté & droits
     path("mes-droits/", mes_droits, name="mes_droits"),
+    path("mon-courriel/", mon_courriel, name="mon_courriel"),
     path("api/profil/exporter/", api_exporter_profil, name="api_exporter_profil"),
     # Rituel quotidien (Briefing du matin & Debrief du soir)
     path("rituel/", rituel_page, name="rituel"),
