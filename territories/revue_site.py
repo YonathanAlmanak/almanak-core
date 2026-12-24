@@ -77,7 +77,11 @@ def racine_medias_revue() -> Path:
         racine = Path(custom)
     else:
         opt_data = Path("/opt/almanak/data/revue_site")
-        if opt_data.parent.exists() and os.access(opt_data.parent, os.W_OK):
+        # En production OVH, /opt/almanak/data appartient à root:root (755) mais le sous-dossier
+        # revue_site appartient à almanak:almanak (750) : vérifier d'abord le sous-dossier lui-même !
+        if (opt_data.exists() and os.access(opt_data, os.W_OK)) or (
+            opt_data.parent.exists() and os.access(opt_data.parent, os.W_OK)
+        ):
             racine = opt_data
         else:
             racine = Path(settings.BASE_DIR) / "data" / "revue_site"

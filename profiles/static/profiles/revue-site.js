@@ -35,6 +35,7 @@
     cible: null,
     // Vocal MediaRecorder (Artek pattern)
     recActif: false,
+    recAnnule: false,
     recorder: null,
     stream: null,
     chunks: [],
@@ -47,8 +48,136 @@
     // Capture image
     captureFile: null,
     capturePreviewUrl: "",
+    // Garde-fou anti-perte (IndexedDB)
+    draftDomaine: "",
+    draftChemin: "",
+    lastSaveTs: 0,
     messageInfo: "",
   };
+
+  var IDB_NOM = "nv-revue-brouillons";
+  var IDB_STORE = "brouillon";
+  var IDB_CLE = "actif";
+  var IDB_TTL_MS = 48 * 60 * 60 * 1000;
+  var _idbProm = null;
+
+  function ouvrirIdb() {
+    if (_idbProm) return _idbProm;
+    if (typeof indexedDB === "undefined") return Promise.resolve(null);
+    _idbProm = new Promise(function (resolve) {
+      try {
+        var req = indexedDB.open(IDB_NOM, 1);
+        req.onupgradeneeded = function () {
+          var db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { resolve(null); };
+      } catch (_) {
+        resolve(null);
+      }
+    });
+    return _idbProm;
+  }
+
+  function extAudio(mime) {
+    var m = (mime || "").toLowerCase();
+    if (m.indexOf("mp4") !== -1) return ".m4a";
+    if (m.indexOf("ogg") !== -1) return ".ogg";
+    return ".webm";
+  }
+
+  function sauverBrouillon(enCours) {
+    var txt = ui.textarea ? ui.textarea.value.trim() : "";
+    var cat = ui.selCat ? ui.selCat.value : "idee";
+    var blob = state.audioBlob;
+    var dureeS = state.audioDureeS || 0;
+    if (enCours && state.chunks && state.chunks.length) {
+      blob = new Blob(state.chunks, { type: state.audioMime || "audio/webm" });
+      dureeS = Math.max(1, Math.round((Date.now() - state.recDebut) / 1000));
+    }
+    if (!blob && !state.captureFile && txt.length < 2) {
+      return effacerBrouillon();
+    }
+    var payload = {
+      domaine: state.draftDomaine || location.hostname,
+      chemin: state.draftChemin || location.pathname || "/",
+      selecteur: (state.cible && state.cible.selecteur) || "",
+      extrait: (state.cible && state.cible.extrait) || "",
+      categorie: cat,
+      texte: txt,
+      audioBlob: blob || null,
+      audioMime: state.audioMime || (blob && blob.type) || "audio/webm",
+      audioDureeS: dureeS,
+      captureFile: state.captureFile || null,
+      enCours: !!enCours,
+      ts: Date.now(),
+    };
+    state.lastSaveTs = payload.ts;
+    return ouvrirIdb().then(function (db) {
+      if (!db) return;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).put(payload, IDB_CLE);
+          tx.oncomplete = function () { resolve(); };
+          tx.onerror = function () { resolve(); };
+        } catch (_) {
+          resolve();
+        }
+      });
+    });
+  }
+
+  function lireBrouillon() {
+    return ouvrirIdb().then(function (db) {
+      if (!db) return null;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(IDB_STORE, "readonly");
+          var req = tx.objectStore(IDB_STORE).get(IDB_CLE);
+          req.onsuccess = function () {
+            var d = req.result || null;
+            if (!d || !d.ts || (Date.now() - d.ts > IDB_TTL_MS)) {
+              if (d) effacerBrouillon();
+              resolve(null);
+              return;
+            }
+            resolve(d);
+          };
+          req.onerror = function () { resolve(null); };
+        } catch (_) {
+          resolve(null);
+        }
+      });
+    });
+  }
+
+  function effacerBrouillon() {
+    state.draftDomaine = "";
+    state.draftChemin = "";
+    if (ui.recupBanner) ui.recupBanner.hidden = true;
+    return ouvrirIdb().then(function (db) {
+      if (!db) return;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).delete(IDB_CLE);
+          tx.oncomplete = function () { resolve(); };
+          tx.onerror = function () { resolve(); };
+        } catch (_) {
+          resolve();
+        }
+      });
+    });
+  }
+
+  function aBrouillonNonEnvoye() {
+    var txt = ui.textarea ? ui.textarea.value.trim() : "";
+    return !!(state.recActif || state.audioBlob || state.captureFile || txt.length >= 2);
+  }
 
   var ui = {};
   var survolEl = null;
@@ -82,12 +211,24 @@
     var s = document.createElement("style");
     s.id = "nv-revue-style";
     s.textContent =
-      ".nvr-fab{position:fixed;left:18px;bottom:18px;z-index:9998;display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:999px;border:1px solid #cdbfa6;background:#1f1b16;color:#faf6ee;font:600 13px/1 system-ui,-apple-system,sans-serif;cursor:pointer;box-shadow:0 6px 20px rgba(31,27,22,.28);transition:transform .15s}" +
+      "@keyframes nvrPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.82)}}" +
+      ".nvr-dock{position:fixed;left:18px;bottom:18px;z-index:9998;display:inline-flex;align-items:center;gap:8px;font-family:system-ui,-apple-system,sans-serif}" +
+      ".nvr-mic-fab{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:44px;height:44px;padding:0 12px;border-radius:999px;border:1.5px solid #e1a43b;background:#2e4a33;color:#faf6ee;font:700 13px/1 system-ui,-apple-system,sans-serif;cursor:pointer;box-shadow:0 6px 20px rgba(31,27,22,.32);transition:transform .15s,background .15s}" +
+      ".nvr-mic-fab:hover{transform:translateY(-1px);background:#243c28}" +
+      ".nvr-mic-fab svg{width:20px;height:20px;flex:none}" +
+      ".nvr-mic-fab.rec{background:#9b2c2c;border-color:#fca5a5;color:#fff;padding:0 14px}" +
+      ".nvr-mic-dot{display:none;width:8px;height:8px;border-radius:50%;background:#fecaca;animation:nvrPulse 1.1s ease-in-out infinite;flex:none}" +
+      ".nvr-mic-fab.rec .nvr-mic-dot{display:inline-block}" +
+      ".nvr-mic-chrono{display:none;font-variant-numeric:tabular-nums;font-size:12.5px}" +
+      ".nvr-mic-fab.rec .nvr-mic-chrono{display:inline}" +
+      ".nvr-mic-cancel{display:none;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;border:1px solid #cdbfa6;background:#1f1b16;color:#faf6ee;font:700 14px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 12px rgba(31,27,22,.28)}" +
+      ".nvr-mic-cancel.visible{display:inline-flex}" +
+      ".nvr-fab{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 13px;border-radius:999px;border:1px solid #cdbfa6;background:#1f1b16;color:#faf6ee;font:600 13px/1 system-ui,-apple-system,sans-serif;cursor:pointer;box-shadow:0 6px 20px rgba(31,27,22,.28);transition:transform .15s}" +
       ".nvr-fab:hover{transform:translateY(-1px);background:#2e261f}" +
       ".nvr-fab.actif{background:#b0643f;border-color:#b0643f}" +
       ".nvr-badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#b0643f;color:#fff;font-size:11px;font-weight:700}" +
       ".nvr-fab.actif .nvr-badge{background:#1f1b16}" +
-      ".nvr-panel{position:fixed;left:18px;bottom:64px;z-index:9998;width:372px;max-width:calc(100vw - 24px);max-height:78vh;display:flex;flex-direction:column;background:#faf6ee;color:#1f1b16;border:1px solid #cdbfa6;border-radius:14px;box-shadow:0 18px 46px rgba(31,27,22,.26);font-family:system-ui,-apple-system,sans-serif;overflow:hidden}" +
+      ".nvr-panel{position:fixed;left:18px;bottom:70px;z-index:9998;width:372px;max-width:calc(100vw - 24px);max-height:78vh;display:flex;flex-direction:column;background:#faf6ee;color:#1f1b16;border:1px solid #cdbfa6;border-radius:14px;box-shadow:0 18px 46px rgba(31,27,22,.26);font-family:system-ui,-apple-system,sans-serif;overflow:hidden}" +
       ".nvr-panel[hidden]{display:none}" +
       ".nvr-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 13px;background:#1f1b16;color:#faf6ee;font-size:13px;font-weight:600}" +
       ".nvr-head-actions{display:flex;align-items:center;gap:8px}" +
@@ -107,6 +248,10 @@
       ".nvr-form{padding:10px 12px;border-bottom:1px solid #e2d7c5;background:#fffdf8;display:flex;flex-direction:column;gap:7px;overflow-y:auto;max-height:46vh}" +
       ".nvr-form[hidden]{display:none}" +
       ".nvr-cible{font-size:11px;color:#6b4f3a;background:#f4ede1;border:1px solid #e2d7c5;border-radius:8px;padding:6px 8px;word-break:break-word}" +
+      ".nvr-recup{font-size:11.5px;color:#6b3c0b;background:#fef3c7;border:1px solid #e1a43b;border-radius:8px;padding:7px 9px;line-height:1.35;font-weight:600}" +
+      ".nvr-recup[hidden]{display:none}" +
+      ".nvr-dl{border:1px solid #cdbfa6;background:#fff;color:#2e4a33;border-radius:999px;padding:4px 8px;font-size:11.5px;font-weight:700;text-decoration:none;flex:none}" +
+      ".nvr-dl:hover{border-color:#2e4a33}" +
       ".nvr-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}" +
       ".nvr-form select,.nvr-form textarea{width:100%;box-sizing:border-box;border:1px solid #cdbfa6;border-radius:8px;padding:7px 9px;font:13px/1.35 system-ui,-apple-system,sans-serif;background:#fff;color:#1f1b16}" +
       ".nvr-form textarea{resize:vertical;min-height:58px}" +
@@ -134,7 +279,7 @@
       ".nvr-banner{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;background:#1f1b16;color:#faf6ee;padding:8px 15px;border-radius:999px;font:600 12.5px/1.2 system-ui,-apple-system,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.28)}" +
       ".nvr-banner[hidden]{display:none}" +
       ".nvr-pin{position:absolute;z-index:9990;min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:#b0643f;color:#fff;border:2px solid #faf6ee;font:700 11px/18px system-ui,sans-serif;text-align:center;box-shadow:0 3px 10px rgba(31,27,22,.32);cursor:pointer;transform:translate(-50%,-50%)}" +
-      "@media(max-width:520px){.nvr-panel{left:8px;right:8px;width:auto;bottom:60px;max-height:80vh}.nvr-fab{left:12px;bottom:14px}}";
+      "@media(max-width:520px){.nvr-panel{left:8px;right:8px;width:auto;bottom:68px;max-height:80vh}.nvr-dock{left:12px;bottom:14px}}";
     document.head.appendChild(s);
   }
 
@@ -190,7 +335,7 @@
     }
   }
 
-  function effacerAudio() {
+  function effacerAudio(conserverBrouillon) {
     if (state.audioPreviewUrl) {
       URL.revokeObjectURL(state.audioPreviewUrl);
       state.audioPreviewUrl = "";
@@ -200,9 +345,30 @@
     state.audioDureeS = 0;
     if (ui.audioPrev) ui.audioPrev.hidden = true;
     if (ui.audioPlayer) ui.audioPlayer.src = "";
+    if (ui.audioDl) { ui.audioDl.href = "#"; ui.audioDl.hidden = true; }
+    if (!conserverBrouillon) sauverBrouillon(false);
   }
 
-  function effacerCapture() {
+  function afficherAudioPret(blob, mime, dureeS) {
+    if (state.audioPreviewUrl) {
+      URL.revokeObjectURL(state.audioPreviewUrl);
+      state.audioPreviewUrl = "";
+    }
+    state.audioBlob = blob;
+    state.audioMime = mime || (blob && blob.type) || "audio/webm";
+    state.audioDureeS = dureeS || 1;
+    state.audioPreviewUrl = URL.createObjectURL(blob);
+    if (ui.audioPlayer) ui.audioPlayer.src = state.audioPreviewUrl;
+    if (ui.audioMeta) ui.audioMeta.textContent = "🎙 " + formaterChrono(state.audioDureeS * 1000);
+    if (ui.audioDl) {
+      ui.audioDl.href = state.audioPreviewUrl;
+      ui.audioDl.download = "retour-neovillage-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + extAudio(state.audioMime);
+      ui.audioDl.hidden = false;
+    }
+    if (ui.audioPrev) ui.audioPrev.hidden = false;
+  }
+
+  function effacerCapture(conserverBrouillon) {
     if (state.capturePreviewUrl) {
       URL.revokeObjectURL(state.capturePreviewUrl);
       state.capturePreviewUrl = "";
@@ -211,6 +377,7 @@
     if (ui.capturePrev) ui.capturePrev.hidden = true;
     if (ui.captureImg) ui.captureImg.src = "";
     if (ui.captureInput) ui.captureInput.value = "";
+    if (!conserverBrouillon) sauverBrouillon(false);
   }
 
   function arreterFluxMicro() {
@@ -225,18 +392,41 @@
       ui.btnRec.classList.remove("rec");
       ui.btnRec.textContent = "🎙 Enregistrer un vocal";
     }
+    if (ui.micFab) {
+      ui.micFab.classList.remove("rec");
+      ui.micFab.setAttribute("aria-pressed", "false");
+      ui.micFab.title = "Enregistrer un retour vocal (façon Artek)";
+    }
+    if (ui.micChrono) ui.micChrono.textContent = "00:00";
+    if (ui.micCancel) ui.micCancel.classList.remove("visible");
   }
 
-  function basculerVocal() {
+  function annulerVocal() {
+    state.recAnnule = true;
     if (state.recActif && state.recorder) {
+      try { state.recorder.stop(); } catch (_) { arreterFluxMicro(); }
+    } else {
+      arreterFluxMicro();
+    }
+    effacerAudio();
+  }
+
+  function basculerVocal(ouvrirApresArret) {
+    if (state.recActif && state.recorder) {
+      state.recAnnule = false;
       try { state.recorder.stop(); } catch (_) { arreterFluxMicro(); }
       return;
     }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof window.MediaRecorder === "undefined") {
+      if (ui.ouvrirPanneau) ui.ouvrirPanneau(true);
       setInfo("Enregistrement vocal indisponible sur ce navigateur.");
       return;
     }
-    effacerAudio();
+    effacerAudio(true);
+    state.recAnnule = false;
+    state.draftDomaine = location.hostname;
+    state.draftChemin = location.pathname || "/";
+    if (ui.recupBanner) ui.recupBanner.hidden = true;
     navigator.mediaDevices.getUserMedia({ audio: true })
       .then(function (stream) {
         state.stream = stream;
@@ -248,36 +438,64 @@
         state.recDebut = Date.now();
         state.recActif = true;
 
-        ui.btnRec.classList.add("rec");
-        ui.btnRec.textContent = "⏹ Arrêter 00:00";
+        if (ui.btnRec) {
+          ui.btnRec.classList.add("rec");
+          ui.btnRec.textContent = "⏹ Arrêter 00:00";
+        }
+        if (ui.micFab) {
+          ui.micFab.classList.add("rec");
+          ui.micFab.setAttribute("aria-pressed", "true");
+          ui.micFab.title = "Cliquer pour arrêter et envoyer ton retour vocal";
+        }
+        if (ui.micChrono) ui.micChrono.textContent = "00:00";
+        if (ui.micCancel) ui.micCancel.classList.add("visible");
+
         state.recTimer = setInterval(function () {
-          if (ui.btnRec) ui.btnRec.textContent = "⏹ Arrêter " + formaterChrono(Date.now() - state.recDebut);
+          var t = formaterChrono(Date.now() - state.recDebut);
+          if (ui.btnRec) ui.btnRec.textContent = "⏹ Arrêter " + t;
+          if (ui.micChrono) ui.micChrono.textContent = t;
         }, 500);
 
         rec.ondataavailable = function (ev) {
-          if (ev.data && ev.data.size > 0) state.chunks.push(ev.data);
+          if (ev.data && ev.data.size > 0) {
+            state.chunks.push(ev.data);
+            // Garde-fou : sauvegarde continue dans IndexedDB toutes les ~1,5 s
+            if (Date.now() - state.lastSaveTs >= 1500) {
+              sauverBrouillon(true);
+            }
+          }
         };
         rec.onstop = function () {
+          var annule = state.recAnnule;
+          state.recAnnule = false;
           var dureeS = Math.max(1, Math.round((Date.now() - state.recDebut) / 1000));
           var mimeFinal = state.audioMime || "audio/webm";
           var blob = new Blob(state.chunks, { type: mimeFinal });
           arreterFluxMicro();
+          if (annule) {
+            effacerBrouillon();
+            setInfo("Enregistrement annulé.");
+            return;
+          }
           if (!blob.size) {
+            if (ouvrirApresArret && ui.ouvrirPanneau) ui.ouvrirPanneau(true);
             setInfo("Enregistrement vide.");
             return;
           }
-          state.audioBlob = blob;
-          state.audioDureeS = dureeS;
-          state.audioPreviewUrl = URL.createObjectURL(blob);
-          ui.audioPlayer.src = state.audioPreviewUrl;
-          ui.audioMeta.textContent = "🎙 " + formaterChrono(dureeS * 1000);
-          ui.audioPrev.hidden = false;
-          setInfo("Vocal prêt — tu peux l'écouter ou cliquer Envoyer.");
+          afficherAudioPret(blob, mimeFinal, dureeS);
+          sauverBrouillon(false);
+          if (ouvrirApresArret && ui.ouvrirPanneau) {
+            ui.ouvrirPanneau(true);
+          } else if (ui.form && ui.form.hidden) {
+            ui.form.hidden = false;
+          }
+          setInfo("Vocal sauvegardé localement — tu peux l'écouter ou cliquer Envoyer.");
         };
         rec.start(250);
       })
       .catch(function () {
         arreterFluxMicro();
+        if (ui.ouvrirPanneau) ui.ouvrirPanneau(true);
         setInfo("Accès micro refusé ou indisponible.");
       });
   }
@@ -291,11 +509,12 @@
       setInfo("Image trop lourde (max 8 Mo).");
       return;
     }
-    effacerCapture();
+    effacerCapture(true);
     state.captureFile = file;
     state.capturePreviewUrl = URL.createObjectURL(file);
     ui.captureImg.src = state.capturePreviewUrl;
     ui.capturePrev.hidden = false;
+    sauverBrouillon(false);
     setInfo("Capture jointe.");
   }
 
@@ -552,10 +771,41 @@
     document.body.appendChild(banner);
     ui.banner = banner;
 
+    var dock = document.createElement("div");
+    dock.className = "nvr-dock";
+    dock.setAttribute("data-nv-revue", "1");
+
+    // Bouton micro direct façon Artek (1 clic pour enregistrer en naviguant, 2e clic pour arrêter et envoyer)
+    var micFab = document.createElement("button");
+    micFab.type = "button";
+    micFab.className = "nvr-mic-fab";
+    micFab.setAttribute("aria-pressed", "false");
+    micFab.setAttribute("aria-label", "Enregistrer un retour vocal");
+    micFab.title = "Enregistrer un retour vocal (façon Artek)";
+    micFab.innerHTML =
+      '<span class="nvr-mic-dot" aria-hidden="true"></span>' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>' +
+        '<path d="M19 10v2a7 7 0 0 1-14 0v-2"/>' +
+        '<line x1="12" y1="19" x2="12" y2="22"/>' +
+      '</svg>' +
+      '<span class="nvr-mic-chrono">00:00</span>';
+    micFab.addEventListener("click", function () { basculerVocal(true); });
+    ui.micFab = micFab;
+    ui.micChrono = micFab.querySelector(".nvr-mic-chrono");
+
+    var micCancel = document.createElement("button");
+    micCancel.type = "button";
+    micCancel.className = "nvr-mic-cancel";
+    micCancel.setAttribute("aria-label", "Annuler l'enregistrement vocal");
+    micCancel.title = "Annuler le vocal";
+    micCancel.textContent = "✕";
+    micCancel.addEventListener("click", annulerVocal);
+    ui.micCancel = micCancel;
+
     var fab = document.createElement("button");
     fab.type = "button";
     fab.className = "nvr-fab";
-    fab.setAttribute("data-nv-revue", "1");
     fab.setAttribute("aria-label", state.estEditeur ? "Mode revue et retours bêta" : "Donner un retour bêta");
     var fabTxt = document.createElement("span");
     fabTxt.textContent = state.estEditeur ? "✎ Revue" : "💬 Retour bêta";
@@ -564,8 +814,13 @@
     badge.hidden = true;
     fab.appendChild(fabTxt);
     fab.appendChild(badge);
-    document.body.appendChild(fab);
+    dock.appendChild(micFab);
+    dock.appendChild(micCancel);
+    dock.appendChild(fab);
+    document.body.appendChild(dock);
+    ui.dock = dock;
     ui.fab = fab;
+    ui.fabTxt = fabTxt;
     ui.badge = badge;
 
     var panel = document.createElement("aside");
@@ -577,15 +832,16 @@
     head.className = "nvr-head";
     var headTitle = document.createElement("span");
     headTitle.textContent = (state.estEditeur ? "✎ Revue · " : "💬 Retour bêta · ") + location.hostname;
+    ui.headTitle = headTitle;
     var headActions = document.createElement("div");
     headActions.className = "nvr-head-actions";
-    if (state.estEditeur) {
-      var inboxLink = document.createElement("a");
-      inboxLink.href = state.lienBoite;
-      inboxLink.textContent = "📥 Boîte";
-      inboxLink.title = "Ouvrir la boîte de réception Bêta dans Almanak";
-      headActions.appendChild(inboxLink);
-    }
+    var inboxLink = document.createElement("a");
+    inboxLink.href = state.lienBoite;
+    inboxLink.textContent = "📥 Boîte";
+    inboxLink.title = "Ouvrir la boîte de réception Bêta dans Almanak";
+    inboxLink.hidden = !state.estEditeur;
+    headActions.appendChild(inboxLink);
+    ui.inboxLink = inboxLink;
     var closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.textContent = "×";
@@ -615,20 +871,25 @@
 
     bar.appendChild(btnPoint);
     bar.appendChild(btnPage);
-    if (state.estEditeur) {
-      var btnCopy = document.createElement("button");
-      btnCopy.type = "button";
-      btnCopy.className = "nvr-btn";
-      btnCopy.textContent = "📋 MD";
-      btnCopy.title = "Copier les retours ouverts en #siteneovillage";
-      btnCopy.addEventListener("click", copierMarkdown);
-      bar.appendChild(btnCopy);
-    }
+    var btnCopy = document.createElement("button");
+    btnCopy.type = "button";
+    btnCopy.className = "nvr-btn";
+    btnCopy.textContent = "📋 MD";
+    btnCopy.title = "Copier les retours ouverts en #siteneovillage";
+    btnCopy.hidden = !state.estEditeur;
+    btnCopy.addEventListener("click", copierMarkdown);
+    bar.appendChild(btnCopy);
+    ui.btnCopy = btnCopy;
     panel.appendChild(bar);
 
     var form = document.createElement("form");
     form.className = "nvr-form";
     form.hidden = true;
+    var recupBanner = document.createElement("div");
+    recupBanner.className = "nvr-recup";
+    recupBanner.hidden = true;
+    ui.recupBanner = recupBanner;
+
     var cibleBox = document.createElement("div");
     cibleBox.className = "nvr-cible";
     var selCat = document.createElement("select");
@@ -638,28 +899,44 @@
       o.textContent = pair[1];
       selCat.appendChild(o);
     });
+    selCat.addEventListener("change", function () { sauverBrouillon(false); });
+    ui.selCat = selCat;
     var ta = document.createElement("textarea");
     ta.placeholder = "Écris ta remarque, enregistre un vocal ou colle une capture (Ctrl+V)…";
     ta.maxLength = 2000;
+    var taSaveTimer = null;
+    ta.addEventListener("input", function () {
+      clearTimeout(taSaveTimer);
+      taSaveTimer = setTimeout(function () { sauverBrouillon(false); }, 600);
+    });
 
-    // Pré-écoute vocal MediaRecorder
+    // Pré-écoute vocal MediaRecorder + bouton télécharger de secours
     var audioPrev = document.createElement("div");
     audioPrev.className = "nvr-media-prev";
     audioPrev.hidden = true;
     var audioMeta = document.createElement("span");
     var audioPlayer = document.createElement("audio");
     audioPlayer.controls = true;
+    var audioDl = document.createElement("a");
+    audioDl.className = "nvr-dl";
+    audioDl.href = "#";
+    audioDl.textContent = "⬇";
+    audioDl.title = "Télécharger une copie locale de ce vocal";
+    audioDl.hidden = true;
     var btnRmAud = document.createElement("button");
     btnRmAud.type = "button";
     btnRmAud.className = "nvr-btn";
     btnRmAud.textContent = "✕";
-    btnRmAud.addEventListener("click", effacerAudio);
+    btnRmAud.title = "Retirer ce vocal";
+    btnRmAud.addEventListener("click", function () { effacerAudio(false); });
     audioPrev.appendChild(audioMeta);
     audioPrev.appendChild(audioPlayer);
+    audioPrev.appendChild(audioDl);
     audioPrev.appendChild(btnRmAud);
     ui.audioPrev = audioPrev;
     ui.audioMeta = audioMeta;
     ui.audioPlayer = audioPlayer;
+    ui.audioDl = audioDl;
 
     // Aperçu capture image
     var capturePrev = document.createElement("div");
@@ -695,7 +972,7 @@
     btnRec.style.color = "#a8471f";
     btnRec.style.fontWeight = "700";
     btnRec.textContent = "🎙 Enregistrer un vocal";
-    btnRec.addEventListener("click", basculerVocal);
+    btnRec.addEventListener("click", function () { basculerVocal(false); });
     ui.btnRec = btnRec;
 
     var btnCap = document.createElement("button");
@@ -710,10 +987,12 @@
     btnCancel.className = "nvr-btn";
     btnCancel.textContent = "Annuler";
     btnCancel.addEventListener("click", function () {
+      state.recAnnule = true;
       arreterFluxMicro();
-      effacerAudio();
-      effacerCapture();
+      effacerAudio(true);
+      effacerCapture(true);
       ta.value = "";
+      effacerBrouillon();
       form.hidden = true;
     });
 
@@ -729,8 +1008,9 @@
 
     var loi25 = document.createElement("p");
     loi25.className = "nvr-loi25";
-    loi25.textContent = "Privé (Loi 25) : visible uniquement par toi et l’équipe d’édition pour améliorer le site.";
+    loi25.textContent = "Privé (Loi 25) : sauvegardé automatiquement dans ton navigateur tant que le serveur n’a pas confirmé l’envoi.";
 
+    form.appendChild(recupBanner);
     form.appendChild(cibleBox);
     form.appendChild(selCat);
     form.appendChild(ta);
@@ -770,44 +1050,81 @@
       btnSave.disabled = true;
       btnSave.textContent = "Envoi…";
 
-      var fd = new FormData();
-      fd.append("domaine", location.hostname);
-      fd.append("chemin", location.pathname || "/");
-      fd.append("selecteur", (state.cible && state.cible.selecteur) || "");
-      fd.append("extrait", (state.cible && state.cible.extrait) || "");
-      fd.append("viewport", viewportLabel());
-      fd.append("categorie", selCat.value);
-      fd.append("texte", txt);
-      if (state.audioBlob) {
-        var ext = state.audioMime.indexOf("mp4") !== -1 ? ".m4a" : (state.audioMime.indexOf("ogg") !== -1 ? ".ogg" : ".webm");
-        fd.append("audio", state.audioBlob, "retour" + ext);
-        fd.append("audio_duree_s", String(state.audioDureeS || 0));
-      }
-      if (state.captureFile) {
-        fd.append("capture", state.captureFile, state.captureFile.name || "capture.png");
-      }
+      var construireFormData = function () {
+        var fd = new FormData();
+        fd.append("domaine", state.draftDomaine || location.hostname);
+        fd.append("chemin", state.draftChemin || location.pathname || "/");
+        fd.append("selecteur", (state.cible && state.cible.selecteur) || "");
+        fd.append("extrait", (state.cible && state.cible.extrait) || "");
+        fd.append("viewport", viewportLabel());
+        fd.append("categorie", selCat.value);
+        fd.append("texte", txt);
+        if (state.audioBlob) {
+          fd.append("audio", state.audioBlob, "retour" + extAudio(state.audioMime));
+          fd.append("audio_duree_s", String(state.audioDureeS || 0));
+        }
+        if (state.captureFile) {
+          fd.append("capture", state.captureFile, state.captureFile.name || "capture.png");
+        }
+        return fd;
+      };
 
-      fetch(ENDPOINT, {
-        method: "POST",
-        credentials: "include",
-        headers: HEADERS_FORM,
-        body: fd,
-      })
-        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      var envoyerAvecReessai = function (tentative) {
+        return fetch(ENDPOINT, {
+          method: "POST",
+          credentials: "include",
+          headers: HEADERS_FORM,
+          body: construireFormData(),
+        })
+          .then(function (r) {
+            return r.text().then(function (raw) {
+              var d = null;
+              try { d = JSON.parse(raw); } catch (_) { d = null; }
+              return { ok: r.ok, status: r.status, d: d };
+            });
+          })
+          .then(function (res) {
+            if ((res.status === 502 || res.status === 503 || res.status === 504) && tentative < 2) {
+              setInfo("Serveur en redémarrage — nouvelle tentative dans 2 s…");
+              return new Promise(function (resolve) { setTimeout(resolve, 2500); }).then(function () {
+                return envoyerAvecReessai(tentative + 1);
+              });
+            }
+            return res;
+          })
+          .catch(function (err) {
+            if (tentative < 2) {
+              setInfo("Connexion coupée — nouvelle tentative dans 2 s…");
+              return new Promise(function (resolve) { setTimeout(resolve, 2500); }).then(function () {
+                return envoyerAvecReessai(tentative + 1);
+              });
+            }
+            throw err;
+          });
+      };
+
+      sauverBrouillon(false);
+      envoyerAvecReessai(1)
         .then(function (res) {
-          if (!res.ok || !res.d.ok) {
-            setInfo((res.d && res.d.erreur) || "Impossible d'envoyer.");
+          if (!res.ok || !res.d || !res.d.ok) {
+            var errMsg = (res.d && res.d.erreur)
+              ? res.d.erreur
+              : ("Envoi impossible (HTTP " + res.status + ") — ton vocal reste sauvegardé ici, réessaie ou clique ⬇.");
+            setInfo(errMsg);
             return;
           }
           ta.value = "";
-          effacerAudio();
-          effacerCapture();
+          effacerAudio(true);
+          effacerCapture(true);
+          effacerBrouillon();
           form.hidden = true;
           state.cible = null;
           setInfo("Retour #" + res.d.commentaire.id + " enregistré — merci !");
           chargerCommentaires();
         })
-        .catch(function () { setInfo("Erreur réseau."); })
+        .catch(function () {
+          setInfo("Serveur inaccessible — ton vocal reste sauvegardé dans ce navigateur, réessaie dans un instant ou clique ⬇.");
+        })
         .finally(function () {
           btnSave.disabled = false;
           btnSave.textContent = "Envoyer";
@@ -829,6 +1146,7 @@
     var bSite = document.createElement("button");
     bSite.type = "button";
     bSite.textContent = state.estEditeur ? "Tout le site" : "Mes retours";
+    ui.bSite = bSite;
     bPage.addEventListener("click", function () {
       state.portee = "page"; bPage.className = "on"; bSite.className = ""; chargerCommentaires();
     });
@@ -886,6 +1204,8 @@
       }
     }
 
+    ui.ouvrirPanneau = function (force) { basculer(force); };
+
     window.ALMANAK_OUVRIR_REVUE = function (cat) {
       basculer(true, cat || "bug");
     };
@@ -920,12 +1240,101 @@
     });
 
     window.addEventListener("resize", function () { if (state.ouvert) dessinerPunaises(); });
+
+    // Garde-fous contre l'actualisation ou la navigation accidentelle pendant un vocal
+    window.addEventListener("beforeunload", function (ev) {
+      if (state.recActif && state.recorder) {
+        try { state.recorder.requestData(); } catch (_) {}
+        sauverBrouillon(true);
+      } else if (aBrouillonNonEnvoye()) {
+        sauverBrouillon(false);
+      }
+      if (aBrouillonNonEnvoye()) {
+        ev.preventDefault();
+        ev.returnValue = "";
+      }
+    });
+    window.addEventListener("pagehide", function () {
+      if (state.recActif && state.recorder) {
+        try { state.recorder.requestData(); } catch (_) {}
+        sauverBrouillon(true);
+      } else if (aBrouillonNonEnvoye()) {
+        sauverBrouillon(false);
+      }
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden") {
+        if (state.recActif && state.recorder) {
+          try { state.recorder.requestData(); } catch (_) {}
+          sauverBrouillon(true);
+        } else if (aBrouillonNonEnvoye()) {
+          sauverBrouillon(false);
+        }
+      }
+    });
+
+    // Restauration automatique d'un vocal ou brouillon non envoyé (après rechargement/redémarrage)
+    lireBrouillon().then(function (d) {
+      if (!d) return;
+      var aVocal = d.audioBlob && d.audioBlob.size > 0;
+      var aTxt = d.texte && d.texte.trim().length >= 2;
+      var aCap = d.captureFile && d.captureFile.size > 0;
+      if (!aVocal && !aTxt && !aCap) return;
+
+      state.draftDomaine = d.domaine || location.hostname;
+      state.draftChemin = d.chemin || location.pathname || "/";
+      if (d.selecteur || d.extrait) {
+        state.cible = { selecteur: d.selecteur || "", extrait: d.extrait || "" };
+      }
+      if (d.categorie && ui.selCat) ui.selCat.value = d.categorie;
+      if (d.texte && ui.textarea) ui.textarea.value = d.texte;
+      if (aVocal) {
+        afficherAudioPret(d.audioBlob, d.audioMime, d.audioDureeS || 1);
+      }
+      if (aCap) {
+        state.captureFile = d.captureFile;
+        state.capturePreviewUrl = URL.createObjectURL(d.captureFile);
+        if (ui.captureImg) ui.captureImg.src = state.capturePreviewUrl;
+        if (ui.capturePrev) ui.capturePrev.hidden = false;
+      }
+      var lieu = (d.chemin && d.chemin !== location.pathname) ? (" · " + d.chemin) : "";
+      if (ui.recupBanner) {
+        ui.recupBanner.textContent = aVocal
+          ? ("⚠ Vocal récupéré (" + formaterChrono((d.audioDureeS || 1) * 1000) + lieu + ") — la page s’est actualisée avant l’envoi. Réécoute ou clique Envoyer !")
+          : ("⚠ Brouillon récupéré" + lieu + " — prêt à envoyer !");
+        ui.recupBanner.hidden = false;
+      }
+      basculer(true);
+    });
+
     chargerCommentaires();
+  }
+
+  function appliquerRole(ses) {
+    var nouveauEditeur = !!(ses && (ses.est_superadmin || ses.est_editeur));
+    var nouveauLien = (ses && ses.liens && ses.liens.revue_site) || (API_BASE + "/revue-site/");
+    state.estEditeur = nouveauEditeur;
+    state.lienBoite = nouveauLien;
+    if (ui.fabTxt) ui.fabTxt.textContent = nouveauEditeur ? "✎ Revue" : "💬 Retour bêta";
+    if (ui.fab) ui.fab.setAttribute("aria-label", nouveauEditeur ? "Mode revue et retours bêta" : "Donner un retour bêta");
+    if (ui.headTitle) ui.headTitle.textContent = (nouveauEditeur ? "✎ Revue · " : "💬 Retour bêta · ") + location.hostname;
+    if (ui.inboxLink) {
+      ui.inboxLink.href = nouveauLien;
+      ui.inboxLink.hidden = !nouveauEditeur;
+    }
+    if (ui.btnCopy) ui.btnCopy.hidden = !nouveauEditeur;
+    if (ui.bSite) ui.bSite.textContent = nouveauEditeur ? "Tout le site" : "Mes retours";
   }
 
   function tenterMontage(ses) {
     var s = ses || window.ALMANAK_SESSION;
-    if (peutMonter(s)) monter(s);
+    if (peutMonter(s)) {
+      if (state.monte) {
+        appliquerRole(s);
+      } else {
+        monter(s);
+      }
+    }
   }
 
   window.addEventListener("almanak:session", function (ev) {
