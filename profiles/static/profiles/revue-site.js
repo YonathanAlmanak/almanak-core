@@ -48,8 +48,136 @@
     // Capture image
     captureFile: null,
     capturePreviewUrl: "",
+    // Garde-fou anti-perte (IndexedDB)
+    draftDomaine: "",
+    draftChemin: "",
+    lastSaveTs: 0,
     messageInfo: "",
   };
+
+  var IDB_NOM = "nv-revue-brouillons";
+  var IDB_STORE = "brouillon";
+  var IDB_CLE = "actif";
+  var IDB_TTL_MS = 48 * 60 * 60 * 1000;
+  var _idbProm = null;
+
+  function ouvrirIdb() {
+    if (_idbProm) return _idbProm;
+    if (typeof indexedDB === "undefined") return Promise.resolve(null);
+    _idbProm = new Promise(function (resolve) {
+      try {
+        var req = indexedDB.open(IDB_NOM, 1);
+        req.onupgradeneeded = function () {
+          var db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { resolve(null); };
+      } catch (_) {
+        resolve(null);
+      }
+    });
+    return _idbProm;
+  }
+
+  function extAudio(mime) {
+    var m = (mime || "").toLowerCase();
+    if (m.indexOf("mp4") !== -1) return ".m4a";
+    if (m.indexOf("ogg") !== -1) return ".ogg";
+    return ".webm";
+  }
+
+  function sauverBrouillon(enCours) {
+    var txt = ui.textarea ? ui.textarea.value.trim() : "";
+    var cat = ui.selCat ? ui.selCat.value : "idee";
+    var blob = state.audioBlob;
+    var dureeS = state.audioDureeS || 0;
+    if (enCours && state.chunks && state.chunks.length) {
+      blob = new Blob(state.chunks, { type: state.audioMime || "audio/webm" });
+      dureeS = Math.max(1, Math.round((Date.now() - state.recDebut) / 1000));
+    }
+    if (!blob && !state.captureFile && txt.length < 2) {
+      return effacerBrouillon();
+    }
+    var payload = {
+      domaine: state.draftDomaine || location.hostname,
+      chemin: state.draftChemin || location.pathname || "/",
+      selecteur: (state.cible && state.cible.selecteur) || "",
+      extrait: (state.cible && state.cible.extrait) || "",
+      categorie: cat,
+      texte: txt,
+      audioBlob: blob || null,
+      audioMime: state.audioMime || (blob && blob.type) || "audio/webm",
+      audioDureeS: dureeS,
+      captureFile: state.captureFile || null,
+      enCours: !!enCours,
+      ts: Date.now(),
+    };
+    state.lastSaveTs = payload.ts;
+    return ouvrirIdb().then(function (db) {
+      if (!db) return;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).put(payload, IDB_CLE);
+          tx.oncomplete = function () { resolve(); };
+          tx.onerror = function () { resolve(); };
+        } catch (_) {
+          resolve();
+        }
+      });
+    });
+  }
+
+  function lireBrouillon() {
+    return ouvrirIdb().then(function (db) {
+      if (!db) return null;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(IDB_STORE, "readonly");
+          var req = tx.objectStore(IDB_STORE).get(IDB_CLE);
+          req.onsuccess = function () {
+            var d = req.result || null;
+            if (!d || !d.ts || (Date.now() - d.ts > IDB_TTL_MS)) {
+              if (d) effacerBrouillon();
+              resolve(null);
+              return;
+            }
+            resolve(d);
+          };
+          req.onerror = function () { resolve(null); };
+        } catch (_) {
+          resolve(null);
+        }
+      });
+    });
+  }
+
+  function effacerBrouillon() {
+    state.draftDomaine = "";
+    state.draftChemin = "";
+    if (ui.recupBanner) ui.recupBanner.hidden = true;
+    return ouvrirIdb().then(function (db) {
+      if (!db) return;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).delete(IDB_CLE);
+          tx.oncomplete = function () { resolve(); };
+          tx.onerror = function () { resolve(); };
+        } catch (_) {
+          resolve();
+        }
+      });
+    });
+  }
+
+  function aBrouillonNonEnvoye() {
+    var txt = ui.textarea ? ui.textarea.value.trim() : "";
+    return !!(state.recActif || state.audioBlob || state.captureFile || txt.length >= 2);
+  }
 
   var ui = {};
   var survolEl = null;
@@ -120,6 +248,10 @@
       ".nvr-form{padding:10px 12px;border-bottom:1px solid #e2d7c5;background:#fffdf8;display:flex;flex-direction:column;gap:7px;overflow-y:auto;max-height:46vh}" +
       ".nvr-form[hidden]{display:none}" +
       ".nvr-cible{font-size:11px;color:#6b4f3a;background:#f4ede1;border:1px solid #e2d7c5;border-radius:8px;padding:6px 8px;word-break:break-word}" +
+      ".nvr-recup{font-size:11.5px;color:#6b3c0b;background:#fef3c7;border:1px solid #e1a43b;border-radius:8px;padding:7px 9px;line-height:1.35;font-weight:600}" +
+      ".nvr-recup[hidden]{display:none}" +
+      ".nvr-dl{border:1px solid #cdbfa6;background:#fff;color:#2e4a33;border-radius:999px;padding:4px 8px;font-size:11.5px;font-weight:700;text-decoration:none;flex:none}" +
+      ".nvr-dl:hover{border-color:#2e4a33}" +
       ".nvr-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}" +
       ".nvr-form select,.nvr-form textarea{width:100%;box-sizing:border-box;border:1px solid #cdbfa6;border-radius:8px;padding:7px 9px;font:13px/1.35 system-ui,-apple-system,sans-serif;background:#fff;color:#1f1b16}" +
       ".nvr-form textarea{resize:vertical;min-height:58px}" +
@@ -203,7 +335,7 @@
     }
   }
 
-  function effacerAudio() {
+  function effacerAudio(conserverBrouillon) {
     if (state.audioPreviewUrl) {
       URL.revokeObjectURL(state.audioPreviewUrl);
       state.audioPreviewUrl = "";
@@ -213,9 +345,30 @@
     state.audioDureeS = 0;
     if (ui.audioPrev) ui.audioPrev.hidden = true;
     if (ui.audioPlayer) ui.audioPlayer.src = "";
+    if (ui.audioDl) { ui.audioDl.href = "#"; ui.audioDl.hidden = true; }
+    if (!conserverBrouillon) sauverBrouillon(false);
   }
 
-  function effacerCapture() {
+  function afficherAudioPret(blob, mime, dureeS) {
+    if (state.audioPreviewUrl) {
+      URL.revokeObjectURL(state.audioPreviewUrl);
+      state.audioPreviewUrl = "";
+    }
+    state.audioBlob = blob;
+    state.audioMime = mime || (blob && blob.type) || "audio/webm";
+    state.audioDureeS = dureeS || 1;
+    state.audioPreviewUrl = URL.createObjectURL(blob);
+    if (ui.audioPlayer) ui.audioPlayer.src = state.audioPreviewUrl;
+    if (ui.audioMeta) ui.audioMeta.textContent = "🎙 " + formaterChrono(state.audioDureeS * 1000);
+    if (ui.audioDl) {
+      ui.audioDl.href = state.audioPreviewUrl;
+      ui.audioDl.download = "retour-neovillage-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + extAudio(state.audioMime);
+      ui.audioDl.hidden = false;
+    }
+    if (ui.audioPrev) ui.audioPrev.hidden = false;
+  }
+
+  function effacerCapture(conserverBrouillon) {
     if (state.capturePreviewUrl) {
       URL.revokeObjectURL(state.capturePreviewUrl);
       state.capturePreviewUrl = "";
@@ -224,6 +377,7 @@
     if (ui.capturePrev) ui.capturePrev.hidden = true;
     if (ui.captureImg) ui.captureImg.src = "";
     if (ui.captureInput) ui.captureInput.value = "";
+    if (!conserverBrouillon) sauverBrouillon(false);
   }
 
   function arreterFluxMicro() {
@@ -268,8 +422,11 @@
       setInfo("Enregistrement vocal indisponible sur ce navigateur.");
       return;
     }
-    effacerAudio();
+    effacerAudio(true);
     state.recAnnule = false;
+    state.draftDomaine = location.hostname;
+    state.draftChemin = location.pathname || "/";
+    if (ui.recupBanner) ui.recupBanner.hidden = true;
     navigator.mediaDevices.getUserMedia({ audio: true })
       .then(function (stream) {
         state.stream = stream;
@@ -300,7 +457,13 @@
         }, 500);
 
         rec.ondataavailable = function (ev) {
-          if (ev.data && ev.data.size > 0) state.chunks.push(ev.data);
+          if (ev.data && ev.data.size > 0) {
+            state.chunks.push(ev.data);
+            // Garde-fou : sauvegarde continue dans IndexedDB toutes les ~1,5 s
+            if (Date.now() - state.lastSaveTs >= 1500) {
+              sauverBrouillon(true);
+            }
+          }
         };
         rec.onstop = function () {
           var annule = state.recAnnule;
@@ -310,6 +473,7 @@
           var blob = new Blob(state.chunks, { type: mimeFinal });
           arreterFluxMicro();
           if (annule) {
+            effacerBrouillon();
             setInfo("Enregistrement annulé.");
             return;
           }
@@ -318,18 +482,14 @@
             setInfo("Enregistrement vide.");
             return;
           }
-          state.audioBlob = blob;
-          state.audioDureeS = dureeS;
-          state.audioPreviewUrl = URL.createObjectURL(blob);
-          ui.audioPlayer.src = state.audioPreviewUrl;
-          ui.audioMeta.textContent = "🎙 " + formaterChrono(dureeS * 1000);
-          ui.audioPrev.hidden = false;
+          afficherAudioPret(blob, mimeFinal, dureeS);
+          sauverBrouillon(false);
           if (ouvrirApresArret && ui.ouvrirPanneau) {
             ui.ouvrirPanneau(true);
           } else if (ui.form && ui.form.hidden) {
             ui.form.hidden = false;
           }
-          setInfo("Vocal prêt — tu peux l'écouter ou cliquer Envoyer.");
+          setInfo("Vocal sauvegardé localement — tu peux l'écouter ou cliquer Envoyer.");
         };
         rec.start(250);
       })
@@ -349,11 +509,12 @@
       setInfo("Image trop lourde (max 8 Mo).");
       return;
     }
-    effacerCapture();
+    effacerCapture(true);
     state.captureFile = file;
     state.capturePreviewUrl = URL.createObjectURL(file);
     ui.captureImg.src = state.capturePreviewUrl;
     ui.capturePrev.hidden = false;
+    sauverBrouillon(false);
     setInfo("Capture jointe.");
   }
 
@@ -724,6 +885,11 @@
     var form = document.createElement("form");
     form.className = "nvr-form";
     form.hidden = true;
+    var recupBanner = document.createElement("div");
+    recupBanner.className = "nvr-recup";
+    recupBanner.hidden = true;
+    ui.recupBanner = recupBanner;
+
     var cibleBox = document.createElement("div");
     cibleBox.className = "nvr-cible";
     var selCat = document.createElement("select");
@@ -733,28 +899,44 @@
       o.textContent = pair[1];
       selCat.appendChild(o);
     });
+    selCat.addEventListener("change", function () { sauverBrouillon(false); });
+    ui.selCat = selCat;
     var ta = document.createElement("textarea");
     ta.placeholder = "Écris ta remarque, enregistre un vocal ou colle une capture (Ctrl+V)…";
     ta.maxLength = 2000;
+    var taSaveTimer = null;
+    ta.addEventListener("input", function () {
+      clearTimeout(taSaveTimer);
+      taSaveTimer = setTimeout(function () { sauverBrouillon(false); }, 600);
+    });
 
-    // Pré-écoute vocal MediaRecorder
+    // Pré-écoute vocal MediaRecorder + bouton télécharger de secours
     var audioPrev = document.createElement("div");
     audioPrev.className = "nvr-media-prev";
     audioPrev.hidden = true;
     var audioMeta = document.createElement("span");
     var audioPlayer = document.createElement("audio");
     audioPlayer.controls = true;
+    var audioDl = document.createElement("a");
+    audioDl.className = "nvr-dl";
+    audioDl.href = "#";
+    audioDl.textContent = "⬇";
+    audioDl.title = "Télécharger une copie locale de ce vocal";
+    audioDl.hidden = true;
     var btnRmAud = document.createElement("button");
     btnRmAud.type = "button";
     btnRmAud.className = "nvr-btn";
     btnRmAud.textContent = "✕";
-    btnRmAud.addEventListener("click", effacerAudio);
+    btnRmAud.title = "Retirer ce vocal";
+    btnRmAud.addEventListener("click", function () { effacerAudio(false); });
     audioPrev.appendChild(audioMeta);
     audioPrev.appendChild(audioPlayer);
+    audioPrev.appendChild(audioDl);
     audioPrev.appendChild(btnRmAud);
     ui.audioPrev = audioPrev;
     ui.audioMeta = audioMeta;
     ui.audioPlayer = audioPlayer;
+    ui.audioDl = audioDl;
 
     // Aperçu capture image
     var capturePrev = document.createElement("div");
@@ -805,10 +987,12 @@
     btnCancel.className = "nvr-btn";
     btnCancel.textContent = "Annuler";
     btnCancel.addEventListener("click", function () {
+      state.recAnnule = true;
       arreterFluxMicro();
-      effacerAudio();
-      effacerCapture();
+      effacerAudio(true);
+      effacerCapture(true);
       ta.value = "";
+      effacerBrouillon();
       form.hidden = true;
     });
 
@@ -824,8 +1008,9 @@
 
     var loi25 = document.createElement("p");
     loi25.className = "nvr-loi25";
-    loi25.textContent = "Privé (Loi 25) : visible uniquement par toi et l’équipe d’édition pour améliorer le site.";
+    loi25.textContent = "Privé (Loi 25) : sauvegardé automatiquement dans ton navigateur tant que le serveur n’a pas confirmé l’envoi.";
 
+    form.appendChild(recupBanner);
     form.appendChild(cibleBox);
     form.appendChild(selCat);
     form.appendChild(ta);
@@ -865,44 +1050,81 @@
       btnSave.disabled = true;
       btnSave.textContent = "Envoi…";
 
-      var fd = new FormData();
-      fd.append("domaine", location.hostname);
-      fd.append("chemin", location.pathname || "/");
-      fd.append("selecteur", (state.cible && state.cible.selecteur) || "");
-      fd.append("extrait", (state.cible && state.cible.extrait) || "");
-      fd.append("viewport", viewportLabel());
-      fd.append("categorie", selCat.value);
-      fd.append("texte", txt);
-      if (state.audioBlob) {
-        var ext = state.audioMime.indexOf("mp4") !== -1 ? ".m4a" : (state.audioMime.indexOf("ogg") !== -1 ? ".ogg" : ".webm");
-        fd.append("audio", state.audioBlob, "retour" + ext);
-        fd.append("audio_duree_s", String(state.audioDureeS || 0));
-      }
-      if (state.captureFile) {
-        fd.append("capture", state.captureFile, state.captureFile.name || "capture.png");
-      }
+      var construireFormData = function () {
+        var fd = new FormData();
+        fd.append("domaine", state.draftDomaine || location.hostname);
+        fd.append("chemin", state.draftChemin || location.pathname || "/");
+        fd.append("selecteur", (state.cible && state.cible.selecteur) || "");
+        fd.append("extrait", (state.cible && state.cible.extrait) || "");
+        fd.append("viewport", viewportLabel());
+        fd.append("categorie", selCat.value);
+        fd.append("texte", txt);
+        if (state.audioBlob) {
+          fd.append("audio", state.audioBlob, "retour" + extAudio(state.audioMime));
+          fd.append("audio_duree_s", String(state.audioDureeS || 0));
+        }
+        if (state.captureFile) {
+          fd.append("capture", state.captureFile, state.captureFile.name || "capture.png");
+        }
+        return fd;
+      };
 
-      fetch(ENDPOINT, {
-        method: "POST",
-        credentials: "include",
-        headers: HEADERS_FORM,
-        body: fd,
-      })
-        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      var envoyerAvecReessai = function (tentative) {
+        return fetch(ENDPOINT, {
+          method: "POST",
+          credentials: "include",
+          headers: HEADERS_FORM,
+          body: construireFormData(),
+        })
+          .then(function (r) {
+            return r.text().then(function (raw) {
+              var d = null;
+              try { d = JSON.parse(raw); } catch (_) { d = null; }
+              return { ok: r.ok, status: r.status, d: d };
+            });
+          })
+          .then(function (res) {
+            if ((res.status === 502 || res.status === 503 || res.status === 504) && tentative < 2) {
+              setInfo("Serveur en redémarrage — nouvelle tentative dans 2 s…");
+              return new Promise(function (resolve) { setTimeout(resolve, 2500); }).then(function () {
+                return envoyerAvecReessai(tentative + 1);
+              });
+            }
+            return res;
+          })
+          .catch(function (err) {
+            if (tentative < 2) {
+              setInfo("Connexion coupée — nouvelle tentative dans 2 s…");
+              return new Promise(function (resolve) { setTimeout(resolve, 2500); }).then(function () {
+                return envoyerAvecReessai(tentative + 1);
+              });
+            }
+            throw err;
+          });
+      };
+
+      sauverBrouillon(false);
+      envoyerAvecReessai(1)
         .then(function (res) {
-          if (!res.ok || !res.d.ok) {
-            setInfo((res.d && res.d.erreur) || "Impossible d'envoyer.");
+          if (!res.ok || !res.d || !res.d.ok) {
+            var errMsg = (res.d && res.d.erreur)
+              ? res.d.erreur
+              : ("Envoi impossible (HTTP " + res.status + ") — ton vocal reste sauvegardé ici, réessaie ou clique ⬇.");
+            setInfo(errMsg);
             return;
           }
           ta.value = "";
-          effacerAudio();
-          effacerCapture();
+          effacerAudio(true);
+          effacerCapture(true);
+          effacerBrouillon();
           form.hidden = true;
           state.cible = null;
           setInfo("Retour #" + res.d.commentaire.id + " enregistré — merci !");
           chargerCommentaires();
         })
-        .catch(function () { setInfo("Erreur réseau."); })
+        .catch(function () {
+          setInfo("Serveur inaccessible — ton vocal reste sauvegardé dans ce navigateur, réessaie dans un instant ou clique ⬇.");
+        })
         .finally(function () {
           btnSave.disabled = false;
           btnSave.textContent = "Envoyer";
@@ -1018,6 +1240,73 @@
     });
 
     window.addEventListener("resize", function () { if (state.ouvert) dessinerPunaises(); });
+
+    // Garde-fous contre l'actualisation ou la navigation accidentelle pendant un vocal
+    window.addEventListener("beforeunload", function (ev) {
+      if (state.recActif && state.recorder) {
+        try { state.recorder.requestData(); } catch (_) {}
+        sauverBrouillon(true);
+      } else if (aBrouillonNonEnvoye()) {
+        sauverBrouillon(false);
+      }
+      if (aBrouillonNonEnvoye()) {
+        ev.preventDefault();
+        ev.returnValue = "";
+      }
+    });
+    window.addEventListener("pagehide", function () {
+      if (state.recActif && state.recorder) {
+        try { state.recorder.requestData(); } catch (_) {}
+        sauverBrouillon(true);
+      } else if (aBrouillonNonEnvoye()) {
+        sauverBrouillon(false);
+      }
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden") {
+        if (state.recActif && state.recorder) {
+          try { state.recorder.requestData(); } catch (_) {}
+          sauverBrouillon(true);
+        } else if (aBrouillonNonEnvoye()) {
+          sauverBrouillon(false);
+        }
+      }
+    });
+
+    // Restauration automatique d'un vocal ou brouillon non envoyé (après rechargement/redémarrage)
+    lireBrouillon().then(function (d) {
+      if (!d) return;
+      var aVocal = d.audioBlob && d.audioBlob.size > 0;
+      var aTxt = d.texte && d.texte.trim().length >= 2;
+      var aCap = d.captureFile && d.captureFile.size > 0;
+      if (!aVocal && !aTxt && !aCap) return;
+
+      state.draftDomaine = d.domaine || location.hostname;
+      state.draftChemin = d.chemin || location.pathname || "/";
+      if (d.selecteur || d.extrait) {
+        state.cible = { selecteur: d.selecteur || "", extrait: d.extrait || "" };
+      }
+      if (d.categorie && ui.selCat) ui.selCat.value = d.categorie;
+      if (d.texte && ui.textarea) ui.textarea.value = d.texte;
+      if (aVocal) {
+        afficherAudioPret(d.audioBlob, d.audioMime, d.audioDureeS || 1);
+      }
+      if (aCap) {
+        state.captureFile = d.captureFile;
+        state.capturePreviewUrl = URL.createObjectURL(d.captureFile);
+        if (ui.captureImg) ui.captureImg.src = state.capturePreviewUrl;
+        if (ui.capturePrev) ui.capturePrev.hidden = false;
+      }
+      var lieu = (d.chemin && d.chemin !== location.pathname) ? (" · " + d.chemin) : "";
+      if (ui.recupBanner) {
+        ui.recupBanner.textContent = aVocal
+          ? ("⚠ Vocal récupéré (" + formaterChrono((d.audioDureeS || 1) * 1000) + lieu + ") — la page s’est actualisée avant l’envoi. Réécoute ou clique Envoyer !")
+          : ("⚠ Brouillon récupéré" + lieu + " — prêt à envoyer !");
+        ui.recupBanner.hidden = false;
+      }
+      basculer(true);
+    });
+
     chargerCommentaires();
   }
 

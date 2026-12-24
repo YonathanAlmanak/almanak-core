@@ -79,7 +79,9 @@ def racine_medias_mur() -> Path:
         racine = Path(custom)
     else:
         opt_data = Path("/opt/almanak/data/mur")
-        if opt_data.parent.exists() and os.access(opt_data.parent, os.W_OK):
+        if (opt_data.exists() and os.access(opt_data, os.W_OK)) or (
+            opt_data.parent.exists() and os.access(opt_data.parent, os.W_OK)
+        ):
             racine = opt_data
         else:
             racine = Path(settings.BASE_DIR) / "data" / "mur"

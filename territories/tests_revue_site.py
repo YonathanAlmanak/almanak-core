@@ -188,3 +188,32 @@ class RevueSiteTests(TestCase):
         r_md = self.client.get("/api/revue-site/commentaires/?format=md")
         self.assertIn("#siteneovillage", r_md.content.decode("utf-8"))
         self.assertIn("Agrandir un peu le sous-titre.", r_md.content.decode("utf-8"))
+
+    def test_racines_medias_acceptent_sous_dossier_inscriptible_sous_parent_root(self):
+        """En prod OVH, /opt/almanak/data appartient à root:root (non inscriptible par almanak),
+        mais revue_site/ et mur/ appartiennent à almanak:almanak."""
+        import os
+        from unittest.mock import patch
+        from territories.mur_views import racine_medias_mur
+        from territories.revue_site import racine_medias_revue
+
+        def _fake_access(path, mode):
+            s = str(path)
+            if s in ("/opt/almanak/data/revue_site", "/opt/almanak/data/mur"):
+                return True
+            if s == "/opt/almanak/data":
+                return False
+            return False
+
+        def _fake_exists(self_path):
+            return str(self_path) in ("/opt/almanak/data", "/opt/almanak/data/revue_site", "/opt/almanak/data/mur")
+
+        with override_settings(REVUE_SITE_MEDIA_ROOT=None, MUR_MEDIA_ROOT=None), \
+             patch.dict(os.environ, {}, clear=False), \
+             patch("pathlib.Path.exists", _fake_exists), \
+             patch("pathlib.Path.mkdir", return_value=None), \
+             patch("os.access", side_effect=_fake_access):
+            os.environ.pop("REVUE_SITE_MEDIA_ROOT", None)
+            os.environ.pop("MUR_MEDIA_ROOT", None)
+            self.assertEqual(str(racine_medias_revue()), "/opt/almanak/data/revue_site")
+            self.assertEqual(str(racine_medias_mur()), "/opt/almanak/data/mur")
