@@ -93,7 +93,7 @@ def construire_points_carte(request):
     usernames_vus = set()
     for p in profils:
         u = p.user
-        if u.username in usernames_vus:
+        if u.username in usernames_vus or u.username.lower().startswith("profiltest"):
             continue
         coords = resoudre_centroide_profil(p)
         if coords is None:
@@ -151,6 +151,7 @@ def construire_points_carte(request):
             "photo": photo_url,
             "initiale": (nom[:1] or "N").upper(),
             "statut": "collaborateur" if p.is_collaborateur() else "pionnier",
+            "est_en_vedette": bool(p.est_en_vedette),
             "accredite": (not p.is_collaborateur()) or (u.pk in ids_vouches),
             "bouton": "▶ Voir la fiche & vidéo" if nb_videos else "Voir la fiche publique",
             "lat": lat,

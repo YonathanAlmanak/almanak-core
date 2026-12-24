@@ -14,9 +14,11 @@ import unicodedata
 from django.contrib import messages as flash
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.shortcuts import redirect, render
+from django.http import HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
-from . import medias
+from . import images, medias
 from .models import QUESTIONS_QDJ, QuestionVedette, QuestionVillage
 
 
@@ -95,6 +97,7 @@ def creer_question_village(
     amorces="",
     porteur_nom="",
     porteur_village="",
+    porteur_photo=None,
     mettre_en_vedette=False,
 ):
     """Valide et enregistre une nouvelle question citoyenne destinée au village."""
@@ -119,13 +122,19 @@ def creer_question_village(
             source_phrase_cle=source,
             publie=True,
         )
+        champs_medias = []
         if video:
             ext = video.name.rsplit(".", 1)[-1] if "." in video.name else "mp4"
             qv.video.save(f"{slug}.{ext}", video, save=False)
+            champs_medias.append("video")
         if thumbnail:
             qv.thumbnail.save(f"{slug}-thumb.jpg", thumbnail, save=False)
-        if video or thumbnail:
-            qv.save(update_fields=["video", "thumbnail"])
+            champs_medias.append("thumbnail")
+        if porteur_photo:
+            qv.porteur_photo.save(f"{slug}-porteur.jpg", porteur_photo, save=False)
+            champs_medias.append("porteur_photo")
+        if champs_medias:
+            qv.save(update_fields=champs_medias)
         if mettre_en_vedette:
             QuestionVedette.objects.filter(active=True).update(active=False)
             QuestionVedette.objects.create(
@@ -137,8 +146,26 @@ def creer_question_village(
 
 
 @login_required
+@require_POST
+def mettre_question_en_vedette(request, slug):
+    """Permet à un admin/superadmin de passer une QuestionVillage en Question de la semaine en 1 clic."""
+    if not _est_admin_question(request.user):
+        return HttpResponseForbidden("Réservé aux administrateurs du village.")
+    qv = get_object_or_404(QuestionVillage, slug=slug, publie=True)
+    with transaction.atomic():
+        QuestionVedette.objects.filter(active=True).update(active=False)
+        QuestionVedette.objects.create(
+            question_id=qv.slug,
+            question_texte=qv.texte,
+            active=True,
+        )
+    flash.success(request, f"« {qv.texte[:70]} » est maintenant la Question de la semaine ✦")
+    return redirect(f"/questions/?q={qv.slug}")
+
+
+@login_required
 def poser_question_village(request):
-    """Formulaire mobile permettant à tout membre authentifié de poser une question au village."""
+    """Formulaire mobile caméra d'abord pour poser une question au village."""
     est_admin = _est_admin_question(request.user)
     saisie = {
         "texte": "",
@@ -160,6 +187,8 @@ def poser_question_village(request):
         porteur_village = " ".join(request.POST.get("porteur_village", "").split())[:100] if est_admin else ""
         mettre_en_vedette = bool(est_admin and request.POST.get("mettre_en_vedette") == "1")
         video_fichier = request.FILES.get("video")
+        vignette_fichier = request.FILES.get("vignette")
+        porteur_photo_fichier = request.FILES.get("porteur_photo") if est_admin else None
         saisie = {
             "texte": texte,
             "phrase_cle": phrase_cle,
@@ -171,43 +200,56 @@ def poser_question_village(request):
         }
 
         if len(texte) < 8:
-            erreur = "Écris une question claire d'au moins quelques mots pour le village."
+            erreur = "Écris ta question en quelques mots pour le village."
         else:
             video_propre = None
+            vignette_propre = None
+            porteur_photo_propre = None
             try:
                 if video_fichier:
                     video_propre, err_video = medias.preparer_video(video_fichier)
                     if err_video:
                         erreur = err_video
+                    elif vignette_fichier:
+                        vignette_propre = medias.vignette_propre(vignette_fichier)
+                if not erreur and porteur_photo_fichier:
+                    porteur_photo_propre, err_photo = images.preparer_image(porteur_photo_fichier, max_mo=5)
+                    if err_photo:
+                        erreur = err_photo
                 if not erreur:
                     qv = creer_question_village(
                         request.user,
                         texte,
                         phrase_cle,
                         video=video_propre,
+                        thumbnail=vignette_propre,
                         contexte=contexte,
                         amorces=amorces,
                         porteur_nom=porteur_nom,
                         porteur_village=porteur_village,
+                        porteur_photo=porteur_photo_propre,
                         mettre_en_vedette=mettre_en_vedette,
                     )
                     if mettre_en_vedette:
                         flash.success(
                             request,
-                            "Ta question est maintenant la Question de la semaine ✦ Elle paraît sur /questions/ et neovillage.org.",
+                            "Ta question est maintenant la Question de la semaine ✦",
                         )
                     else:
                         flash.success(
                             request,
-                            "Ta question est posée au village ✦ Tu peux déjà lancer la discussion en vidéo, en vocal ou par écrit.",
+                            "Ta question est posée au village ✦",
                         )
                     return redirect(f"/questions/?q={qv.slug}")
             finally:
                 if video_propre is not None:
                     video_propre.nettoyer()
 
-    return render(request, "poser_question.html", {
+    resp = render(request, "poser_question.html", {
         "saisie": saisie,
         "erreur": erreur,
         "est_admin": est_admin,
+        "video_max_mo": medias.VIDEO_MAX_MO,
     })
+    resp["Permissions-Policy"] = "camera=(self), microphone=(self)"
+    return resp

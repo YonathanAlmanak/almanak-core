@@ -74,6 +74,29 @@
   border: 0; background: none; padding: .2rem 0; color: var(--accent);
   font: 600 .85rem/1 "Work Sans", sans-serif; text-decoration: underline; cursor: pointer;
 }
+.rp-exemples {
+  margin: .85rem 0 0; padding: .85rem .95rem; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line);
+}
+.rp-exemples > summary {
+  cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between;
+  font-size: .88rem; font-weight: 600; color: var(--ink);
+}
+.rp-exemples > summary::-webkit-details-marker { display: none; }
+.rp-ex-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin-top: .75rem; }
+@media (max-width: 520px) { .rp-ex-grille { grid-template-columns: 1fr; } }
+.rp-ex-carte {
+  padding: .7rem; border-radius: 10px; background: var(--bg); border: 1px solid var(--line);
+  display: grid; gap: .45rem;
+}
+.rp-ex-qui { display: flex; align-items: center; gap: .5rem; font-size: .84rem; }
+.rp-ex-av {
+  width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex: none;
+  background: var(--accent); color: #fff; display: grid; place-items: center; font: 600 .85rem/1 var(--serif);
+}
+.rp-ex-cit { margin: 0; font-size: .83rem; font-style: italic; color: var(--ink-soft); line-height: 1.38; }
+.rp-ex-carte video { width: 100%; max-height: 200px; border-radius: 8px; background: #14110d; display: block; }
+.rp-ex-carte audio { width: 100%; height: 36px; display: block; }
 .rp-panneau { padding: 1.2rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .rp-gros { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: .45rem; width: 100%; min-height: 62px; padding: .5rem 1rem; border: 0; border-radius: 999px; background: #b9472a; color: #fff; font: 600 1.05rem/1.25 "Work Sans", sans-serif; cursor: pointer; text-align: center; text-decoration: none; }
 .rp-gros.actif { background: #2a1b0b; }
@@ -172,6 +195,28 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
     <summary>Choisir une autre question</summary>
     <ul>{% for q in toutes_questions %}{% if q.id != question.id %}<li><a style="{{ q.affiche }}" href="/questions/repondre/?q={{ q.id }}">{% if q.phrase_cle %}{{ q.phrase_cle }} — {% endif %}{{ q.texte }}</a></li>{% endif %}{% endfor %}</ul>
   </details>
+
+  {% if voix_exemples %}
+  <details class="rp-exemples">
+    <summary><span>🎧 Écouter {{ voix_exemples|length }} voix du village pour te donner le goût</span><span>▾</span></summary>
+    <div class="rp-ex-grille">
+      {% for ex in voix_exemples %}
+      <article class="rp-ex-carte">
+        <div class="rp-ex-qui">
+          {% if ex.photo %}<img class="rp-ex-av" src="{{ ex.photo }}" alt="">{% else %}<span class="rp-ex-av" aria-hidden="true">{{ ex.nom|slice:":1"|upper }}</span>{% endif %}
+          <div><strong>{{ ex.nom }}</strong>{% if ex.village %}<div style="font-size:.76rem;color:var(--ink-soft);">{{ ex.village }}</div>{% endif %}</div>
+        </div>
+        {% if ex.video_url %}
+        <video src="{{ ex.video_url }}"{% if ex.thumbnail_url %} poster="{{ ex.thumbnail_url }}"{% endif %} controls playsinline webkit-playsinline preload="metadata"></video>
+        {% elif ex.audio_url %}
+        <audio src="{{ ex.audio_url }}" controls preload="metadata"></audio>
+        {% endif %}
+        {% if ex.citation %}<p class="rp-ex-cit">« {{ ex.citation }} »</p>{% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </details>
+  {% endif %}
 
   {% if erreur %}<div class="flash error" role="alert">{{ erreur }}</div>{% endif %}
   {% if existante %}<p class="rp-deja">Tu as déjà répondu. Ce que tu changes ici remplace ta réponse.</p>{% endif %}

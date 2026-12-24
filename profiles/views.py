@@ -1472,6 +1472,68 @@ def _synchroniser_consentement_voute(rep_id):
         _ecrire_alma_contexte(rep.user)
 
 
+def _intercaler_par_auteur(items, cle_auteur=lambda x: x.user_id):
+    """Alterne les auteurs (round-robin) pour éviter qu'une seule personne monopolise le haut du flux."""
+    groupes = {}
+    ordre = []
+    for item in items:
+        cid = cle_auteur(item)
+        if cid not in groupes:
+            groupes[cid] = []
+            ordre.append(cid)
+        groupes[cid].append(item)
+    resultat = []
+    pos = 0
+    while True:
+        ajoute = False
+        for cid in ordre:
+            pile = groupes[cid]
+            if pos < len(pile):
+                resultat.append(pile[pos])
+                ajoute = True
+        if not ajoute:
+            break
+        pos += 1
+    return resultat
+
+
+def _exemples_micro_ouvert(qid, user=None, max_items=2):
+    """Retourne jusqu'à 2 voix publiques (vidéo/vocal) pour décomplexer la prise de parole sur /questions/repondre/."""
+    base_qs = (
+        ReponseQDJ.objects
+        .filter(publie=True, consent_profil=True, en_attente_confirmation=False, user__is_active=True)
+        .exclude(video='', audio='')
+        .select_related('user', 'user__profile')
+        .order_by('-user__profile__est_en_vedette', '-created')
+    )
+    if user and getattr(user, 'is_authenticated', False):
+        base_qs = base_qs.exclude(user=user)
+    candidats = list(base_qs.filter(question_id=qid)[:12])
+    if len(candidats) < max_items:
+        vus_ids = {r.pk for r in candidats}
+        for r in base_qs.exclude(question_id=qid)[:16]:
+            if r.pk not in vus_ids:
+                candidats.append(r)
+    choisis = _intercaler_par_auteur(candidats)[:max_items]
+    exemples = []
+    for rep in choisis:
+        p = getattr(rep.user, 'profile', None)
+        nom = _nom_public(rep.user)
+        exemples.append({
+            'id': rep.pk,
+            'nom': nom,
+            'village': (p.village or '').strip() if p else '',
+            'photo': p.photo.url if (p and p.photo) else '',
+            'type': rep.type_reponse(),
+            'video_url': rep.video.url if rep.video else '',
+            'audio_url': rep.audio.url if rep.audio else '',
+            'thumbnail_url': rep.thumbnail.url if rep.thumbnail else '',
+            'citation': (rep.extrait() or '')[:110],
+            'meme_question': rep.question_id == qid,
+        })
+    return exemples
+
+
 def questions(request):
     """Le Micro ouvert : trois questions en circulation, puis les voix du village."""
     from django.utils import timezone
@@ -1497,10 +1559,13 @@ def questions(request):
         reactions = dict(ResonanceMicroOuvert.objects.filter(user=moi)
                          .values_list('reponse_id', 'type'))
 
-    # Les visages d'abord (Yonathan, 01/12/26), puis le plus récent.
+    # Les visages d'abord (Yonathan, 01/12/26), puis alternance par auteur pour qu'un seul membre ne monopolise jamais le haut.
     # Un vocal compte comme un visage : il porte une voix (Yonathan, 06/12/26).
-    reponses = list(qs.annotate(sans_visage=Case(When(video='', audio='', then=1), default=0))
-                    .order_by('sans_visage', '-created')[:60])
+    brutes = list(qs.annotate(sans_visage=Case(When(video='', audio='', then=1), default=0))
+                    .order_by('sans_visage', '-created')[:90])
+    avec_media = _intercaler_par_auteur([r for r in brutes if r.sans_visage == 0])
+    texte_seul = _intercaler_par_auteur([r for r in brutes if r.sans_visage == 1])
+    reponses = (avec_media + texte_seul)[:60]
     for rep in reponses:
         rep.nom = _nom_public(rep.user)
         rep.question = _sans_orphelin(rep.question_texte)
@@ -1579,10 +1644,12 @@ def questions(request):
          'autres_visages': visages.get(question_vedette['id'], [])[1:4]}
         if question_vedette else None
     )
+    from .questions_village import _est_admin_question
     return render(request, 'questions.html', {
         'reponses': reponses,
         'tetes': tetes,
         'question_vedette': vedette_contexte,
+        'est_admin_question': _est_admin_question(request.user),
         'circulation': [{**enrichir(q), 'visage': (visages.get(q['id']) or [None])[0],
                          'autres_visages': visages.get(q['id'], [])[1:4]} for q in circulation],
         'questions_village': [{**enrichir(q), 'visage': (visages.get(q['id']) or [None])[0],
@@ -1620,6 +1687,7 @@ def repondre_qdj(request):
         u_relais = User.objects.filter(username=relais_par, is_active=True).select_related('profile').first()
         if u_relais:
             relais_nom = _nom_public(u_relais)
+    voix_exemples = _exemples_micro_ouvert(qid, request.user)
 
     if request.method == 'POST':
         if anonyme and rda.est_un_robot(request.POST):
@@ -1679,6 +1747,7 @@ def repondre_qdj(request):
                     'erreur': erreur,
                     'relais_par': relais_par,
                     'relais_nom': relais_nom,
+                    'voix_exemples': voix_exemples,
                 })
                 resp_err['Permissions-Policy'] = 'camera=(self), microphone=(self)'
                 return resp_err
@@ -1791,6 +1860,7 @@ def repondre_qdj(request):
         'audio_max_mo': medias.AUDIO_MAX_MO,
         'relais_par': relais_par,
         'relais_nom': relais_nom,
+        'voix_exemples': voix_exemples,
     })
     resp_get['Permissions-Policy'] = 'camera=(self), microphone=(self)'
     return resp_get
@@ -2014,6 +2084,7 @@ def api_micro_ouvert_accueil(request):
             'type': type_rep,
             'duree': duree,
             'accredite': True,
+            'est_en_vedette': bool(p.est_en_vedette),
             'statut': 'collaborateur' if p.is_collaborateur() else 'pionnier',
             'nb_resonances': rep.nb_resonances,
             'created': rep.created.isoformat(),
@@ -2034,8 +2105,13 @@ def api_micro_ouvert_accueil(request):
         reponses_publiques.append(rep)
         if rep.question_id and rep.question_id not in questions_vues_reponses:
             questions_vues_reponses[rep.question_id] = rep.question_texte
-        if len(data) >= 50:
+        if len(data) >= 80:
             break
+
+    # Alterner par auteur (en mettant les voix vedettes en tête) pour que l'accueil montre toujours des visages variés.
+    vedettes_items = [it for it in data if it.get('est_en_vedette')]
+    autres_items = [it for it in data if not it.get('est_en_vedette')]
+    data = _intercaler_par_auteur(vedettes_items + autres_items, cle_auteur=lambda it: it['username'])[:50]
 
     qv_publiees = list(
         QuestionVillage.objects

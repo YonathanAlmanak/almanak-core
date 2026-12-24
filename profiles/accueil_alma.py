@@ -38,17 +38,17 @@ logger = logging.getLogger(__name__)
 
 CASQUETTES_SUGGESTIONS = [
     "Artiste",
-    "Entrepreneur",
-    "Artisan",
-    "Permaculteur",
-    "Musicien·ne",
-    "Bâtisseur",
-    "Tech souveraine",
+    "Artisan·e",
+    "Culture & communauté",
+    "Jardin & permaculture",
+    "Santé & mieux-être",
+    "Famille & éducation",
+    "Musique & scène",
+    "Cuisine & entraide",
+    "Entrepreneuriat local",
+    "Bâtisseur·euse",
     "Auteur·e",
-    "Parent",
-    "Communauté",
-    "Éducation",
-    "Santé & autonomie",
+    "Tech souveraine",
 ]
 
 ETAPES_ALMA = [
@@ -776,7 +776,7 @@ def _trouver_affinites_publiques(user, profile: UserProfile, *, max_affinites: i
     for cand in candidats_qs[:200]:
         u_cand = cand.user
         nom_cand = nom_public_utilisateur(u_cand)
-        if not nom_cand:
+        if not nom_cand or u_cand.username.lower().startswith("profiltest"):
             continue
 
         etiquettes = _extraire_etiquettes_publiques(cand)
@@ -1026,7 +1026,7 @@ def accueil_alma_page(request):
         elif profile.onboarding_etape >= 8:
             etape_depart = len(ETAPES_ALMA)
 
-    affinites_init = _trouver_affinites_publiques(request.user, profile) if etape_depart >= len(ETAPES_ALMA) else []
+    affinites_init = _trouver_affinites_publiques(request.user, profile)
     cloture_init = _construire_cloture_alma(request.user, profile, affinites_init) if etape_depart >= len(ETAPES_ALMA) else ""
 
     intro_parrain = (
@@ -1202,7 +1202,7 @@ def api_accueil_alma_etape(request):
     # Index suivant
     idx_courant = next(i for i, e in enumerate(ETAPES_ALMA) if e["id"] == etape_id)
     termine = idx_courant + 1 >= len(ETAPES_ALMA)
-    affinites = _trouver_affinites_publiques(request.user, profile) if termine else []
+    affinites = _trouver_affinites_publiques(request.user, profile)
     message_cloture = _construire_cloture_alma(request.user, profile, affinites) if termine else ""
 
     return JsonResponse({

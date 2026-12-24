@@ -58,7 +58,7 @@ from profiles.pwa import (
 )
 from profiles.inscription import inscription
 from profiles.activation_c1 import activer_profil
-from profiles.questions_village import poser_question_village
+from profiles.questions_village import mettre_question_en_vedette, poser_question_village
 from profiles.carte_neovillage import api_carte_neovillage, carte_neovillage
 from profiles.alma_accueil import api_alma_accueil, api_alma_lead, api_alma_statut
 from profiles.portrait_relais import (
@@ -661,6 +661,7 @@ urlpatterns = [
     path("api/messages/<str:username>/envoyer/", api_envoyer_message),
     path("questions/", questions, name="questions"),
     path("questions/poser/", poser_question_village, name="poser_question_village"),
+    path("questions/<slug:slug>/vedette/", mettre_question_en_vedette, name="mettre_question_en_vedette"),
     path("questions/repondre/", repondre_qdj, name="repondre_qdj"),
     path("questions/merci/", merci_qdj, name="merci_qdj"),
     path("notifications/", notifications, name="notifications"),

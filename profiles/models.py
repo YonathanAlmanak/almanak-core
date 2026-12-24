@@ -430,6 +430,7 @@ class Invitation(models.Model):
     nom_complet = models.CharField(max_length=120, blank=True, default='')
     village = models.CharField(max_length=100, blank=True, default='')
     courriel = models.EmailField(blank=True)
+    mot_accueil = models.CharField(max_length=240, blank=True, default='')
     created = models.DateTimeField(default=timezone.now)
     utilisee_par = models.OneToOneField(User, null=True, blank=True, on_delete=models.SET_NULL,
                                         related_name='invitation_recue')
@@ -684,6 +685,11 @@ class QuestionVillage(models.Model):
     amorces = models.TextField(max_length=400, blank=True, default="")
     porteur_nom = models.CharField(max_length=80, blank=True, default="")
     porteur_village = models.CharField(max_length=100, blank=True, default="")
+    porteur_photo = models.ImageField(
+        upload_to="questions_village/porteurs/",
+        blank=True,
+        default="",
+    )
     source_phrase_cle = models.CharField(
         max_length=20,
         choices=SOURCES_PHRASE_CLE,
@@ -720,22 +726,23 @@ class QuestionVillage(models.Model):
         """Identité publique de la personne qui porte la question (prénom/nom public + village)."""
         nom_saisi = " ".join((self.porteur_nom or "").split())[:80]
         village_saisi = " ".join((self.porteur_village or "").split())[:100]
+        photo_porteur = self.porteur_photo.url if self.porteur_photo else ""
         if nom_saisi:
             signature = f"{nom_saisi} · {village_saisi}" if village_saisi else nom_saisi
             return {
                 "nom": nom_saisi,
                 "village": village_saisi,
-                "photo_url": "",
+                "photo_url": photo_porteur,
                 "username": "",
                 "signature": signature,
             }
         auteur = self.auteur
         if not auteur:
-            return {"nom": "", "village": village_saisi, "photo_url": "", "username": "", "signature": ""}
+            return {"nom": "", "village": village_saisi, "photo_url": photo_porteur, "username": "", "signature": ""}
         profil = getattr(auteur, "profile", None)
         nom = (profil and profil.nom_artiste) or auteur.first_name or auteur.username
         village = village_saisi or ((profil and profil.village) or "")
-        photo_url = profil.photo.url if (profil and profil.photo) else ""
+        photo_url = photo_porteur or (profil.photo.url if (profil and profil.photo) else "")
         signature = f"{nom} · {village}" if village else nom
         return {
             "nom": nom,

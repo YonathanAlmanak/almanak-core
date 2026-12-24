@@ -28,11 +28,64 @@ from .models import (
     CONSENTEMENT_PUBLICATION_VERSION,
     ConsentementPublication,
     Invitation,
+    JetonActivationProfil,
     Notification,
     UserProfile,
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _visages_accueil_inscription(max_visages=6):
+    """Retourne jusqu'à 6 visages publics consentis (photo + prénom + village) pour humaniser /inscription/."""
+    ids_attente = set(
+        JetonActivationProfil.objects.filter(utilise_le__isnull=True).values_list("user_id", flat=True)
+    )
+    qs = (
+        UserProfile.objects.filter(user__is_active=True)
+        .exclude(photo="")
+        .exclude(user_id__in=ids_attente)
+        .select_related("user")
+        .order_by("-est_en_vedette", "-derniere_activite", "-id")
+    )
+    visages = []
+    villages_vus = set()
+    secondaires = []
+    citation = ""
+    citation_auteur = ""
+    for p in qs[:40]:
+        u = p.user
+        nom = nom_public_utilisateur(u)
+        if not nom or nom.lower().startswith("profiltest") or u.username.lower().startswith("profiltest"):
+            continue
+        entree = {
+            "nom": nom,
+            "village": (p.village or "").strip(),
+            "photo_url": p.photo.url,
+            "bio": (p.bio_courte or "").strip()[:110],
+        }
+        if not citation and 20 <= len(entree["bio"]) <= 110:
+            citation = entree["bio"]
+            citation_auteur = f"{nom} · {entree['village']}" if entree["village"] else nom
+        cle_v = entree["village"].lower()
+        if cle_v and cle_v not in villages_vus and len(visages) < max_visages:
+            villages_vus.add(cle_v)
+            visages.append(entree)
+        else:
+            secondaires.append(entree)
+    for entree in secondaires:
+        if len(visages) >= max_visages:
+            break
+        visages.append(entree)
+    nb_villages = (
+        UserProfile.objects.filter(user__is_active=True)
+        .exclude(village="")
+        .exclude(user_id__in=ids_attente)
+        .values("village")
+        .distinct()
+        .count()
+    )
+    return visages, nb_villages, citation, citation_auteur
 
 
 def nom_public_utilisateur(user):
@@ -172,6 +225,8 @@ def inscription(request, jeton=None):
     inv = None
     parrain_nom = ""
     parrain_village = ""
+    parrain_photo_url = ""
+    parrain_mot = ""
 
     if jeton_brut:
         inv = get_object_or_404(
@@ -181,6 +236,8 @@ def inscription(request, jeton=None):
         parrain_nom = nom_public_utilisateur(inv.parrain)
         parrain_profil = getattr(inv.parrain, "profile", None)
         parrain_village = (parrain_profil.village or "").strip() if parrain_profil else ""
+        parrain_photo_url = parrain_profil.photo.url if (parrain_profil and parrain_profil.photo) else ""
+        parrain_mot = (inv.mot_accueil or "").strip()
 
         if inv.utilisee_par_id:
             if request.user.is_authenticated and request.user.pk == inv.utilisee_par_id:
@@ -218,10 +275,17 @@ def inscription(request, jeton=None):
         "courriel": inv.courriel if inv else "",
         "consentement_publication": False,
     }
+    visages_village, nb_villages, citation_accueil, citation_auteur = _visages_accueil_inscription()
     ctx = {
         "invitation": inv,
         "parrain_nom": parrain_nom,
         "parrain_village": parrain_village,
+        "parrain_photo_url": parrain_photo_url,
+        "parrain_mot": parrain_mot,
+        "visages_village": visages_village,
+        "nb_villages": nb_villages,
+        "citation_accueil": citation_accueil,
+        "citation_auteur": citation_auteur,
         "valeurs": valeurs,
         "consentement_texte": CONSENTEMENT_PUBLICATION_TEXTE,
         "consentement_version": CONSENTEMENT_PUBLICATION_VERSION,

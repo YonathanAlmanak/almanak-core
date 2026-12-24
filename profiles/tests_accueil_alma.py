@@ -235,6 +235,8 @@ class ParcoursPionnierEtAccueilAlmaTests(TestCase):
         r_page = self.client.get("/accueil-alma/")
         self.assertContains(r_page, 'id="aa-fiche-avatar-btn"')
         self.assertContains(r_page, 'id="aa-quick-photo"')
+        self.assertContains(r_page, 'id="aa-voisins-live"')
+        self.assertContains(r_page, 'class="aa-voute-details"')
 
     @patch.dict(os.environ, {"ALMA_ONBOARDING_LLM": "0"})
     def test_mini_reflets_orientation_parvis_micro_et_affinites_niveau1_loi25(self):
