@@ -384,6 +384,21 @@ Une note = une idée. Chaque note a ses étiquettes en tête : type, tags, creat
             logger.warning("VouteAdapter.ecrire erreur : %s", exc)
             return False
 
+    def supprimer(self, chemin_relatif):
+        """Retire un fichier via WebDAV DELETE (404 = déjà absent, considéré réussi)."""
+        if not self.base_url:
+            return False
+        try:
+            resp = requests.delete(self._url(chemin_relatif), auth=self._auth, timeout=10)
+            if resp.status_code not in (200, 204, 404):
+                logger.warning("VouteAdapter.supprimer %s/%s → HTTP %s",
+                               self.nc_username, chemin_relatif, resp.status_code)
+                return False
+            return True
+        except Exception as exc:
+            logger.warning("VouteAdapter.supprimer erreur : %s", exc)
+            return False
+
     def creer_dossier(self, dossier):
         if not self.base_url:
             return False

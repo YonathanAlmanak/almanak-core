@@ -295,7 +295,7 @@
         <div class="mp-comm">
           <div>
             {% if c.retire %}
-              <em style="color:var(--ink-soft);">commentaire retiré</em>
+              <em style="color:var(--ink-soft);">{{ c.mention_retire }}</em>
             {% else %}
               <a class="mp-comm-auteur" href="/p/{{ c.auteur_username|urlencode }}/">{{ c.auteur_nom }}</a>
               <span>{{ c.texte }}</span>
@@ -304,7 +304,7 @@
           {% if c.peut_supprimer %}
           <form method="post" action="/p/{{ pionnier.username|urlencode }}/commentaire/{{ c.id }}/supprimer/" style="margin:0;">
             {% csrf_token %}
-            <button type="submit" class="mp-comm-sup" title="Supprimer ce commentaire" aria-label="Supprimer">×</button>
+            <button type="submit" class="mp-comm-sup" title="Retirer mon commentaire" aria-label="Retirer mon commentaire">×</button>
           </form>
           {% endif %}
         </div>

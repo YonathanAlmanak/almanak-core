@@ -2,6 +2,7 @@
 
 from django import template
 
+from territories import mur_voute
 from territories.models import PublicationMur
 from territories.mur_views import _nom_affiche, _texte_resonances, est_pionnier_parraine
 
@@ -39,7 +40,6 @@ def publications_mur_personnel(pionnier, viewer=None, limite=20):
     est_auth = bool(viewer and getattr(viewer, "is_authenticated", False))
     est_moi = est_auth and viewer.pk == pionnier.pk
     viewer_id = viewer.pk if est_auth else 0
-    viewer_sa = est_auth and bool(getattr(viewer, "is_superuser", False))
 
     qs = (
         PublicationMur.objects.filter(auteur=pionnier)
@@ -72,8 +72,9 @@ def publications_mur_personnel(pionnier, viewer=None, limite=20):
                     "auteur_username": c.auteur.username,
                     "texte": c.texte if not c.retire else "",
                     "retire": c.retire,
+                    "mention_retire": mur_voute.mention_commentaire_retire(_nom_affiche(c.auteur), c.retire_le or c.cree_le),
                     "cree_le": c.cree_le,
-                    "peut_supprimer": not c.retire and est_auth and (c.auteur_id == viewer_id or est_moi or viewer_sa),
+                    "peut_supprimer": not c.retire and est_auth and c.auteur_id == viewer_id,
                 }
                 for c in p.commentaires.all()
             ],

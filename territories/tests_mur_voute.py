@@ -27,6 +27,10 @@ class VouteMemoire:
         self.ecrits[(self.nc_username, chemin)] = contenu
         return True
 
+    def supprimer(self, chemin):
+        self.ecrits.pop((self.nc_username, chemin), None)
+        return True
+
     def lire_contenu(self, chemin):
         return self.ecrits.get((self.nc_username, chemin))
 
@@ -94,6 +98,9 @@ class MurVouteCommuneTests(TestCase):
         self.assertTrue(mur_voute.chemin_conversation(pub).startswith("Mur/"))
         conv = self._conversation(pub)
         self.assertIn("type: conversation", conv)
+        self.assertIn('personnes: ["Marie", "Luc"]', conv)
+        self.assertIn(f"lien: {mur_voute.lien_web(pub)}", conv)
+        self.assertIn(f"Lien vers la conversation : {mur_voute.lien_web(pub)}", conv)
         self.assertIn("Corvée de bois samedi ?", conv)
         self.assertIn("> J'apporte ma scie.", conv)
         self.assertIn("A résonné avec : Anne.", conv)
@@ -101,6 +108,7 @@ class MurVouteCommuneTests(TestCase):
         fichier = f"4-Ressources/Mur/{mur_voute.nom_fichier(pub)}"
         fiche_luc = VouteMemoire.ecrits[("luc", fichier)]
         self.assertIn("type: renvoi-mur", fiche_luc)
+        self.assertIn('personnes: ["Marie", "Luc"]', fiche_luc)
         self.assertIn(mur_voute.chemin_conversation(pub), fiche_luc)
         self.assertNotIn("J'apporte ma scie.", fiche_luc)
         self.assertIn(("marie", fichier), VouteMemoire.ecrits)
@@ -146,7 +154,9 @@ class MurVouteCommuneTests(TestCase):
         mur_voute.synchroniser(pub)
         conv = self._conversation(pub)
         self.assertNotIn("Phrase regrettée", conv)
-        self.assertIn("Commentaire retiré", conv)
+        self.assertNotIn("~~Luc~~", conv)
+        self.assertIn("### Luc ·", conv)
+        self.assertIn(f"Commentaire retiré par Luc, le {mur_voute.date_courte(c.retire_le)}", conv)
         self.assertIn("Moi j'y serai !", conv)
         self.assertIn(f"id={c.pk}", conv)
         self.assertIn("retire", conv)
@@ -195,16 +205,28 @@ class MurVouteCommuneTests(TestCase):
         self.assertTrue(PublicationMur.objects.get(pk=pub.pk).voute_en_attente)
         self.assertEqual(VouteMemoire.ecrits, {})
 
-    def test_publication_retiree_la_conversation_n_est_plus_diffusee(self):
+    def test_publication_retiree_va_aux_archives_et_fiches_pointent_vers_archive(self):
         pub = self._publier(self.marie, "À retirer")
         self._commenter(self.luc, pub, "Un mot de Luc")
         mur_voute.synchroniser(pub)
-        fichier, trace, profils = mur_voute.retirer(pub)
-        mur_voute._ecrire_retrait(fichier, trace, profils)
+        fichier, contenu_archive, fiches_archive = mur_voute.retirer(pub)
+        mur_voute._ecrire_retrait(fichier, contenu_archive, fiches_archive)
 
-        self.assertNotIn("Un mot de Luc", self._conversation(pub))
-        self.assertIn("status: retiré", self._conversation(pub))
-        self.assertIn("status: retiré", VouteMemoire.ecrits[("luc", f"4-Ressources/Mur/{fichier}")])
+        # La copie active dans Mur/ est retirée, la conversation complète est archivée dans Mur/Archives/
+        self.assertIsNone(self._conversation(pub))
+        archive = VouteMemoire.ecrits.get(("village", mur_voute.chemin_archive(pub)))
+        self.assertIsNotNone(archive)
+        self.assertIn("status: retiré", archive)
+        self.assertIn("Publication retirée", archive)
+        self.assertIn('personnes: ["Marie", "Luc"]', archive)
+        self.assertIn(f"lien: {mur_voute.lien_web(pub)}", archive)
+        self.assertIn("> Un mot de Luc", archive)
+
+        # Les fiches de renvoi pointent vers l'archive
+        fiche_luc = VouteMemoire.ecrits[("luc", f"4-Ressources/Mur/{fichier}")]
+        self.assertIn("status: retiré", fiche_luc)
+        self.assertIn(mur_voute.chemin_archive(pub), fiche_luc)
+        self.assertIn("Conversation archivée", fiche_luc)
 
     def test_avis_au_moment_de_commenter_et_bouton_suivre(self):
         pub = self._publier(self.marie, "Avis visible")
@@ -223,7 +245,7 @@ class MurVouteCommuneTests(TestCase):
         self.assertIn("Réponse de Luc", data["mur"][0]["conversation"])
 
     def test_commentaire_retire_affiche_dans_le_mur_html(self):
-        """L'interface affiche « Commentaire retiré » au lieu du texte."""
+        """L'interface affiche « Commentaire retiré par Nom, le … » sans barrer le nom."""
         pub = self._publier(self.marie, "Post avec retrait")
         self._commenter(self.luc, pub, "À retirer")
         c = CommentaireMur.objects.get(publication=pub, auteur=self.luc)
@@ -233,7 +255,7 @@ class MurVouteCommuneTests(TestCase):
         c.save(update_fields=["retire", "retire_le", "texte"])
         self.client.force_login(self.marie)
         r = self.client.get("/mur/")
-        self.assertContains(r, "Commentaire retiré")
+        self.assertContains(r, f"Commentaire retiré par Luc, le {mur_voute.date_courte(c.retire_le)}")
         self.assertNotContains(r, "À retirer")
 
     def test_vocabulaire_confie_dans_la_conversation(self):
