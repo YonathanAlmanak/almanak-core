@@ -87,6 +87,15 @@
   font: 600 .9rem/1 "Work Sans", sans-serif; text-decoration: none;
 }
 .mo-btn-vocal:hover { border-color: var(--accent); color: var(--accent); }
+.mo-btn-vedette {
+  display: inline-flex; align-items: center; gap: .3rem; min-height: 36px;
+  padding: 0 .8rem; border-radius: 999px; border: 1px solid rgba(255,255,255,.4);
+  background: rgba(20,17,13,.22); color: inherit; font: 600 .78rem/1 "Work Sans", sans-serif;
+  cursor: pointer;
+}
+.mo-btn-vedette--clair {
+  border-color: var(--logo-or); background: var(--or-pale); color: var(--ink);
+}
 .mo-porteur-bandeau {
   margin: 0 0 1.5rem; padding: 1.15rem 1.2rem; border-radius: 12px;
   background: var(--surface); border: 1px solid var(--line);
@@ -335,6 +344,12 @@
       <div class="mo-affiche-bas">
         <a class="mo-repondre" href="/questions/repondre/?q={{ q.id }}">{% if micro_ouvert_ui %}{% if q.repondu %}Modifier ma vidéo{% else %}Répondre en vidéo{% endif %}{% else %}{% if q.repondu %}Modifier{% else %}Répondre{% endif %}{% endif %}</a>
         {% if q.nb_reponses %}<a class="mo-voix-lien" href="/questions/?q={{ q.id }}">{{ q.nb_reponses }} voix</a>{% endif %}
+        {% if est_admin_question and q.id != question_vedette.id %}
+        <form method="post" action="/questions/{{ q.id }}/vedette/" style="margin:0;">
+          {% csrf_token %}
+          <button type="submit" class="mo-btn-vedette" title="Mettre en Question de la semaine">★ À la une</button>
+        </form>
+        {% endif %}
       </div>
     </article>
     {% endfor %}
@@ -372,6 +387,12 @@
     <div class="mo-vedette-actions">
       <a class="mo-btn-poser" href="/questions/repondre/?q={{ question_active.id }}">{% if question_active.repondu %}Modifier ma réponse{% else %}🎙 Prendre le micro{% endif %}</a>
       <a class="mo-btn-vocal" href="/questions/repondre/?q={{ question_active.id }}&amp;mode=vocal">En vocal (sans caméra)</a>
+      {% if est_admin_question and question_active.citoyenne and question_active.id != question_vedette.id %}
+      <form method="post" action="/questions/{{ question_active.id }}/vedette/" style="margin:0;">
+        {% csrf_token %}
+        <button type="submit" class="mo-btn-vedette mo-btn-vedette--clair">★ Mettre en Question de la semaine</button>
+      </form>
+      {% endif %}
     </div>
   </div>
   {% endif %}

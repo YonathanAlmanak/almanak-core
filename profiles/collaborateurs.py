@@ -123,6 +123,7 @@ def inviter(request):
         nom_complet = request.POST.get("nom_complet", "").strip()[:120]
         village = request.POST.get("village", "").strip()[:100]
         courriel = request.POST.get("courriel", "").strip()[:254]
+        mot_accueil = " ".join(request.POST.get("mot_accueil", "").split())[:240]
         if not prenom:
             flash.error(request, "Le prénom de la personne invitée est requis.")
         else:
@@ -140,6 +141,7 @@ def inviter(request):
                     nom_complet=nom_complet,
                     village=village,
                     courriel=courriel,
+                    mot_accueil=mot_accueil,
                 )
                 flash.success(
                     request,

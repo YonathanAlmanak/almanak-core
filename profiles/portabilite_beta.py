@@ -204,6 +204,7 @@ def exporter_donnees_beta(chemin_archive, *, exclure_usernames=()):
             "nom_complet": inv.nom_complet or "",
             "village": inv.village or "",
             "courriel": inv.courriel or "",
+            "mot_accueil": inv.mot_accueil or "",
             "created": _dt_iso(inv.created),
             "utilisee_par": _ref_user(utilisee_par),
             "utilisee_le": _dt_iso(inv.utilisee_le),
@@ -667,6 +668,7 @@ def importer_donnees_beta(chemin_archive, *, valider_seulement=False):
                 "nom_complet": inv_data.get("nom_complet") or "",
                 "village": inv_data.get("village") or "",
                 "courriel": inv_data.get("courriel") or "",
+                "mot_accueil": inv_data.get("mot_accueil") or "",
                 "utilisee_par": up_cible,
                 "utilisee_le": _parse_dt(inv_data.get("utilisee_le")),
             }

@@ -1,27 +1,71 @@
 {% extends "base.html" %}
-{% block title %}Poser une question au village — {% if micro_ouvert_ui %}NeoVillage{% else %}Almanak{% endif %}{% endblock %}
+{% block title %}Poser une question — {% if micro_ouvert_ui %}NeoVillage{% else %}Almanak{% endif %}{% endblock %}
 
 {% block extra_head %}
 <style>
-  .pq { max-width: 580px; margin: 0 auto; }
+  .pq { max-width: 540px; margin: 0 auto; }
+  .pq [hidden] { display: none !important; }
   .pq-retour {
     display: inline-flex; align-items: center; min-height: 44px;
-    color: var(--accent); font-weight: 600; text-decoration: none; margin-bottom: .4rem;
+    color: var(--accent); font-weight: 600; text-decoration: none; margin-bottom: .25rem;
   }
   .pq-retour:hover { text-decoration: underline; }
   .pq-carte {
     background: var(--surface); border: 1px solid var(--line);
-    border-radius: 14px; padding: 1.35rem 1.25rem;
+    border-radius: 16px; padding: 1.25rem;
   }
   .pq-carte h1 {
     font-family: "Fraunces", Georgia, serif;
-    font-size: clamp(1.5rem, 5.5vw, 1.9rem); font-weight: 600;
-    margin: 0 0 .4rem; line-height: 1.15; color: var(--ink);
+    font-size: clamp(1.45rem, 5.2vw, 1.85rem); font-weight: 600;
+    margin: 0 0 .25rem; line-height: 1.15; color: var(--ink);
   }
-  .pq-intro {
-    margin: 0 0 1.25rem; font-size: .92rem; line-height: 1.55; color: var(--ink-soft);
-  }
+  .pq-intro { margin: 0 0 1.05rem; font-size: .92rem; color: var(--ink-soft); }
   .pq-form { display: grid; gap: 1rem; }
+
+  /* Studio caméra direct — les visages d'abord */
+  .pq-studio {
+    padding: 1rem; border-radius: 14px;
+    background: var(--bg); border: 1px solid var(--line);
+    display: grid; gap: .65rem;
+  }
+  .pq-viseur-cadre {
+    position: relative; width: 100%; max-width: 320px; aspect-ratio: 3 / 4; max-height: 52vh;
+    margin: 0 auto; overflow: hidden; border-radius: 12px; background: #14110d;
+  }
+  .pq-viseur { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pq-viseur--miroir { transform: scaleX(-1); }
+  .pq-badge-rec {
+    position: absolute; top: .65rem; left: .65rem; z-index: 2;
+    display: inline-flex; align-items: center; gap: .4rem;
+    padding: .28rem .68rem; border-radius: 999px;
+    background: rgba(20, 17, 13, .82); color: #fff;
+    font: 600 .84rem/1 "Work Sans", sans-serif; font-variant-numeric: tabular-nums;
+  }
+  .pq-point-rec { width: 9px; height: 9px; border-radius: 50%; background: #e54835; animation: pq-pulse 1s ease-in-out infinite; }
+  @keyframes pq-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+  .pq-btn-tourner {
+    position: absolute; top: .6rem; right: .6rem; z-index: 2;
+    min-height: 36px; padding: 0 .7rem; border: 1px solid rgba(255,255,255,.35);
+    border-radius: 999px; background: rgba(20,17,13,.75); color: #fff;
+    font: 600 .8rem/1 "Work Sans", sans-serif; cursor: pointer;
+  }
+  .pq-btn-cam {
+    display: flex; align-items: center; justify-content: center; gap: .5rem;
+    width: 100%; min-height: 54px; padding: 0 1.1rem; border: 0; border-radius: 999px;
+    background: #b9472a; color: #fff;
+    font: 600 1rem/1.2 "Work Sans", sans-serif; cursor: pointer;
+  }
+  .pq-btn-cam.actif { background: #2a1b0b; }
+  .pq-lien-import {
+    display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+    width: 100%; min-height: 38px; border: 0; background: none;
+    color: var(--accent); font: 600 .88rem/1.2 "Work Sans", sans-serif;
+    text-decoration: underline; cursor: pointer;
+  }
+  .pq-lien-import input { display: none; }
+  .pq-apercu-video { width: 100%; max-height: 340px; border-radius: 10px; background: #14110d; display: block; }
+  .pq-cam-etat { margin: 0; text-align: center; font-size: .82rem; color: var(--ink-soft); }
+
   .pq-champ label {
     display: block; font-size: .9rem; font-weight: 600;
     margin-bottom: .35rem; color: var(--ink);
@@ -29,129 +73,163 @@
   .pq-champ small { font-weight: 400; color: var(--ink-soft); }
   .pq-champ textarea,
   .pq-champ input[type="text"] {
-    width: 100%; min-height: 46px; padding: .65rem .8rem;
+    box-sizing: border-box; width: 100%; min-height: 46px; padding: .65rem .8rem;
     border: 1.5px solid var(--line); border-radius: 10px;
     background: var(--bg); color: var(--ink);
-    font: inherit; font-size: max(16px, 1rem); line-height: 1.5;
+    font: inherit; font-size: max(16px, 1rem); line-height: 1.45;
   }
-  .pq-champ textarea { min-height: 110px; resize: vertical; }
+  .pq-champ textarea { min-height: 82px; resize: vertical; }
   .pq-champ textarea:focus,
   .pq-champ input[type="text"]:focus { outline: none; border-color: var(--accent); }
-  .pq-aide { display: block; margin-top: .28rem; font-size: .8rem; color: var(--ink-soft); line-height: 1.4; }
+
+  .pq-options {
+    border: 1px dashed var(--line); border-radius: 12px; padding: .65rem .9rem;
+    background: var(--bg);
+  }
+  .pq-options summary {
+    cursor: pointer; font-size: .88rem; font-weight: 600; color: var(--ink-soft);
+    list-style: none; display: flex; align-items: center; justify-content: space-between;
+  }
+  .pq-options summary::-webkit-details-marker { display: none; }
+  .pq-options-corps { display: grid; gap: .85rem; margin-top: .85rem; }
+
+  .pq-admin-bloc {
+    padding: .9rem 1rem; border-radius: 12px;
+    border: 1px solid #e4d2aa; background: var(--or-pale);
+    display: grid; gap: .75rem;
+  }
+  .pq-admin-titre {
+    margin: 0; font-size: .78rem; font-weight: 700; letter-spacing: .05em;
+    text-transform: uppercase; color: var(--accent);
+  }
+  .pq-grille-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+  @media (max-width: 520px) { .pq-grille-2 { grid-template-columns: 1fr; } }
+  .pq-photo-row { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+  .pq-photo-preview {
+    width: 48px; height: 48px; border-radius: 50%; object-fit: cover;
+    border: 2px solid var(--accent); flex-shrink: 0;
+  }
+  .pq-photo-btn {
+    display: inline-flex; align-items: center; gap: .4rem;
+    min-height: 40px; padding: 0 .85rem; border-radius: 999px;
+    border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+    font: 600 .85rem/1 "Work Sans", sans-serif; cursor: pointer;
+  }
+  .pq-photo-btn input { display: none; }
+  .pq-case { display: flex; align-items: center; gap: .55rem; cursor: pointer; font-size: .9rem; font-weight: 600; }
+  .pq-case input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent); }
+
   .pq-btn {
     width: 100%; min-height: 52px; border: 0; border-radius: 999px;
     background: var(--accent); color: #fff;
     font: 600 1rem/1 "Work Sans", sans-serif; cursor: pointer;
   }
-  .pq-video-label {
-    display: flex; align-items: center; gap: .5rem;
-    padding: .7rem .9rem; border: 1.5px dashed var(--line);
-    border-radius: 10px; cursor: pointer; font-size: .92rem; color: var(--ink-soft);
-  }
-  .pq-video-label:hover { border-color: var(--accent); color: var(--ink); }
-  .pq-video-label input { display: none; }
-  .pq-apercu-video { margin-top: .5rem; border-radius: 10px; max-width: 100%; display: none; }
-  .pq-admin-bloc {
-    padding: 1rem 1.05rem; border-radius: 12px;
-    border: 1px solid #e4d2aa; background: var(--or-pale);
-    display: grid; gap: .85rem;
-  }
-  .pq-admin-titre {
-    margin: 0; font-size: .82rem; font-weight: 700; letter-spacing: .04em;
-    text-transform: uppercase; color: var(--accent);
-  }
-  .pq-grille-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-  @media (max-width: 540px) { .pq-grille-2 { grid-template-columns: 1fr; } }
-  .pq-case { display: flex; align-items: flex-start; gap: .6rem; cursor: pointer; font-size: .92rem; line-height: 1.4; }
-  .pq-case input { width: 20px; height: 20px; margin-top: .1rem; flex-shrink: 0; accent-color: var(--accent); }
-  .pq-case small { display: block; color: var(--ink-soft); font-size: .82rem; }
+  .pq-btn:disabled { opacity: .7; }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="pq">
-  <a class="pq-retour" href="/questions/">← Retour à Micro Ouvert</a>
+  <a class="pq-retour" href="/questions/">← Micro Ouvert</a>
 
   <section class="pq-carte" aria-labelledby="titre-poser-question">
     <h1 id="titre-poser-question">Poser une question au village</h1>
-    <p class="pq-intro">
-      Une question portée par un visage et un contexte donne tout de suite envie d'y répondre — en vidéo, en vocal ou par écrit.
-    </p>
+    <p class="pq-intro">Lance la discussion en 20 s face caméra — ou écris ta question directement.</p>
 
     {% if erreur %}
-    <div class="flash error" role="alert" style="margin-bottom:1rem;">{{ erreur }}</div>
+    <div class="flash error" role="alert" style="margin-bottom:.9rem;">{{ erreur }}</div>
     {% endif %}
 
-    <form method="post" enctype="multipart/form-data" class="pq-form">
+    <form method="post" enctype="multipart/form-data" class="pq-form" id="pq-form" data-video-max="{{ video_max_mo|default:100 }}">
       {% csrf_token %}
 
-      <div class="pq-champ">
-        <label for="id_texte_question">Question destinée au village</label>
-        <textarea id="id_texte_question" name="texte" maxlength="240" required
-                  placeholder="Ex. : Qu'est-ce qui fait qu'on se sent vraiment chez soi dans son village ?">{{ saisie.texte }}</textarea>
-        <span class="pq-aide">240 caractères maximum.</span>
-      </div>
+      <!-- 1. Caméra directe en premier : miser sur les visages des pionniers -->
+      <div class="pq-studio">
+        <div id="pq-studio-direct" hidden>
+          <div class="pq-viseur-cadre">
+            <video id="pq-cam-live" class="pq-viseur pq-viseur--miroir" playsinline webkit-playsinline muted autoplay></video>
+            <span class="pq-badge-rec" id="pq-badge-rec" hidden><i class="pq-point-rec" aria-hidden="true"></i> <span id="pq-chrono">0:00</span> / 0:45</span>
+            <button type="button" class="pq-btn-tourner" id="pq-btn-tourner" aria-label="Changer de caméra">↺ Caméra</button>
+          </div>
+          <div style="display:grid;gap:.3rem;margin-top:.65rem;">
+            <button type="button" class="pq-btn-cam" id="pq-btn-rec">⏺ Démarrer (20–30 s)</button>
+            <button type="button" class="pq-lien-import" id="pq-btn-fermer">Annuler</button>
+          </div>
+        </div>
 
-      <div class="pq-champ">
-        <label for="id_contexte">Pourquoi tu poses cette question ? <small>(recommandé — 2 ou 3 phrases)</small></label>
-        <textarea id="id_contexte" name="contexte" maxlength="500" style="min-height:92px;"
-                  placeholder="Ex. : À Saint-Zéphirin, on relance nos soirées de cuisine collective et je me demande ce qui crée ce sentiment d'appartenance chez vous…">{{ saisie.contexte }}</textarea>
-        <span class="pq-aide">Raconte brièvement d'où vient la question : les gens répondent beaucoup plus facilement quand ils savent à qui ils parlent.</span>
-      </div>
+        <video class="pq-apercu-video" id="pq-video-apercu" controls playsinline webkit-playsinline hidden></video>
 
-      <div class="pq-champ">
-        <label for="id_amorces">Amorces de phrases pour aider à démarrer <small>(facultatif — 1 par ligne)</small></label>
-        <textarea id="id_amorces" name="amorces" maxlength="400" style="min-height:86px;"
-                  placeholder="Chez nous, le moment où je me suis senti chez moi, c'est…&#10;Un voisin ou un lieu qui incarne ça pour moi…">{{ saisie.amorces }}</textarea>
-        <span class="pq-aide">Jusqu'à 4 pistes courtes affichées sous forme de boutons cliquables sur l'écran de réponse.</span>
-      </div>
+        <button type="button" class="pq-btn-cam" id="pq-btn-ouvrir-cam">🎬 Filmer ma question (20–30 s)</button>
 
-      <div class="pq-champ">
-        <label for="id_phrase_cle">Phrase-clé <small>(facultatif)</small></label>
-        <input type="text" id="id_phrase_cle" name="phrase_cle" maxlength="120"
-               value="{{ saisie.phrase_cle }}"
-               placeholder="Ex. : Se sentir chez soi au village">
-        <span class="pq-aide">Résume l'essentiel de ta question en quelques mots pour faciliter sa lecture sur téléphone.</span>
-      </div>
-
-      <div class="pq-champ">
-        <label>Courte vidéo d'intro <small>(facultatif — 20 à 30 s pour poser ta question face caméra)</small></label>
-        <label class="pq-video-label">
-          <span>🎬</span> <span id="pq-video-texte">Choisir ou filmer une vidéo</span>
+        <label class="pq-lien-import">
+          <span id="pq-video-texte">Ou choisir une vidéo déjà filmée</span>
           <input type="file" name="video" id="pq-video-input" accept="video/*" capture="user">
         </label>
-        <video class="pq-apercu-video" id="pq-video-apercu" controls playsinline></video>
+        <input type="file" name="vignette" id="pq-vignette-input" accept="image/jpeg" hidden>
+        <p class="pq-cam-etat" id="pq-cam-etat" aria-live="polite">Facultatif — un vrai visage donne 3× plus envie de répondre.</p>
       </div>
+
+      <!-- 2. Un seul champ essentiel -->
+      <div class="pq-champ">
+        <label for="id_texte_question">Ta question</label>
+        <textarea id="id_texte_question" name="texte" maxlength="240" required
+                  placeholder="Ex. : Qu'est-ce qui fait qu'on se sent vraiment chez soi dans son village ?">{{ saisie.texte }}</textarea>
+      </div>
+
+      <!-- 3. Options secondaires repliées : zéro mur de texte -->
+      <details class="pq-options"{% if saisie.contexte or saisie.amorces or saisie.phrase_cle %} open{% endif %}>
+        <summary><span>+ Contexte, amorces ou phrase-clé <small>(facultatif)</small></span><span>▾</span></summary>
+        <div class="pq-options-corps">
+          <div class="pq-champ">
+            <label for="id_contexte">Pourquoi cette question ? <small>(2 phrases)</small></label>
+            <textarea id="id_contexte" name="contexte" maxlength="500" style="min-height:74px;"
+                      placeholder="Ex. : À Saint-Zéphirin, on relance nos soirées de cuisine collective…">{{ saisie.contexte }}</textarea>
+          </div>
+          <div class="pq-champ">
+            <label for="id_amorces">Amorces de phrases <small>(1 par ligne)</small></label>
+            <textarea id="id_amorces" name="amorces" maxlength="400" style="min-height:72px;"
+                      placeholder="Chez nous, ce qui marche vraiment…&#10;Un lieu ou un voisin qui incarne ça…">{{ saisie.amorces }}</textarea>
+          </div>
+          <div class="pq-champ">
+            <label for="id_phrase_cle">Phrase-clé courte</label>
+            <input type="text" id="id_phrase_cle" name="phrase_cle" maxlength="120"
+                   value="{{ saisie.phrase_cle }}"
+                   placeholder="Ex. : Se sentir chez soi au village">
+          </div>
+        </div>
+      </details>
 
       {% if est_admin %}
       <div class="pq-admin-bloc">
-        <p class="pq-admin-titre">✦ Animation · Porteur &amp; mise en avant</p>
+        <p class="pq-admin-titre">✦ Animation · Porteur &amp; mise à la une</p>
         <div class="pq-grille-2">
           <div class="pq-champ">
-            <label for="id_porteur_nom">Portée par (prénom) <small>(facultatif)</small></label>
+            <label for="id_porteur_nom">Portée par <small>(prénom)</small></label>
             <input type="text" id="id_porteur_nom" name="porteur_nom" maxlength="80"
-                   value="{{ saisie.porteur_nom }}"
-                   placeholder="Ex. : Rachel">
+                   value="{{ saisie.porteur_nom }}" placeholder="Ex. : Rachel">
           </div>
           <div class="pq-champ">
-            <label for="id_porteur_village">Village du porteur <small>(facultatif)</small></label>
+            <label for="id_porteur_village">Village</label>
             <input type="text" id="id_porteur_village" name="porteur_village" maxlength="100"
-                   value="{{ saisie.porteur_village }}"
-                   placeholder="Ex. : Saint-Zéphirin-de-Courval">
+                   value="{{ saisie.porteur_village }}" placeholder="Ex. : Saint-Zéphirin-de-Courval">
           </div>
         </div>
-        <span class="pq-aide" style="margin-top:-.45rem;">Laisse vide si c'est toi qui portes la question (ton profil sera affiché automatiquement).</span>
+        <div class="pq-photo-row">
+          <img id="pq-porteur-prev" class="pq-photo-preview" src="" alt="" hidden>
+          <label class="pq-photo-btn">
+            <span>📷</span> <span id="pq-porteur-txt">Photo du porteur (facultatif)</span>
+            <input type="file" name="porteur_photo" id="pq-porteur-photo" accept="image/jpeg,image/png,image/webp">
+          </label>
+        </div>
         <label class="pq-case">
           <input type="checkbox" name="mettre_en_vedette" value="1"{% if saisie.mettre_en_vedette %} checked{% endif %}>
-          <span>
-            <strong>Mettre comme « Question de la semaine »</strong>
-            <small>La met immédiatement en vedette sur /questions/ et dans la première carte Micro Ouvert de neovillage.org.</small>
-          </span>
+          <span>★ Mettre comme « Question de la semaine » (Almanak + neovillage.org)</span>
         </label>
       </div>
       {% endif %}
 
-      <button type="submit" class="pq-btn">Publier ma question au village</button>
+      <div class="flash error" id="pq-err" role="alert" hidden></div>
+      <button type="submit" class="pq-btn" id="pq-submit">Publier la question ✦</button>
     </form>
   </section>
 </div>
@@ -160,15 +238,142 @@
 {% block extra_scripts %}
 <script>
 (function () {
-  var inp = document.getElementById('pq-video-input');
-  var apercu = document.getElementById('pq-video-apercu');
-  var txt = document.getElementById('pq-video-texte');
-  if (inp && apercu) {
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('pq-form'), inp = $('pq-video-input'), vigInp = $('pq-vignette-input');
+  var apercu = $('pq-video-apercu'), txt = $('pq-video-texte'), etat = $('pq-cam-etat'), errBox = $('pq-err');
+  var btnOuvrir = $('pq-btn-ouvrir-cam'), studio = $('pq-studio-direct'), camLive = $('pq-cam-live');
+  var btnRec = $('pq-btn-rec'), btnTourner = $('pq-btn-tourner'), btnFermer = $('pq-btn-fermer');
+  var badgeRec = $('pq-badge-rec'), chrono = $('pq-chrono'), submitBtn = $('pq-submit');
+
+  var flux = null, rec = null, morceaux = [], timer = null, sec = 0, sens = 'user', urlApercu = null;
+  var fichierMemoire = null, vignetteMemoire = null;
+  var peutCam = Boolean(window.isSecureContext !== false && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  if (!peutCam && btnOuvrir) btnOuvrir.hidden = true;
+
+  function direErr(m) { if (!errBox) return; errBox.textContent = m || ''; errBox.hidden = !m; }
+  function assigner(inputEl, file) {
+    if (!inputEl || !file || typeof DataTransfer === 'undefined') return false;
+    try { var dt = new DataTransfer(); dt.items.add(file); inputEl.files = dt.files; return inputEl.files.length > 0; }
+    catch (e) { return false; }
+  }
+  function couperCam() {
+    clearInterval(timer); timer = null;
+    if (flux) { flux.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); flux = null; }
+    if (camLive) { camLive.pause(); camLive.srcObject = null; }
+    if (badgeRec) badgeRec.hidden = true;
+    if (btnTourner) btnTourner.hidden = false;
+    if (btnRec) { btnRec.classList.remove('actif'); btnRec.textContent = '⏺ Démarrer (20–30 s)'; }
+  }
+  function fermerStudio() {
+    if (rec && rec.state === 'recording') { rec.onstop = null; try { rec.stop(); } catch (e) {} }
+    rec = null; couperCam();
+    if (studio) studio.hidden = true;
+    if (peutCam && btnOuvrir) btnOuvrir.hidden = false;
+  }
+  function capturerVignette(vid) {
+    return new Promise(function (ok) {
+      try {
+        var w = vid.videoWidth || 0, h = vid.videoHeight || 0;
+        if (!w || !h) { ok(null); return; }
+        var k = Math.min(1, 640 / Math.max(w, h));
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+        c.getContext('2d').drawImage(vid, 0, 0, c.width, c.height);
+        c.toBlob(ok, 'image/jpeg', 0.82);
+      } catch (e) { ok(null); }
+    });
+  }
+  async function ouvrirCam(cible) {
+    direErr('');
+    try {
+      var s = cible || sens;
+      var f = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: s } }, audio: true });
+      couperCam(); sens = s; flux = f;
+      camLive.muted = true; camLive.classList.toggle('pq-viseur--miroir', sens === 'user');
+      camLive.srcObject = flux; await camLive.play().catch(function () {});
+      apercu.hidden = true; btnOuvrir.hidden = true; studio.hidden = false;
+      etat.textContent = 'Face à la lumière — appuie sur Démarrer pour poser ta question.';
+    } catch (e) {
+      fermerStudio();
+      direErr("Caméra inaccessible ici : tu peux utiliser « Choisir une vidéo déjà filmée ».");
+    }
+  }
+  function lancerRec() {
+    if (!flux) return;
+    morceaux = []; sec = 0; direErr('');
+    var mimes = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
+    var mime = (MediaRecorder.isTypeSupported && mimes.find(function (t) { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } })) || '';
+    try { rec = mime ? new MediaRecorder(flux, { mimeType: mime, videoBitsPerSecond: 2200000 }) : new MediaRecorder(flux); }
+    catch (e) { rec = new MediaRecorder(flux); }
+    var reel = (rec.mimeType || mime || 'video/mp4').split(';')[0].toLowerCase();
+    var pVig = null;
+    rec.ondataavailable = function (e) { if (e.data && e.data.size > 0) morceaux.push(e.data); };
+    rec.onstop = function () {
+      var dur = Math.max(1, sec);
+      couperCam(); studio.hidden = true; btnOuvrir.hidden = false;
+      var ext = reel.indexOf('webm') >= 0 ? 'webm' : 'mp4';
+      var blob = new Blob(morceaux, { type: ext === 'webm' ? 'video/webm' : 'video/mp4' });
+      rec = null;
+      if (!blob.size) { direErr("Rien n'a été enregistré. Réessaie simplement."); return; }
+      var file = new File([blob], 'question.' + ext, { type: blob.type });
+      fichierMemoire = file; assigner(inp, file);
+      if (urlApercu) URL.revokeObjectURL(urlApercu);
+      apercu.src = urlApercu = URL.createObjectURL(file); apercu.hidden = false;
+      btnOuvrir.textContent = '↺ Refaire ma vidéo';
+      etat.textContent = 'Vidéo prête (' + dur + ' s) — écris ta question ci-dessous puis publie.';
+      if (pVig) pVig.then(function (b) { if (!b) return; var vf = new File([b], 'vignette.jpg', { type: 'image/jpeg' }); vignetteMemoire = vf; assigner(vigInp, vf); });
+    };
+    rec.start(1000);
+    badgeRec.hidden = false; btnTourner.hidden = true; chrono.textContent = '0:00';
+    btnRec.classList.add('actif'); btnRec.textContent = '⏹ Terminer';
+    timer = setInterval(function () {
+      sec++; chrono.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+      if (sec >= 45 && rec && rec.state === 'recording') rec.stop();
+    }, 1000);
+    setTimeout(function () { if (rec && rec.state === 'recording' && camLive.videoWidth > 0) pVig = capturerVignette(camLive); }, 700);
+  }
+
+  if (btnOuvrir) btnOuvrir.addEventListener('click', function () { ouvrirCam(sens); });
+  if (btnTourner) btnTourner.addEventListener('click', function () { if (!rec || rec.state !== 'recording') ouvrirCam(sens === 'user' ? 'environment' : 'user'); });
+  if (btnFermer) btnFermer.addEventListener('click', function () { fermerStudio(); if (apercu.getAttribute('src')) apercu.hidden = false; });
+  if (btnRec) btnRec.addEventListener('click', function () { if (rec && rec.state === 'recording') rec.stop(); else lancerRec(); });
+
+  if (inp) {
     inp.addEventListener('change', function () {
+      fermerStudio();
       if (inp.files && inp.files[0]) {
-        apercu.src = URL.createObjectURL(inp.files[0]);
-        apercu.style.display = 'block';
+        fichierMemoire = inp.files[0];
+        if (urlApercu) URL.revokeObjectURL(urlApercu);
+        apercu.src = urlApercu = URL.createObjectURL(inp.files[0]); apercu.hidden = false;
         txt.textContent = inp.files[0].name;
+        etat.textContent = 'Vidéo prête — écris ta question puis publie.';
+      }
+    });
+  }
+
+  var pPhoto = $('pq-porteur-photo'), pPrev = $('pq-porteur-prev'), pTxt = $('pq-porteur-txt');
+  if (pPhoto && pPrev) {
+    pPhoto.addEventListener('change', function () {
+      if (pPhoto.files && pPhoto.files[0]) {
+        pPrev.src = URL.createObjectURL(pPhoto.files[0]); pPrev.hidden = false;
+        if (pTxt) pTxt.textContent = pPhoto.files[0].name;
+      }
+    });
+  }
+
+  if (form) {
+    form.addEventListener('submit', function (e) {
+      if (rec && rec.state === 'recording') { e.preventDefault(); rec.stop(); return; }
+      fermerStudio();
+      if (fichierMemoire && (!inp.files || !inp.files.length)) {
+        e.preventDefault();
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Envoi…'; }
+        var fd = new FormData(form);
+        fd.set('video', fichierMemoire, fichierMemoire.name);
+        if (vignetteMemoire) fd.set('vignette', vignetteMemoire, vignetteMemoire.name);
+        fetch(window.location.href, { method: 'POST', body: fd, credentials: 'same-origin' })
+          .then(function (r) { if (r.redirected && r.url) { window.location.assign(r.url); return; } return r.text().then(function (h) { document.open(); document.write(h); document.close(); }); })
+          .catch(function () { if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Publier la question ✦'; } direErr('Erreur réseau, réessaie.'); });
       }
     });
   }

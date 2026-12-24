@@ -139,6 +139,35 @@
   .aa-kbd-hint { font-size: .74rem; color: var(--ink-soft); }
   .aa-typing { font-style: italic; color: var(--ink-soft); }
 
+  .aa-voute-details {
+    background: var(--surface); border: 1px dashed var(--line); border-radius: 14px;
+    padding: .7rem .95rem;
+  }
+  .aa-voute-details > summary {
+    cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between;
+    gap: .5rem; font-size: .82rem; font-weight: 600; color: var(--ink-soft);
+  }
+  .aa-voute-details > summary::-webkit-details-marker { display: none; }
+  .aa-voute-details[open] .aa-voute-box { margin-top: .75rem; }
+  .aa-voisins-card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+    padding: 1.05rem 1.15rem; display: grid; gap: .65rem;
+  }
+  .aa-voisins-liste { display: grid; gap: .55rem; }
+  .aa-voisin-item {
+    display: flex; align-items: center; gap: .7rem; padding: .55rem .65rem;
+    border-radius: 12px; background: var(--bg); border: 1px solid var(--line);
+    text-decoration: none; color: var(--ink); transition: border-color .15s ease;
+  }
+  .aa-voisin-item:hover { border-color: var(--accent); }
+  .aa-voisin-av {
+    width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none;
+    background: var(--accent); color: #fff; display: grid; place-items: center;
+    font: 600 1rem/1 "Fraunces", Georgia, serif;
+  }
+  .aa-voisin-meta { min-width: 0; display: grid; gap: .12rem; }
+  .aa-voisin-nom { font-size: .9rem; font-weight: 600; color: var(--ink); }
+  .aa-voisin-sub { font-size: .78rem; color: var(--ink-soft); line-height: 1.35; }
   .aa-voute-box {
     background: #1c241d; color: #ece6d8; border-radius: 16px; padding: .95rem 1.05rem;
     display: grid; gap: .6rem;
@@ -265,18 +294,29 @@
       <div id="aa-fiche-champs"></div>
     </section>
 
-    <section class="aa-voute-box">
-      <div class="aa-voute-head">
-        <strong>📄 Ta voûte atomique · <span id="aa-voute-nb">2 notes</span></strong>
-        <span id="aa-voute-statut" style="font-size:.72rem;color:#c5b89e;">En direct</span>
-      </div>
-      <div class="aa-voute-tabs" id="aa-voute-tabs" role="tablist" aria-label="Notes générées dans ta voûte"></div>
-      <pre class="aa-voute-pre" id="aa-voute-pre"></pre>
-      <div class="aa-voute-actions">
-        <a class="aa-voute-dl" href="/accueil-alma/voute.zip">⬇ Télécharger ma voûte (.zip Obsidian)</a>
-        <button type="button" class="aa-voute-dl" id="aa-voute-copy" style="color:#dcd4c2;border-color:rgba(255,250,240,.28);">Copier la note</button>
-      </div>
+    <section class="aa-voisins-card" id="aa-voisins-live" hidden>
+      <span class="aa-fiche-kicker">✦ Déjà au village près de toi</span>
+      <div class="aa-voisins-liste" id="aa-voisins-liste"></div>
     </section>
+
+    <details class="aa-voute-details">
+      <summary>
+        <span>📄 Aperçu technique : ma voûte souveraine (<span id="aa-voute-nb">2 notes</span>)</span>
+        <span>▾</span>
+      </summary>
+      <section class="aa-voute-box">
+        <div class="aa-voute-head">
+          <strong>Notes Markdown / Obsidian</strong>
+          <span id="aa-voute-statut" style="font-size:.72rem;color:#c5b89e;">En direct</span>
+        </div>
+        <div class="aa-voute-tabs" id="aa-voute-tabs" role="tablist" aria-label="Notes générées dans ta voûte"></div>
+        <pre class="aa-voute-pre" id="aa-voute-pre"></pre>
+        <div class="aa-voute-actions">
+          <a class="aa-voute-dl" href="/accueil-alma/voute.zip">⬇ Télécharger ma voûte (.zip Obsidian)</a>
+          <button type="button" class="aa-voute-dl" id="aa-voute-copy" style="color:#dcd4c2;border-color:rgba(255,250,240,.28);">Copier la note</button>
+        </div>
+      </section>
+    </details>
   </aside>
 </div>
 
@@ -555,6 +595,32 @@
     lierEntreeEnvoi(inp, envoyerLibre);
   }
 
+  function afficherVoisinsLive(liste) {
+    var box = document.getElementById('aa-voisins-live');
+    var slot = document.getElementById('aa-voisins-liste');
+    if (!box || !slot) return;
+    if (!liste || !liste.length) {
+      box.hidden = true;
+      slot.innerHTML = '';
+      return;
+    }
+    box.hidden = false;
+    slot.innerHTML = liste.map(function (a) {
+      var av = a.photo_url
+        ? '<img class="aa-voisin-av" src="' + esc(a.photo_url) + '" alt="">'
+        : '<span class="aa-voisin-av">' + esc((a.nom || '?').slice(0, 1).toUpperCase()) + '</span>';
+      var detail = a.theme ? ('Aime aussi ' + a.theme) : (a.type === 'micro_ouvert' ? '🎙 Voix au Micro Ouvert' : 'Membre du village');
+      var lieu = a.village ? (' · ' + a.village) : '';
+      return '<a class="aa-voisin-item" href="' + esc(a.url) + '" target="_blank" rel="noopener">'
+        + av
+        + '<span class="aa-voisin-meta">'
+          + '<span class="aa-voisin-nom">' + esc(a.nom) + esc(lieu) + '</span>'
+          + '<span class="aa-voisin-sub">' + esc(detail) + '</span>'
+        + '</span>'
+        + '</a>';
+    }).join('');
+  }
+
   function afficherAffinites(liste) {
     var wrap = document.getElementById('aa-affinites-wrap');
     if (!wrap) return;
@@ -768,7 +834,10 @@
             if (st) st.textContent = 'Synchronisée ✓';
           }
           if (d.echo) ajouterBulle('alma', d.echo);
-          if (Array.isArray(d.affinites)) affinites = d.affinites;
+          if (Array.isArray(d.affinites)) {
+            affinites = d.affinites;
+            afficherVoisinsLive(affinites);
+          }
           if (d.message_cloture) {
             messageCloture = d.message_cloture;
             clotureAffichee = false;
@@ -822,6 +891,7 @@
   }
 
   majApercu();
+  afficherVoisinsLive(affinites);
   afficherEtape(true);
 })();
 </script>

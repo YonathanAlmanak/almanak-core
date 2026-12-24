@@ -402,3 +402,75 @@ class PorteurEtAmorcesTest(Base):
         self.assertNotIn("admin-secret@exemple.org", brut)
         self.assertNotIn("NomPriveAdmin", brut)
         self.assertNotIn("yonathan_adm", brut)
+
+    def test_photo_porteur_vedette_un_clic_et_alternance_voix(self):
+        import io
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .models import Invitation, QuestionVedette, QuestionVillage
+
+        def _img(nom="rachel.png"):
+            buf = io.BytesIO()
+            Image.new("RGB", (180, 180), (180, 110, 60)).save(buf, format="PNG")
+            return SimpleUploadedFile(nom, buf.getvalue(), content_type="image/png")
+
+        # 1. Admin téléverse une photo pour la porteuse Rachel (ignorée pour un non-admin)
+        self.client.force_login(self.moi)
+        self.client.post("/questions/poser/", {
+            "texte": "Question d'un membre qui essaie de passer une photo porteur ?",
+            "porteur_nom": "FausseRachel",
+            "porteur_photo": _img("refuse.png"),
+        })
+        qv_membre = QuestionVillage.objects.get(auteur=self.moi)
+        self.assertFalse(bool(qv_membre.porteur_photo))
+        # Non-admin ne peut pas mettre une question en vedette (403)
+        self.assertEqual(self.client.post(f"/questions/{qv_membre.slug}/vedette/").status_code, 403)
+
+        self.client.force_login(self.admin)
+        r_adm = self.client.post("/questions/poser/", {
+            "texte": "Quelle tradition locale aimerais-tu raviver cet hiver ?",
+            "porteur_nom": "Rachel",
+            "porteur_village": "Saint-Zéphirin-de-Courval",
+            "porteur_photo": _img("rachel.png"),
+        })
+        qv_rachel = QuestionVillage.objects.get(porteur_nom="Rachel")
+        self.assertRedirects(r_adm, f"/questions/?q={qv_rachel.slug}", fetch_redirect_response=False)
+        self.assertTrue(bool(qv_rachel.porteur_photo))
+        self.assertEqual(qv_rachel.porteur_infos()["photo_url"], qv_rachel.porteur_photo.url)
+
+        # Bouton admin 1-clic pour passer en Question de la semaine
+        r_ved = self.client.post(f"/questions/{qv_rachel.slug}/vedette/")
+        self.assertRedirects(r_ved, f"/questions/?q={qv_rachel.slug}", fetch_redirect_response=False)
+        self.assertEqual(QuestionVedette.objects.get(active=True).question_id, qv_rachel.slug)
+
+        # 2. Alternance des voix : 3 clips récents de `moi` ne masquent pas le clip de `joey`
+        hier = timezone.now() - timedelta(days=1)
+        self.rep(self.joey, 0, video="qdj/videos/joey.mp4", created=hier)
+        self.rep(self.moi, 0, video="qdj/videos/m1.mp4")
+        self.rep(self.moi, 1, video="qdj/videos/m2.mp4")
+        self.rep(self.moi, 2, video="qdj/videos/m3.mp4")
+        reps_page = list(self.client.get("/questions/").context["reponses"])
+        self.assertEqual([r.user.username for r in reps_page[:2]], ["moi", "joey"])
+
+        # 3. /questions/repondre/ expose des voix d'exemple écoutables pour briser la glace
+        r_repondre = self.client.get(f"/questions/repondre/?q={qv_rachel.slug}")
+        self.assertContains(r_repondre, "Écouter")
+        self.assertContains(r_repondre, "Joey Essai")
+        self.assertContains(r_repondre, qv_rachel.porteur_photo.url)
+
+        # 4. /inscription/ affiche les visages humains et le mot d'accueil du parrain (sans bloc Nextcloud)
+        self.admin.profile.photo.save("yonathan.png", _img("y.png"), save=True)
+        inv = Invitation.objects.create(
+            parrain=self.admin,
+            prenom="Sophie",
+            village="Rawdon",
+            mot_accueil="J'ai pensé à toi pour le village !",
+        )
+        self.client.logout()
+        r_ins_libre = self.client.get("/inscription/")
+        self.assertContains(r_ins_libre, self.admin.profile.photo.url)
+        self.assertNotContains(r_ins_libre, "J'ai déjà un serveur Nextcloud")
+
+        r_ins_inv = self.client.get(f"/inscription/{inv.jeton}/")
+        self.assertContains(r_ins_inv, "J&#x27;ai pensé à toi pour le village !")
+        self.assertContains(r_ins_inv, self.admin.profile.photo.url)
