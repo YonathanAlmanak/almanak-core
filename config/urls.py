@@ -61,6 +61,17 @@ from profiles.activation_c1 import activer_profil
 from profiles.questions_village import poser_question_village
 from profiles.carte_neovillage import api_carte_neovillage, carte_neovillage
 from profiles.alma_accueil import api_alma_accueil, api_alma_lead, api_alma_statut
+from profiles.portrait_relais import (
+    api_portrait_admin,
+    api_portrait_admin_media,
+    api_portrait_entretien,
+    api_portrait_lieu,
+    api_portrait_media,
+    api_portrait_photo,
+    api_portrait_reponse,
+    api_portrait_terminer,
+    portrait_page,
+)
 from profiles.accueil_alma import accueil_alma_page, api_accueil_alma_etape, telecharger_voute_zip
 from territories.revue_site import (
     api_revue_commentaire_detail,
@@ -752,6 +763,24 @@ urlpatterns = [
     path("api/alma/accueil/statut/", api_alma_statut, name="api_alma_statut"),
     path("api/alma/accueil/", api_alma_accueil, name="api_alma_accueil"),
     path("api/alma/lead/", api_alma_lead, name="api_alma_lead"),
+    # Portrait par entrevue différée (page privée ?k=... + relais souverain → atelier.neovillage.org)
+    path("portrait/", portrait_page, name="portrait_page"),
+    path("api/portrait/entretien", api_portrait_entretien, name="api_portrait_entretien"),
+    path("api/portrait/entretien/", api_portrait_entretien),
+    path("api/portrait/media", api_portrait_media, name="api_portrait_media"),
+    path("api/portrait/media/", api_portrait_media),
+    path("api/portrait/reponse", api_portrait_reponse, name="api_portrait_reponse"),
+    path("api/portrait/reponse/", api_portrait_reponse),
+    path("api/portrait/photo", api_portrait_photo, name="api_portrait_photo"),
+    path("api/portrait/photo/", api_portrait_photo),
+    path("api/portrait/lieu", api_portrait_lieu, name="api_portrait_lieu"),
+    path("api/portrait/lieu/", api_portrait_lieu),
+    path("api/portrait/terminer", api_portrait_terminer, name="api_portrait_terminer"),
+    path("api/portrait/terminer/", api_portrait_terminer),
+    path("api/portrait/admin", api_portrait_admin, name="api_portrait_admin"),
+    path("api/portrait/admin/", api_portrait_admin),
+    path("api/portrait/admin/media", api_portrait_admin_media, name="api_portrait_admin_media"),
+    path("api/portrait/admin/media/", api_portrait_admin_media),
 ]
 
 if settings.DEBUG:

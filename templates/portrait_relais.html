@@ -1,0 +1,1259 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Ton portrait · Néovillage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Portrait par entrevue différée : un cahier d'entretien, papier et encre, pensé pour le téléphone.
+     Pièges de Brave sur iPhone (01/11/26) : aucune transition sur visibility, aucun geste tactile intercepté,
+     rien ne bouge sans que la personne touche quelque chose. */
+  :root {
+    color-scheme: light;
+    --papier: #f4ede1; --feuille: #fbf7f0; --feuille-2: #efe6d6; --trait: #ddd0bb; --trait-2: #c9b89c;
+    --encre: #231c15; --encre-2: #4a3f33; --doux: #75685a; --brique: #a8471f; --brique-2: #8e3a17; --sur-brique: #fff8f0;
+    --sauge: #4f6a4a; --sauge-pale: #e3ead9;
+    --display: "Fraunces", Georgia, serif;
+    --body: "Work Sans", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--papier); color: var(--encre); font-family: var(--body); font-size: 17px; line-height: 1.5;
+    padding-inline: 18px; padding-block: max(18px, env(safe-area-inset-top)) max(28px, env(safe-area-inset-bottom));
+  }
+  .page { max-width: 34rem; margin-inline: auto; display: flex; flex-direction: column; gap: 22px; }
+  :focus-visible { outline: 3px solid var(--brique); outline-offset: 2px; border-radius: 6px; }
+  [hidden] { display: none !important; }
+  #accVoix:empty, #qVoix:empty, #qRecue:empty, #qPlaceEnreg:empty, #qSous:empty, #ensuiteVoix:empty, #accAlmanak:empty, #finAlmanak:empty { display: none; }
+  .cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* En-tête : la marque, discrète, comme un folio de magazine. */
+  .folio { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--trait); font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--doux); }
+  .folio b { font-weight: 700; color: var(--encre); letter-spacing: .2em; }
+
+  .kicker { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--brique); }
+  h1, h2 { font-family: var(--display); font-weight: 400; margin: 0; color: var(--encre); text-wrap: balance; }
+  h1 { font-size: clamp(2.2rem, 1.6rem + 3vw, 3rem); line-height: 1.04; letter-spacing: -.01em; }
+  h1 em, h2 em { font-style: italic; color: var(--brique); }
+  h2 { font-size: clamp(1.6rem, 1.3rem + 1.6vw, 2.05rem); line-height: 1.12; }
+  .chapeau { margin: 12px 0 0; font-size: 18px; line-height: 1.55; color: var(--encre-2); white-space: pre-line; }
+  .petit { font-size: 14px; color: var(--doux); line-height: 1.45; margin: 0; }
+
+  .carte { background: var(--feuille); border: 1px solid var(--trait); border-radius: 18px; padding: 18px; }
+  .btn { all: unset; box-sizing: border-box; cursor: pointer; min-height: 52px; padding: 0 22px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-size: 17px; background: var(--brique); color: var(--sur-brique); text-align: center; }
+  .btn:active { background: var(--brique-2); }
+  .btn.plein { width: 100%; }
+  .btn.ghost { background: transparent; color: var(--encre); border: 1.5px solid var(--trait-2); font-weight: 500; }
+  .btn[aria-disabled="true"], .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .lien { all: unset; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 15px; color: var(--brique); }
+  .rangee { display: flex; flex-wrap: wrap; gap: 10px; }
+  .rangee .btn { flex: 1 1 auto; }
+
+  /* Le mot de Yonathan : un lecteur simple, natif (le plus fiable sur iPhone). */
+  .voix { display: flex; flex-direction: column; gap: 10px; background: var(--feuille-2); border: 1px solid var(--trait); border-radius: 18px; padding: 16px; }
+  .voix .qui { display: flex; align-items: center; gap: 12px; }
+  .voix .rond { width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--encre); color: var(--feuille); display: grid; place-items: center; font-family: var(--display); font-size: 18px; }
+  .voix b { display: block; font-size: 15px; }
+  .voix small { display: block; font-size: 13px; color: var(--doux); }
+  .voix audio { width: 100%; }
+  .voix video { width: 100%; max-height: 62vh; border-radius: 12px; background: #000; }
+
+  /* Comment ça marche : trois pas, pas plus. */
+  .pas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; counter-reset: pas; }
+  .pas li { display: flex; gap: 12px; align-items: flex-start; counter-increment: pas; font-size: 16px; }
+  .pas li::before { content: counter(pas); flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--encre); display: grid; place-items: center; font-family: var(--display); font-size: 15px; line-height: 1; margin-top: 1px; }
+
+  .avance { display: flex; flex-direction: column; gap: 8px; }
+  .avance .ligne { display: flex; justify-content: space-between; font-size: 14px; color: var(--doux); }
+  .avance .ligne b { color: var(--encre); font-weight: 600; }
+  .barre { height: 6px; border-radius: 99px; background: var(--feuille-2); overflow: hidden; border: 1px solid var(--trait); }
+  .barre span { display: block; height: 100%; width: 0; background: var(--sauge); }
+
+  /* Le sommaire : une carte par question. */
+  .sommaire { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--trait); }
+  .sommaire li { border-bottom: 1px solid var(--trait); }
+  .sommaire button { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; grid-template-columns: 34px 1fr auto; align-items: start; gap: 12px; padding: 16px 2px; }
+  .sommaire .num { font-family: var(--display); font-size: 22px; line-height: 1.1; color: var(--doux); }
+  .sommaire .t { font-family: var(--display); font-size: 20px; line-height: 1.2; }
+  .sommaire .s { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 4px; font-size: 14px; color: var(--doux); line-height: 1.4; }
+  .puce { white-space: nowrap; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 99px; margin-top: 2px; border: 1px solid var(--trait-2); color: var(--doux); }
+  .puce.ok { background: var(--sauge-pale); border-color: transparent; color: var(--sauge); }
+  .puce.neuf { background: var(--brique); border-color: transparent; color: var(--sur-brique); }
+
+  /* Une question. */
+  .retour { align-self: flex-start; }
+  .question-texte { font-family: var(--display); font-size: clamp(1.25rem, 1.1rem + .8vw, 1.5rem); line-height: 1.38; margin: 12px 0 0; color: var(--encre); }
+  .recue { display: flex; flex-direction: column; gap: 10px; background: var(--sauge-pale); border-radius: 16px; padding: 14px 16px; color: #2f432c; }
+  .recue .tete { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .recue .tete svg { width: 22px; height: 22px; flex: none; }
+  .recue blockquote { margin: 0; padding-left: 12px; border-left: 2px solid rgba(79,106,74,.4); font-size: 15px; white-space: pre-line; color: #3c5338; }
+  .sous { display: flex; flex-direction: column; gap: 12px; border-left: 3px solid var(--brique); padding: 4px 0 4px 16px; }
+  .sous .de { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--brique); }
+  .sous p { margin: 0; font-family: var(--display); font-size: 19px; line-height: 1.38; }
+  .navq { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid var(--trait); padding-top: 14px; }
+
+  /* L'enregistreur : trois façons de répondre. */
+  .enreg { display: flex; flex-direction: column; gap: 16px; }
+  .enreg .pour { margin: 0; font-size: 14px; color: var(--doux); }
+  .enreg .pour b { color: var(--encre); font-weight: 600; }
+  .choix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 5px; border-radius: 16px; background: var(--feuille-2); border: 1px solid var(--trait); }
+  .choix button { all: unset; box-sizing: border-box; cursor: pointer; min-height: 56px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 14px; font-weight: 600; color: var(--encre-2); }
+  .choix button svg { width: 21px; height: 21px; }
+  .choix button[aria-selected="true"] { background: var(--feuille); color: var(--brique); box-shadow: 0 1px 0 var(--trait-2), 0 2px 8px rgba(60,40,20,.08); }
+  .aide { margin: 0; font-size: 15px; color: var(--encre-2); }
+  .geste { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 8px 0 4px; }
+  .rec { all: unset; cursor: pointer; width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; background: var(--brique); color: var(--sur-brique); box-shadow: 0 0 0 9px rgba(168,71,31,.12), 0 10px 26px rgba(168,71,31,.28); }
+  .rec:active { background: var(--brique-2); }
+  .rec:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+  .rec svg { width: 46px; height: 46px; }
+  .geste .lbl { font-weight: 600; font-size: 17px; }
+  .geste .sousl { font-size: 13px; color: var(--doux); text-align: center; max-width: 22rem; }
+  .studio { display: flex; flex-direction: column; align-items: center; gap: 14px; background: var(--feuille); border: 1px solid var(--trait); border-radius: 18px; padding: 18px; }
+  .direct { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+  .direct::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #d8352a; animation: clignote 1s steps(2) infinite; }
+  @keyframes clignote { 50% { opacity: .2; } }
+  .chrono { font-family: var(--display); font-size: 42px; font-variant-numeric: tabular-nums; line-height: 1; }
+  .niveau { width: 100%; height: 8px; border-radius: 99px; background: var(--feuille-2); overflow: hidden; }
+  .niveau span { display: block; height: 100%; width: 0; background: var(--sauge); }
+  .studio audio { width: 100%; }
+  .stop { all: unset; cursor: pointer; width: 80px; height: 80px; border-radius: 50%; display: grid; place-items: center; border: 4px solid var(--encre); }
+  .stop span { width: 30px; height: 30px; border-radius: 6px; background: #d8352a; }
+  .zone { width: 100%; min-height: 220px; resize: vertical; font: inherit; font-size: 17px; line-height: 1.55; color: var(--encre); background: var(--feuille); border: 1px solid var(--trait-2); border-radius: 16px; padding: 14px 16px; }
+  .zone::placeholder { color: #9b8d7c; }
+  .compteur { margin: -8px 4px 0; font-size: 13px; color: var(--doux); text-align: right; font-variant-numeric: tabular-nums; }
+  .etat { display: flex; flex-direction: column; gap: 12px; }
+  .etat .grand { margin: 0; font-family: var(--display); font-size: 24px; line-height: 1.2; }
+  .etat p { margin: 0; }
+  .progres { height: 6px; border-radius: 99px; background: var(--feuille-2); overflow: hidden; }
+  .progres span { display: block; height: 100%; width: 0; background: var(--brique); }
+
+  /* Plein écran caméra (vidéo), puis revoir. */
+  .plateau, .revoir { position: fixed; inset: 0; z-index: 10; background: #000; color: #fff; display: flex; flex-direction: column; }
+  .plateau video { flex: 1; min-height: 0; width: 100%; object-fit: cover; transform: scaleX(-1); }
+  .haut { position: absolute; top: 0; left: 0; right: 0; padding: max(14px, env(safe-area-inset-top)) 16px 30px; display: flex; flex-direction: column; gap: 8px; background: linear-gradient(rgba(0,0,0,.7), transparent); }
+  .haut .l1 { display: flex; justify-content: space-between; align-items: center; font-variant-numeric: tabular-nums; }
+  .haut .lien { color: #fff; min-height: 36px; }
+  .haut .q { font-family: var(--display); font-size: 18px; line-height: 1.28; text-shadow: 0 1px 6px rgba(0,0,0,.8); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .bas { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 16px max(24px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 8px; background: linear-gradient(transparent, rgba(0,0,0,.65)); }
+  .bas .stop { border-color: #fff; }
+  .bas .stop.go span { width: 56px; height: 56px; border-radius: 50%; }
+  .bas small { font-size: 14px; color: #eee; }
+  .jauge { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--brique); width: 0; }
+  .decompte { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font-family: var(--display); font-size: 120px; text-shadow: 0 2px 24px rgba(0,0,0,.7); }
+  .revoir .haut { position: static; background: none; }
+  .revoir video { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+  .revoir .actions { padding: 16px 16px max(24px, env(safe-area-inset-bottom)); display: flex; gap: 10px; }
+  .revoir .actions .btn { flex: 1; }
+  .revoir .btn.ghost { color: #fff; border-color: rgba(255,255,255,.5); }
+
+  /* Les photos. */
+  .photos { display: flex; flex-direction: column; gap: 14px; }
+  .place { display: grid; grid-template-columns: 92px 1fr; gap: 14px; align-items: start; background: var(--feuille); border: 1px solid var(--trait); border-radius: 16px; padding: 12px; }
+  .place .vign { position: relative; width: 92px; height: 92px; border-radius: 12px; overflow: hidden; background: var(--feuille-2); border: 1.5px dashed var(--trait-2); display: grid; place-items: center; color: var(--doux); }
+  .place.profil .vign { border-radius: 50%; }
+  .place .vign img { width: 100%; height: 100%; object-fit: cover; }
+  .place .vign svg { width: 28px; height: 28px; }
+  .place .vign input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .place .droite { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .place b { font-size: 15px; }
+  .place .champ { width: 100%; min-height: 44px; font: inherit; font-size: 15px; color: var(--encre); background: var(--papier); border: 1px solid var(--trait); border-radius: 10px; padding: 8px 10px; }
+  .place .champ::placeholder { color: #9b8d7c; }
+  .place .note { font-size: 13px; color: var(--doux); }
+  .place .note.ok { color: var(--sauge); font-weight: 600; }
+  .choisir { position: relative; overflow: hidden; }
+  .choisir input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+  .bandeau { background: #fff4d6; border: 1px solid #e8cf87; border-radius: 14px; padding: 12px 14px; font-size: 15px; color: #5a4510; }
+  .signature { font-family: var(--display); font-style: italic; font-size: 18px; color: var(--encre-2); margin: 0; }
+  .pied { text-align: center; font-size: 12px; color: var(--doux); letter-spacing: .06em; padding-top: 8px; }
+
+  /* La perche (17/11/26) : la lettre de celui qui tend la main, comme la page d'un album de finissants. */
+  #accPerche:empty, #qSceau:empty { display: none; }
+  .lettre { position: relative; background: var(--feuille); border: 1px solid var(--trait); border-radius: 4px 18px 18px 4px; padding: 20px 18px 18px 22px; box-shadow: inset 4px 0 0 var(--brique); display: flex; flex-direction: column; gap: 12px; }
+  .lettre .de { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--brique); }
+  .lettre .mot { margin: 0; font-family: var(--display); font-size: 19px; line-height: 1.5; color: var(--encre); white-space: pre-line; }
+  .lettre .sig { margin: 0; font-family: var(--display); font-style: italic; color: var(--encre-2); text-align: right; }
+  .lettre audio, .lettre video { width: 100%; }
+  .lien-etat { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--trait-2); color: var(--encre-2); background: var(--papier); }
+  .lien-etat.noue { background: var(--sauge-pale); border-color: transparent; color: var(--sauge); }
+
+  /* Les sceaux : un mot d'un proche, scellé dans une question. */
+  .cire { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-size: 20px; color: #fbe9dc;
+          background: radial-gradient(circle at 35% 30%, #c8643a, var(--brique) 55%, #7a2f12); box-shadow: 0 2px 6px rgba(122,47,18,.35), inset 0 -2px 4px rgba(0,0,0,.2); }
+  .cire.petite { width: 22px; height: 22px; font-size: 11px; }
+  .cire.brisee { background: radial-gradient(circle at 35% 30%, #d9cbb5, #b9a888 60%, #9a8a6c); color: var(--feuille); box-shadow: none; }
+  .scelle { display: flex; gap: 14px; align-items: center; background: var(--feuille-2); border: 1.5px dashed var(--trait-2); border-radius: 16px; padding: 14px 16px; }
+  .scelle b { display: block; font-size: 16px; }
+  .scelle span { display: block; font-size: 14px; color: var(--doux); }
+  .ouvert-tete { display: flex; gap: 12px; align-items: center; }
+
+  /* Le chemin : une marche par question ; un sceau là où un mot attend. */
+  .jalons { display: flex; gap: 5px; align-items: center; }
+  .jalons .j { flex: 1; height: 8px; border-radius: 99px; background: var(--feuille-2); border: 1px solid var(--trait); position: relative; }
+  .jalons .j.fait { background: var(--sauge); border-color: var(--sauge); }
+  .jalons .j .cire { position: absolute; right: -4px; top: 50%; transform: translateY(-50%); }
+
+  /* La main tendue : la dernière page. */
+  .etape { display: flex; flex-direction: column; gap: 12px; }
+  .etape h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 22px; }
+  .case { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; }
+  .case input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--brique); flex: none; }
+  .album { display: flex; flex-direction: column; gap: 16px; }
+  .polaroids { display: flex; justify-content: center; gap: 10px; padding: 6px 2px 10px; }
+  .polaroid { margin: 0; flex: 1 1 0; max-width: 170px; background: #fffdf8; padding: 7px 7px 9px; box-shadow: 0 2px 8px rgba(40,30,20,.18); transform: rotate(-2.5deg); display: flex; flex-direction: column; gap: 6px; }
+  .polaroid:nth-child(2) { transform: rotate(1.8deg) translateY(4px); }
+  .polaroid:nth-child(3) { transform: rotate(-1deg); }
+  .polaroid img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: var(--trait); }
+  .polaroid figcaption { font-family: var(--display); font-style: italic; font-size: 13px; line-height: 1.25; color: var(--encre-2); text-align: center; }
+
+  @media (prefers-reduced-motion: reduce) { .direct::before { animation: none; } }
+</style>
+</head>
+<body>
+<main class="page" id="page">
+  <div class="folio"><span><b>Néovillage</b> · Portraits</span><span id="folioDroite"></span></div>
+
+  <!-- Chargement et lien invalide -->
+  <section id="vChargement"><p class="petit">Un instant, on ouvre ta page…</p></section>
+  <section id="vErreur" hidden>
+    <p class="kicker">Oups</p>
+    <h2>Ce lien ne mène à aucun portrait.</h2>
+    <p class="chapeau" id="erreurTxt">Vérifie que tu as copié l'adresse au complet, ou écris à Yonathan : il te renverra ton lien.</p>
+  </section>
+
+  <div class="bandeau" id="bandeauApp" hidden>Tu as ouvert le lien dans Messenger (ou une autre appli). Pour filmer ou enregistrer ta voix, ouvre-le plutôt dans Safari ou Chrome : touche les trois points <b>⋯</b>, puis « Ouvrir dans le navigateur ».</div>
+  <div class="bandeau" id="bandeauFerme" hidden>Ton portrait est en rédaction : les réponses sont closes. Merci du fond du cœur ! Yonathan t'enverra le texte à relire avant toute publication.</div>
+
+  <!-- Accueil -->
+  <section id="vAccueil" hidden>
+    <div style="display:flex;flex-direction:column;gap:22px">
+      <header>
+        <p class="kicker" id="accKicker">Ton portrait</p>
+        <h1 id="accTitre"></h1>
+        <p class="chapeau" id="accTexte"></p>
+      </header>
+      <div id="accVoix"></div>
+      <div id="accPerche" style="display:flex;flex-direction:column;gap:12px"></div>
+      <section class="carte" aria-labelledby="commentTitre">
+        <h3 class="kicker" id="commentTitre" style="color:var(--encre)">Comment ça marche</h3>
+        <ol class="pas">
+          <li>Choisis une question, dans l'ordre que tu veux.</li>
+          <li>Réponds en vidéo, en vocal ou par écrit. Une ou deux minutes suffisent.</li>
+          <li>Ajoute ta photo de profil et quelques photos qui racontent ton village.</li>
+        </ol>
+        <p class="petit" id="commentSceaux" style="margin-top:14px" hidden></p>
+        <p class="petit" style="margin-top:14px">Tu peux revenir sur cette page autant que tu veux : elle garde ta place. Rien n'est publié avant que tu aies relu ton portrait.</p>
+      </section>
+      <div class="avance" id="avance">
+        <div class="ligne"><span><b id="avanceN">0</b> réponse<span id="avancePl">s</span> sur <span id="avanceTot">0</span></span><span id="avancePhotos"></span></div>
+        <div class="barre"><span id="avanceBarre"></span></div>
+        <div class="jalons" id="jalons" hidden aria-hidden="true"></div>
+      </div>
+      <button class="btn plein" type="button" id="continuer"></button>
+      <section aria-labelledby="sommaireTitre">
+        <h3 class="kicker" id="sommaireTitre" style="color:var(--encre)">Les questions</h3>
+        <ol class="sommaire" id="sommaire"></ol>
+      </section>
+      <section class="carte" id="ensuite" aria-labelledby="ensuiteTitre">
+        <h3 class="kicker" id="ensuiteTitre" style="color:var(--encre)">Et ensuite ?</h3>
+        <p style="margin:0;white-space:pre-line" id="ensuiteTxt"></p>
+        <div id="ensuiteVoix" style="margin-top:12px"></div>
+      </section>
+      <div id="accAlmanak"></div>
+      <p class="signature" id="signature"></p>
+    </div>
+  </section>
+
+  <!-- Une question -->
+  <section id="vQuestion" hidden>
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <button class="lien retour" type="button" data-aller="accueil">← Toutes les questions</button>
+      <header>
+        <p class="kicker" id="qKicker"></p>
+        <h2 id="qTitre"></h2>
+        <p class="question-texte" id="qTexte"></p>
+      </header>
+      <div id="qVoix"></div>
+      <div id="qRecue"></div>
+      <div id="qSceau"></div>
+      <div id="qPlaceEnreg"></div>
+      <div id="qSous" style="display:flex;flex-direction:column;gap:20px"></div>
+      <nav class="navq" aria-label="Autres questions">
+        <button class="lien" type="button" id="qPrec">← Précédente</button>
+        <button class="lien" type="button" id="qSuiv">Suivante →</button>
+      </nav>
+    </div>
+  </section>
+
+  <!-- Les photos -->
+  <section id="vPhotos" hidden>
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <button class="lien retour" type="button" data-aller="accueil">← Toutes les questions</button>
+      <header>
+        <p class="kicker">Tes photos</p>
+        <h2>Ton visage, et ton village en <em>images</em></h2>
+        <p class="chapeau" id="photosAide"></p>
+      </header>
+      <div class="photos" id="photos"></div>
+      <p class="petit">Si des gens sont sur une photo, assure-toi qu'ils sont d'accord pour qu'elle paraisse. Les photos sont réduites sur ton téléphone avant l'envoi.</p>
+      <div class="etat" id="photosEtat" role="status" hidden></div>
+      <button class="btn plein" type="button" id="photosEnvoyer" aria-disabled="true">Envoyer mes photos</button>
+      <button class="btn ghost plein" type="button" id="photosVersFin" hidden>La main tendue →</button>
+    </div>
+  </section>
+
+  <!-- La main tendue : le village, un mot en retour, sa perche à soi, puis tous les mots s'ouvrent. -->
+  <section id="vFin" hidden>
+    <div style="display:flex;flex-direction:column;gap:26px">
+      <button class="lien retour" type="button" data-aller="accueil">← Toutes les questions</button>
+      <header>
+        <p class="kicker">Dernière étape</p>
+        <h2>La <em>main tendue</em></h2>
+        <p class="chapeau" id="finChapeau"></p>
+      </header>
+      <section class="carte etape" aria-labelledby="lieuTitre">
+        <h3 id="lieuTitre">Ton village</h3>
+        <label class="cache" for="lieuVillage">Ton village</label>
+        <input class="zone" style="min-height:52px" id="lieuVillage" type="text" maxlength="120" autocomplete="address-level2">
+        <label class="case"><input type="checkbox" id="lieuCarte"> <span>J'accepte que mon village paraisse sur la carte du réseau de confiance (le village seulement, jamais mon adresse).</span></label>
+        <button class="btn" type="button" id="lieuEnvoyer">Enregistrer mon village</button>
+        <p class="petit" id="lieuEtat" role="status"></p>
+      </section>
+      <section class="carte etape" id="finReciprocite" aria-labelledby="recTitre">
+        <h3 id="recTitre">Un mot en retour</h3>
+        <p style="margin:0" id="recTexte"></p>
+        <div id="recPlace"></div>
+      </section>
+      <section class="carte etape" id="finPerche" aria-labelledby="percheTitre">
+        <h3 id="percheTitre">Ta perche à toi</h3>
+        <p style="margin:0" id="percheTexte"></p>
+        <div id="perchePlace"></div>
+      </section>
+      <section class="etape" aria-labelledby="albumTitre">
+        <h3 id="albumTitre">Ce que ton réseau dit de toi</h3>
+        <p class="petit" id="albumAide"></p>
+        <button class="btn plein" type="button" id="terminer">Terminer et ouvrir tous mes mots</button>
+        <div class="album" id="album"></div>
+      </section>
+      <div id="finAlmanak"></div>
+    </div>
+  </section>
+
+  <p class="pied">Page privée · ne la partage pas</p>
+</main>
+
+<!-- L'enregistreur : un seul, qu'on déplace sous la question ou la sous-question choisie. -->
+<template id="tplEnreg">
+  <section class="enreg" aria-label="Ta réponse">
+    <p class="pour" data-r="pour" hidden></p>
+    <div class="choix" role="tablist" aria-label="Comment veux-tu répondre ?">
+      <button type="button" role="tab" data-mode="video" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"></rect><path d="M16 10.5l5-3v9l-5-3"></path></svg>Vidéo</button>
+      <button type="button" role="tab" data-mode="vocal" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"></path></svg>Vocal</button>
+      <button type="button" role="tab" data-mode="ecrit" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg>Écrit</button>
+    </div>
+    <p class="aide" data-r="aide"></p>
+
+    <div data-r="video">
+      <div class="geste">
+        <button class="rec" type="button" data-r="recVideo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"></rect><path d="M16 10.5l5-3v9l-5-3"></path></svg><span class="cache">Répondre en vidéo</span></button>
+        <span class="lbl">Répondre en vidéo</span>
+        <span class="sousl">La première fois, ton téléphone demande la permission pour la caméra et le micro.</span>
+      </div>
+    </div>
+
+    <div data-r="vocal" hidden>
+      <div class="geste" data-r="vocalGeste">
+        <button class="rec" type="button" data-r="recVocal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"></path></svg><span class="cache">Répondre en vocal</span></button>
+        <span class="lbl">Répondre en vocal</span>
+        <span class="sousl">La première fois, ton téléphone demande la permission pour le micro.</span>
+      </div>
+      <div class="studio" data-r="vocalStudio" hidden>
+        <span class="direct">Enregistrement</span>
+        <span class="chrono" data-r="vocalChrono">0:00</span>
+        <div class="niveau" aria-hidden="true"><span data-r="vocalNiveau"></span></div>
+        <button class="stop" type="button" data-r="vocalStop" aria-label="Arrêter l'enregistrement"><span></span></button>
+        <small class="petit" data-r="vocalMax"></small>
+      </div>
+      <div class="studio" data-r="vocalRevoir" hidden>
+        <span class="lbl">Ton vocal <span data-r="vocalDuree"></span></span>
+        <audio data-r="vocalLecture" controls playsinline></audio>
+        <div class="rangee" style="width:100%">
+          <button class="btn ghost" type="button" data-r="vocalRecommencer">Recommencer</button>
+          <button class="btn" type="button" data-r="vocalEnvoyer">Envoyer</button>
+        </div>
+      </div>
+    </div>
+
+    <div data-r="ecrit" hidden style="display:flex;flex-direction:column;gap:14px">
+      <label class="cache" data-r="texteLbl">Ta réponse</label>
+      <textarea class="zone" data-r="texte" placeholder="Écris comme tu parlerais à une voisine, sans te presser…"></textarea>
+      <p class="compteur" data-r="compteur" aria-live="polite"></p>
+      <button class="btn plein" type="button" data-r="ecritEnvoyer" aria-disabled="true">Envoyer ma réponse</button>
+    </div>
+
+    <div class="etat carte" data-r="etat" role="status" hidden></div>
+  </section>
+</template>
+
+<div class="plateau" id="plateau" hidden>
+  <video id="miroir" autoplay muted playsinline></video>
+  <div class="haut">
+    <div class="l1"><span class="direct" id="direct" hidden>Enregistrement</span><button class="lien" type="button" id="annuler">Annuler</button><span id="chronoV"></span></div>
+    <div class="q" id="qPlateau"></div>
+  </div>
+  <div class="decompte" id="decompte" aria-live="assertive" hidden></div>
+  <div class="bas">
+    <button class="stop go" id="stop" type="button" aria-label="Commencer l'enregistrement"><span></span></button>
+    <small id="stopTxt">Prête ? Touche pour commencer</small>
+  </div>
+  <div class="jauge" id="jauge"></div>
+</div>
+
+<div class="revoir" id="revoir" hidden>
+  <div class="haut"><div class="l1"><span>Ta vidéo</span><span id="dureeRevoir"></span></div></div>
+  <video id="lecture" controls playsinline></video>
+  <div class="actions">
+    <button class="btn ghost" type="button" id="recommencer">Recommencer</button>
+    <button class="btn" type="button" id="envoyerVideo">Envoyer</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var API = "/api/portrait/";
+  var MAX_VIDEO_S = 180;                 // 3 minutes de vidéo (hébergement souverain OVH, jusqu'à 24 Mo)
+  var MAX_VOCAL_S = 300;                 // 5 minutes de vocal
+  var MAX_TEXTE = 4000;
+  var MAX_OCTETS = 24 * 1024 * 1024;
+  var PHOTO_PX = 1600;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var K = "";
+  try { K = (new URLSearchParams(location.search).get("k") || "").replace(/[^A-Za-z0-9_-]/g, ""); } catch (e) {}
+  var D = null;                         // { entretien, ferme, recus }
+  var E = null;                         // l'entretien
+  var vue = "chargement", qIndex = 0, cible = "";
+
+  function lire(k) { try { return JSON.parse(localStorage.getItem("portrait-" + K + "-" + k) || "null"); } catch (e) { return null; } }
+  function ecrire(k, v) { try { localStorage.setItem("portrait-" + K + "-" + k, JSON.stringify(v)); } catch (e) {} }
+  function el(tag, cls, txt) { var n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
+  function mmss(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
+  var MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juill.", "août", "sept.", "oct.", "nov.", "déc."];
+  function quandLisible(q) {
+    var m = /^(\d{4})-(\d\d)-(\d\d) (\d\d)h(\d\d)/.exec(q || "");
+    return m ? (+m[3]) + " " + MOIS[+m[2] - 1] + ", " + (+m[4]) + " h " + m[5] : "";
+  }
+  var FORMES = { video: "en vidéo", vocal: "en vocal", ecrit: "par écrit", photo: "" };
+  function derniere(c) { var r = D && D.recus[c]; return r && r.versions && r.versions.length ? r.versions[r.versions.length - 1] : null; }
+
+  // Messenger, Facebook et Instagram ouvrent les liens dans un navigateur qui ne filme pas (bilan Vox Pop, 13/10/26).
+  if (/FBAN|FBAV|FB_IAB|Instagram|Messenger/i.test(navigator.userAgent || "")) $("bandeauApp").hidden = false;
+
+  /* ---------- Chargement ---------- */
+  function charger() {
+    if (K.length < 20) return erreur();
+    fetch(API + "entretien?k=" + encodeURIComponent(K), { cache: "no-store" })
+      .then(function (r) { if (r.status === 404) throw "404"; if (!r.ok) throw "reseau"; return r.json(); })
+      .then(function (d) {
+        D = d; E = d.entretien;
+        document.title = "Ton portrait, " + (E.prenom || E.personne) + " · Néovillage";
+        $("folioDroite").textContent = E.village || "";
+        $("bandeauFerme").hidden = !D.ferme;
+        lireAdresse();
+      })
+      .catch(function (e) { erreur(e === "404" ? null : "La page n'a pas pu s'ouvrir. Vérifie ta connexion, puis recharge-la."); });
+  }
+  function erreur(txt) {
+    montrer("erreur");
+    if (txt) { $("vErreur").querySelector("h2").textContent = "Ça n'a pas fonctionné."; $("erreurTxt").textContent = txt; }
+  }
+
+  /* ---------- Navigation : #q3, #photos, ou l'accueil ---------- */
+  function montrer(v) {
+    vue = v;
+    ["chargement", "erreur", "accueil", "question", "photos", "fin"].forEach(function (x) {
+      $("v" + x.charAt(0).toUpperCase() + x.slice(1)).hidden = x !== v;
+    });
+    window.scrollTo(0, 0);
+  }
+  function lireAdresse() {
+    var h = (location.hash || "").slice(1);
+    var m = /^q(\d{1,2})$/.exec(h);
+    if (m && E.questions[+m[1] - 1]) { ouvrirQuestion(+m[1] - 1); return; }
+    if (h === "photos" && E.photos.max >= 0) { ouvrirPhotos(); return; }
+    if (h === "fin" && E.main_tendue) { ouvrirFin(); return; }
+    ouvrirAccueil();
+  }
+  // Recharge l'état (après une réponse : un sceau a pu se briser).
+  function rafraichir() {
+    return fetch(API + "entretien?k=" + encodeURIComponent(K), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw r.status; return r.json(); })
+      .then(function (d) { D = d; E = d.entretien; return d; });
+  }
+
+  /* ---------- La perche et les sceaux ---------- */
+  function lettre(de, titreDe, texte, mediaId, genre, signe) {
+    var box = el("article", "lettre");
+    box.appendChild(el("p", "de", titreDe));
+    if (texte) box.appendChild(el("p", "mot", texte));
+    if (genre) {
+      var m = document.createElement(genre === "video" ? "video" : "audio");
+      m.controls = true; m.preload = "metadata"; m.setAttribute("playsinline", "");
+      m.src = API + "media?k=" + encodeURIComponent(K) + "&id=" + encodeURIComponent(mediaId);
+      box.appendChild(m);
+    }
+    if (signe) box.appendChild(el("p", "sig", "— " + de));
+    return box;
+  }
+  function cire(de, cls) { var c = el("span", "cire" + (cls ? " " + cls : ""), (de || "?").charAt(0)); c.setAttribute("aria-hidden", "true"); return c; }
+  function sceaux() { return E.questions.filter(function (q) { return q.sceau; }); }
+  function sceauFerme(q) { return q.sceau && !q.sceau.ouvert; }
+  function boiteSceau(q, i) {
+    if (!q.sceau) return null;
+    if (!q.sceau.ouvert) {
+      var b = el("div", "scelle");
+      b.appendChild(cire(q.sceau.de));
+      var t = el("div");
+      t.appendChild(el("b", null, "Un mot de " + q.sceau.de + " t'attend ici."));
+      t.appendChild(el("span", null, "Le sceau se brise quand tu auras répondu à cette question."));
+      b.appendChild(t);
+      return b;
+    }
+    return lettre(q.sceau.de, q.sceau.de + " a écrit sur toi", q.sceau.texte, "sceau-" + q.id, q.sceau.media, true);
+  }
+  window.addEventListener("hashchange", function () { if (D) { arreterTout(); lireAdresse(); } });
+  function aller(h) { if (location.hash === "#" + h || (!h && !location.hash)) lireAdresse(); else location.hash = h; }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-aller]");
+    if (b) aller(b.getAttribute("data-aller") === "accueil" ? "" : b.getAttribute("data-aller"));
+  });
+
+  /* ---------- Le mot de Yonathan (lecteur natif) ---------- */
+  function voix(id, genre, titre, sous) {
+    var box = el("div", "voix");
+    var qui = el("div", "qui");
+    var rond = el("span", "rond", (E.signature || "Y").charAt(0));
+    rond.setAttribute("aria-hidden", "true");
+    var t = el("div"); t.appendChild(el("b", null, titre)); if (sous) t.appendChild(el("small", null, sous));
+    qui.appendChild(rond); qui.appendChild(t); box.appendChild(qui);
+    var m = document.createElement(genre === "video" ? "video" : "audio");
+    m.controls = true; m.preload = "metadata"; m.setAttribute("playsinline", "");
+    m.src = API + "media?k=" + encodeURIComponent(K) + "&id=" + encodeURIComponent(id);
+    box.appendChild(m);
+    return box;
+  }
+  function carteAlmanak() {
+    if (!E || !E.almanak || !E.almanak.texte) return null;
+    var box = el("section", "carte etape");
+    box.appendChild(el("p", "kicker", "Almanak · Néovillage"));
+    box.appendChild(el("h3", null, E.almanak.titre || "Ton profil sur l'Almanak"));
+    var p = el("p", null, E.almanak.texte);
+    p.style.margin = "0";
+    p.style.whiteSpace = "pre-line";
+    box.appendChild(p);
+    if (E.almanak.url) {
+      var a = el("a", "btn ghost plein", E.almanak.bouton || "Découvrir l'Almanak →");
+      a.href = E.almanak.url;
+      a.target = "_blank";
+      a.rel = "noopener";
+      box.appendChild(a);
+    }
+    return box;
+  }
+  function couperLecteurs() { document.querySelectorAll(".voix audio, .voix video").forEach(function (m) { try { m.pause(); } catch (e) {} }); }
+
+  /* ---------- Accueil ---------- */
+  function nbRepondues() { return E.questions.filter(function (q) { return derniere(q.id); }).length; }
+  function nbPhotos() { var n = 0; if (derniere("photo-profil")) n++; for (var i = 1; i <= E.photos.max; i++) if (derniere("photo-" + i)) n++; return n; }
+  function sousEnAttente(q) { return (q.sous || []).filter(function (s) { return !derniere(s.id); }).length; }
+
+  function ouvrirAccueil() {
+    var prenom = E.prenom || E.personne;
+    $("accTitre").innerHTML = "";
+    $("accTitre").appendChild(document.createTextNode("Bonjour "));
+    $("accTitre").appendChild(el("em", null, prenom));
+    $("accTitre").appendChild(document.createTextNode(","));
+    $("accTexte").textContent = E.accueil.texte || "Merci d'avoir accepté ce portrait. Ici, tu réponds à ton rythme, là où tu es bien. Il n'y a pas de bonne ou de mauvaise réponse : on veut t'entendre, toi, avec tes mots.";
+    $("accVoix").innerHTML = "";
+    if (E.accueil.media) $("accVoix").appendChild(voix("intro", E.accueil.media, "Un mot de " + E.signature, "À écouter avant de commencer"));
+
+    // La perche : qui te tend la main, et ce qu'il voit en toi.
+    var ap = $("accPerche"); ap.innerHTML = "";
+    if (E.perche) {
+      var noue = D.lien && D.lien.etat === "poignée de main";
+      var etat = el("span", "lien-etat" + (noue ? " noue" : ""), noue ? "🤝 Poignée de main avec " + E.perche.de : "✋ " + E.perche.de + " te tend la main");
+      ap.appendChild(etat);
+      if (E.images && E.images.length) ap.appendChild(polaroids());
+      if (E.perche.contexte) ap.appendChild(el("p", "chapeau", E.perche.contexte));
+      if (E.perche.temoignage || E.perche.media) ap.appendChild(lettre(E.perche.de, "Ce que " + E.perche.de + " voit en toi", E.perche.temoignage, "perche", E.perche.media, true));
+    }
+    var ns = sceaux().length;
+    $("commentSceaux").hidden = !ns;
+    if (ns) {
+      var noms = sceaux().map(function (q) { return q.sceau.de; });
+      $("commentSceaux").textContent = (ns > 1 ? ns + " mots de gens qui te connaissent sont scellés" : "Un mot de " + noms[0] + " est scellé") + " dans tes questions. Chaque sceau se brise quand tu réponds ; à la fin, tout s'ouvre.";
+    }
+
+    var n = nbRepondues(), tot = E.questions.length;
+    $("avanceN").textContent = n; $("avancePl").textContent = n > 1 ? "s" : ""; $("avanceTot").textContent = tot;
+    $("avanceBarre").style.width = Math.round(100 * n / tot) + "%";
+    // Le chemin habité : une marche par question, un sceau là où un mot attend.
+    var jl = $("jalons"); jl.innerHTML = "";
+    jl.hidden = !ns; $("avanceBarre").parentNode.hidden = !!ns;
+    if (ns) E.questions.forEach(function (q) {
+      var j = el("span", "j" + (derniere(q.id) ? " fait" : ""));
+      if (q.sceau) j.appendChild(cire(q.sceau.de, "petite" + (q.sceau.ouvert ? " brisee" : "")));
+      jl.appendChild(j);
+    });
+    var np = nbPhotos();
+    $("avancePhotos").textContent = E.photos.max >= 0 ? np + " photo" + (np > 1 ? "s" : "") : "";
+
+    // Le geste principal : la prochaine chose à faire.
+    var neuve = E.questions.findIndex(function (q) { return sousEnAttente(q) > 0 && derniere(q.id); });
+    var libre = E.questions.findIndex(function (q) { return !derniere(q.id); });
+    var bouton = $("continuer");
+    if (D.ferme) { bouton.hidden = true; }
+    else if (neuve >= 0) { bouton.hidden = false; bouton.textContent = "Une nouvelle question t'attend (question " + (neuve + 1) + ")"; bouton.onclick = function () { aller("q" + (neuve + 1)); }; }
+    else if (libre >= 0) { bouton.hidden = false; bouton.textContent = n === 0 ? "Commencer par la question 1" : "Continuer : question " + (libre + 1); bouton.onclick = function () { aller("q" + (libre + 1)); }; }
+    else if (E.photos.max >= 0 && !derniere("photo-profil")) { bouton.hidden = false; bouton.textContent = "Ajouter tes photos"; bouton.onclick = function () { aller("photos"); }; }
+    else if (E.main_tendue && !derniere("fin")) { bouton.hidden = false; bouton.textContent = "Dernière étape : la main tendue"; bouton.onclick = function () { aller("fin"); }; }
+    else { bouton.hidden = true; }
+
+    var ol = $("sommaire"); ol.innerHTML = "";
+    E.questions.forEach(function (q, i) {
+      var li = el("li"), b = el("button");
+      b.type = "button";
+      b.appendChild(el("span", "num", String(i + 1)));
+      var mid = el("span"); mid.appendChild(el("span", "t", q.titre)); mid.appendChild(el("span", "s", q.texte));
+      b.appendChild(mid);
+      var att = sousEnAttente(q), r = derniere(q.id);
+      b.appendChild(el("span", "puce" + (att && r ? " neuf" : r ? " ok" : ""), att && r ? "Nouvelle question" : r ? "Reçue ✓" : sceauFerme(q) ? "🔒 Un mot de " + q.sceau.de : "À toi"));
+      b.addEventListener("click", function () { aller("q" + (i + 1)); });
+      li.appendChild(b); ol.appendChild(li);
+    });
+    if (E.photos.max >= 0) {
+      var li = el("li"), b = el("button"); b.type = "button";
+      b.appendChild(el("span", "num", "✦"));
+      var mid = el("span"); mid.appendChild(el("span", "t", "Tes photos")); mid.appendChild(el("span", "s", "Ta photo de profil, et jusqu'à " + E.photos.max + " photos qui racontent ton village."));
+      b.appendChild(mid);
+      b.appendChild(el("span", "puce" + (np ? " ok" : ""), np ? np + " reçue" + (np > 1 ? "s" : "") : "À toi"));
+      b.addEventListener("click", function () { aller("photos"); });
+      li.appendChild(b); ol.appendChild(li);
+    }
+    if (E.main_tendue) {
+      var li2 = el("li"), b2 = el("button"); b2.type = "button";
+      b2.appendChild(el("span", "num", "✋"));
+      var mid2 = el("span"); mid2.appendChild(el("span", "t", "La main tendue")); mid2.appendChild(el("span", "s", "Ton village, un mot en retour, ta perche à toi, puis tous tes mots s'ouvrent."));
+      b2.appendChild(mid2);
+      var fini = derniere("fin");
+      b2.appendChild(el("span", "puce" + (fini ? " ok" : ""), fini ? "Ouverte ✓" : "À la fin"));
+      b2.addEventListener("click", function () { aller("fin"); });
+      li2.appendChild(b2); ol.appendChild(li2);
+    }
+    $("ensuiteTxt").textContent = E.fin.texte || (E.signature + " lit et écoute chacune de tes réponses. Il pourra te poser une ou deux petites questions de plus : elles apparaîtront ici, sous la question concernée. Ensuite, il rédige ton portrait et te l'envoie. Rien n'est publié avant que tu l'aies relu et approuvé.");
+    $("ensuiteVoix").innerHTML = "";
+    if (E.fin && E.fin.media) $("ensuiteVoix").appendChild(voix("fin", E.fin.media, "Le mot de la fin de " + E.signature, null));
+    $("accAlmanak").innerHTML = "";
+    var cAlm = carteAlmanak();
+    if (cAlm) $("accAlmanak").appendChild(cAlm);
+    $("signature").textContent = "Merci, " + E.signature;
+    montrer("accueil");
+  }
+
+  /* ---------- Une question ---------- */
+  var enreg = null;   // l'enregistreur (un seul)
+
+  function ouvrirQuestion(i) {
+    qIndex = i;
+    var q = E.questions[i];
+    $("qKicker").textContent = "Question " + (i + 1) + " sur " + E.questions.length;
+    $("qTitre").textContent = q.titre;
+    $("qTexte").textContent = q.texte;
+    $("qVoix").innerHTML = "";
+    if (q.media) $("qVoix").appendChild(voix(q.id, q.media, E.signature + " te présente la question", null));
+
+    var r = derniere(q.id);
+    $("qRecue").innerHTML = "";
+    if (r) $("qRecue").appendChild(boiteRecue(r, function () { placerEnreg($("qPlaceEnreg"), q.id, q.texte, null); }));
+    $("qSceau").innerHTML = "";
+    var sc = boiteSceau(q, i); if (sc) $("qSceau").appendChild(sc);
+
+    $("qSous").innerHTML = "";
+    (q.sous || []).forEach(function (s) {
+      var box = el("div", "sous");
+      box.appendChild(el("span", "de", E.signature + " ajoute une question"));
+      box.appendChild(el("p", null, s.texte));
+      if (s.media) box.appendChild(voix(s.id, s.media, E.signature + " t'explique", null));
+      var place = el("div");
+      var rs = derniere(s.id);
+      if (rs) box.appendChild(boiteRecue(rs, function () { placerEnreg(place, s.id, s.texte, "sous-question"); }));
+      else if (!D.ferme) {
+        var b = el("button", "btn ghost", "Répondre à cette question"); b.type = "button";
+        b.addEventListener("click", function () { b.hidden = true; placerEnreg(place, s.id, s.texte, "sous-question"); });
+        box.appendChild(b);
+      }
+      box.appendChild(place);
+      $("qSous").appendChild(box);
+    });
+
+    // L'enregistreur s'ouvre de lui-même seulement si la question n'a pas encore de réponse.
+    $("qPlaceEnreg").innerHTML = "";
+    if (!r && !D.ferme) placerEnreg($("qPlaceEnreg"), q.id, q.texte, null);
+
+    $("qPrec").style.visibility = i > 0 ? "" : "hidden";
+    $("qSuiv").textContent = i < E.questions.length - 1 ? "Suivante →" : (E.photos.max >= 0 ? "Tes photos →" : "");
+    montrer("question");
+  }
+  $("qPrec").addEventListener("click", function () { if (qIndex > 0) aller("q" + qIndex); });
+  $("qSuiv").addEventListener("click", function () { aller(qIndex < E.questions.length - 1 ? "q" + (qIndex + 2) : "photos"); });
+
+  function boiteRecue(r, reprendre) {
+    var box = el("div", "recue");
+    var tete = el("div", "tete");
+    tete.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.8 2.8L16 9.8"></path></svg>';
+    tete.appendChild(el("span", null, "Réponse reçue " + FORMES[r.forme] + (r.duree_s ? " (" + mmss(r.duree_s) + ")" : "") + ", le " + quandLisible(r.quand)));
+    box.appendChild(tete);
+    if (r.apercu) box.appendChild(el("blockquote", null, r.apercu.length > 280 ? r.apercu.slice(0, 280) + "…" : r.apercu));
+    if (r.version > 1) box.appendChild(el("span", "petit", "Version " + r.version + " (les précédentes sont gardées)."));
+    if (!D.ferme) {
+      var b = el("button", "lien", "Reprendre ma réponse"); b.type = "button";
+      b.addEventListener("click", function () { b.hidden = true; reprendre(); });
+      box.appendChild(b);
+    }
+    return box;
+  }
+
+  /* ---------- L'enregistreur ---------- */
+  function construireEnreg() {
+    var n = $("tplEnreg").content.firstElementChild.cloneNode(true);
+    var R = {}; n.querySelectorAll("[data-r]").forEach(function (x) { R[x.getAttribute("data-r")] = x; });
+    R.racine = n;
+    R.tabs = Array.prototype.slice.call(n.querySelectorAll("[role=tab]"));
+    var id = "texte-" + Math.random().toString(36).slice(2, 7);
+    R.texte.id = id; R.texteLbl.setAttribute("for", id);
+    R.texte.maxLength = MAX_TEXTE;
+    R.vocalMax.textContent = "Touche pour arrêter (" + Math.round(MAX_VOCAL_S / 60) + " minutes au plus)";
+    R.tabs.forEach(function (t, i) {
+      t.addEventListener("click", function () { choisirMode(t.getAttribute("data-mode")); });
+      t.addEventListener("keydown", function (e) {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        e.preventDefault();
+        var j = (i + (e.key === "ArrowRight" ? 1 : 2)) % 3;
+        choisirMode(R.tabs[j].getAttribute("data-mode")); R.tabs[j].focus();
+      });
+    });
+    R.recVideo.addEventListener("click", ouvrirCamera);
+    R.recVocal.addEventListener("click", demarrerMicro);
+    R.vocalStop.addEventListener("click", arreterVocal);
+    R.vocalRecommencer.addEventListener("click", function () { viderVocal(); R.recVocal.focus(); });
+    R.vocalEnvoyer.addEventListener("click", function () { envoyer(vocal.blob, "vocal", vocal.duree, viderVocal); });
+    R.texte.addEventListener("input", function () { ecrire("brouillon-" + cible, R.texte.value); majEcrit(); });
+    R.ecritEnvoyer.addEventListener("click", function () {
+      if (R.ecritEnvoyer.getAttribute("aria-disabled") === "true") return;
+      envoyer(new Blob([texteNet()], { type: "text/plain;charset=utf-8" }), "ecrit", null, function () { R.texte.value = ""; ecrire("brouillon-" + cible, null); majEcrit(); });
+    });
+    return R;
+  }
+  var AIDES = {
+    video: "Jusqu'à " + mmss(MAX_VIDEO_S) + ". Mets-toi face à la lumière, prends une respiration et parle comme à une voisine. Tu revois ta vidéo avant de l'envoyer.",
+    vocal: "Jusqu'à " + Math.round(MAX_VOCAL_S / 60) + " minutes. Trouve un coin calme et raconte. Tu réécoutes ton vocal avant de l'envoyer.",
+    ecrit: "Quelques lignes ou quelques paragraphes, comme tu veux. Ton texte est gardé sur ce téléphone tant que tu ne l'as pas envoyé."
+  };
+  var mode = lire("mode") || "vocal";
+  var texteCible = "";
+
+  function placerEnreg(conteneur, c, texte, etiquette) {
+    if (!enreg) enreg = construireEnreg();
+    arreterTout();
+    cible = c; texteCible = texte;
+    enreg.pour.hidden = !etiquette;
+    if (etiquette) { enreg.pour.innerHTML = ""; enreg.pour.appendChild(document.createTextNode("Tu réponds à la ")); enreg.pour.appendChild(el("b", null, etiquette)); enreg.pour.appendChild(document.createTextNode(".")); }
+    enreg.texte.value = lire("brouillon-" + c) || "";
+    etat(null);
+    conteneur.appendChild(enreg.racine);
+    choisirMode(mode);
+  }
+  function choisirMode(m) {
+    if (vocal.etat === "enregistre") arreterVocal();
+    mode = m; ecrire("mode", m);
+    enreg.tabs.forEach(function (t) {
+      var oui = t.getAttribute("data-mode") === m;
+      t.setAttribute("aria-selected", oui ? "true" : "false"); t.tabIndex = oui ? 0 : -1;
+    });
+    enreg.video.hidden = m !== "video"; enreg.vocal.hidden = m !== "vocal"; enreg.ecrit.hidden = m !== "ecrit";
+    enreg.aide.textContent = AIDES[m];
+    majVocal(); majEcrit();
+  }
+  function etat(contenu) { var e = enreg.etat; e.innerHTML = ""; e.hidden = !contenu; if (contenu) e.appendChild(contenu); }
+  function bloc(grand, texte) {
+    var f = document.createDocumentFragment();
+    if (grand) f.appendChild(el("p", "grand", grand));
+    if (texte) f.appendChild(el("p", null, texte));
+    return f;
+  }
+  function choisirType(types) {
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return "";
+    return types.filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] || "";
+  }
+  function arreterTout() {
+    if (vocal.etat === "enregistre") { vocal.annule = true; arreterVocal(); }
+    if (phase !== "ferme") couperCamera();
+    couperLecteurs();
+  }
+
+  /* Envoi commun : la réponse part au relais, qui la dépose sur Nextcloud et note qu'elle est reçue. */
+  var enCours = false;
+  function poster(url, blob, meta, progres) {
+    return new Promise(function (ok, ko) {
+      var x = new XMLHttpRequest();
+      x.open("POST", url);
+      x.setRequestHeader("Content-Type", blob.type);
+      x.setRequestHeader("X-Portrait", encodeURIComponent(JSON.stringify(meta)));
+      if (progres) x.upload.onprogress = function (e) { if (e.lengthComputable) progres(e.loaded / e.total); };
+      x.onload = function () { var j = null; try { j = JSON.parse(x.responseText); } catch (e) {} if (x.status >= 200 && x.status < 300 && j && j.ok) ok(j); else ko(x.status); };
+      x.onerror = function () { ko(0); };
+      x.send(blob);
+    });
+  }
+  function envoyer(blob, forme, duree, apres) {
+    if (enCours) return;
+    if (!blob || !blob.size) { etat(bloc("Ta réponse est vide.", "Réessaie : touche le bouton et parle quelques secondes.")); return; }
+    if (blob.size > MAX_OCTETS) { etat(bloc("C'est un peu trop lourd.", forme === "video" ? "Essaie une vidéo plus courte, ou réponds en vocal : il peut durer jusqu'à " + Math.round(MAX_VOCAL_S / 60) + " minutes." : "Essaie plus court.")); return; }
+    var c = cible, f = bloc(forme === "video" ? "Envoi de ta vidéo…" : forme === "vocal" ? "Envoi de ton vocal…" : "Envoi de ta réponse…", null);
+    var barre = el("div", "progres"), rempli = el("span"); barre.appendChild(rempli); f.appendChild(barre);
+    etat(f);
+    enCours = true;
+    poster(API + "reponse?k=" + encodeURIComponent(K) + "&cible=" + encodeURIComponent(c), blob, { forme: forme, duree: duree }, function (r) { rempli.style.width = Math.round(r * 100) + "%"; })
+      .then(function (j) {
+        enCours = false;
+        D.recus[c] = j.recu;
+        if (apres) apres();
+        merci(c);
+      }, function (code) {
+        enCours = false;
+        var g = bloc("L'envoi n'a pas abouti.", code === 413 ? "C'est trop lourd : essaie plus court." : code === 423 ? "Les réponses sont closes : ton portrait est en rédaction." : "Vérifie ta connexion, puis réessaie. Ta réponse reste ici tant que la page est ouverte.");
+        if (code !== 423 && code !== 413) {
+          var re = el("button", "btn", "Réessayer l'envoi"); re.type = "button";
+          re.addEventListener("click", function () { envoyer(blob, forme, duree, apres); });
+          g.appendChild(re);
+        }
+        etat(g);
+      });
+  }
+  // Après un envoi : un merci, puis la prochaine chose à faire, en un geste.
+  function merci(c) {
+    if (c === "reciprocite" || c === "perche") { merciFin(c); return; }
+    // Un sceau attendait sous cette question : on recharge, il se brise, puis on remercie.
+    var q = E.questions[qIndex];
+    if (q && q.id === c && sceauFerme(q)) {
+      rafraichir().then(function () { merciQuestion(c, true); }, function () { merciQuestion(c, false); });
+      return;
+    }
+    merciQuestion(c, false);
+  }
+  function merciQuestion(c, brise) {
+    var dern = derniere(c), ecrite = dern && dern.forme === "ecrit";
+    var f = bloc("Reçu, merci " + (E.prenom || "") + " !", "Ta réponse est bien arrivée. " + E.signature + (ecrite ? " la lira" : " l'écoutera") + " avec soin.");
+    var r = el("div", "rangee");
+    var suivante = qIndex < E.questions.length - 1;
+    var go = el("button", "btn", suivante ? "Question suivante →" : (E.photos.max >= 0 ? "Ajouter tes photos →" : "Retour au sommaire")); go.type = "button";
+    go.addEventListener("click", function () { aller(suivante ? "q" + (qIndex + 2) : (E.photos.max >= 0 ? "photos" : "")); });
+    var som = el("button", "btn ghost", "Sommaire"); som.type = "button";
+    som.addEventListener("click", function () { aller(""); });
+    r.appendChild(go); r.appendChild(som); f.appendChild(r);
+    // L'état « reçu » remplace l'enregistreur : on redessine la question, l'enregistreur rangé.
+    var garde = enreg.racine;
+    ouvrirQuestionSansDefiler(qIndex);
+    var zone = /-s\d+$/.test(c) ? null : $("qRecue");
+    var msg = el("div", "carte etat"); msg.setAttribute("role", "status"); msg.appendChild(f);
+    if (zone) zone.appendChild(msg);
+    else { var sous = $("qSous").children[+c.split("-s")[1] - 1]; if (sous) sous.appendChild(msg); }
+    if (garde.parentNode) garde.parentNode.removeChild(garde);
+    if (brise && E.questions[qIndex].sceau) {
+      msg.insertBefore(el("p", "grand", "Le sceau est brisé : " + E.questions[qIndex].sceau.de + " a écrit sur toi ↓"), msg.firstChild);
+    }
+    go.focus({ preventScroll: true });
+  }
+
+  /* ---------- La main tendue ---------- */
+  function ouvrirFin() {
+    var de = E.perche ? E.perche.de : E.signature;
+    $("finChapeau").textContent = "Trois petits gestes pour terminer. Ensuite, tous les mots qu'on a écrits sur toi s'ouvrent, comme les pages d'un album.";
+    var lieu = derniere("lieu");
+    $("lieuVillage").value = (lieu && lieu.village) || lire("village") || (E.lieu && E.lieu.village) || E.village || "";
+    $("lieuCarte").checked = lieu ? !!lieu.carte : false;
+    $("lieuEtat").textContent = lieu ? "Enregistré ✓" + (lieu.carte ? " Ton village s'allumera sur la carte." : "") : "";
+    [["reciprocite", "finReciprocite", "recTexte", "recPlace"], ["perche", "finPerche", "percheTexte", "perchePlace"]].forEach(function (x) {
+      var texte = E.main_tendue[x[0]];
+      $(x[1]).hidden = !texte;
+      if (!texte) return;
+      $(x[2]).textContent = texte;
+      var place = $(x[3]); place.innerHTML = "";
+      var r = derniere(x[0]);
+      if (r) place.appendChild(boiteRecue(r, function () { placerEnreg(place, x[0], texte, null); }));
+      else if (!D.ferme) {
+        var b = el("button", "btn ghost", "Répondre"); b.type = "button";
+        b.addEventListener("click", function () { b.hidden = true; placerEnreg(place, x[0], texte, null); });
+        place.appendChild(b);
+      }
+    });
+    dessinerAlbum();
+    $("finAlmanak").innerHTML = "";
+    var cAlmFin = carteAlmanak();
+    if (cAlmFin) $("finAlmanak").appendChild(cAlmFin);
+    if (vue !== "fin") montrer("fin");
+  }
+  // Les photos de la personne, comme des polaroïds épinglés dans l'album.
+  function polaroids() {
+    var r = el("div", "polaroids");
+    E.images.forEach(function (im, i) {
+      var f = el("figure", "polaroid");
+      var img = document.createElement("img");
+      img.loading = "lazy"; img.alt = im.legende || ("Photo " + (i + 1));
+      img.src = API + "media?k=" + encodeURIComponent(K) + "&id=" + encodeURIComponent(im.id);
+      f.appendChild(img);
+      if (im.legende) f.appendChild(el("figcaption", null, im.legende));
+      r.appendChild(f);
+    });
+    return r;
+  }
+  function dessinerAlbum() {
+    var fini = !!derniere("fin"), al = $("album"); al.innerHTML = "";
+    if (E.images && E.images.length) al.appendChild(polaroids());
+    var ns = sceaux().length;
+    $("terminer").hidden = fini;
+    $("albumAide").textContent = fini ? "Merci. Ces mots font maintenant partie de ton portfolio : ils sont à toi."
+      : (ns ? ns + " mot" + (ns > 1 ? "s" : "") + " t'attend" + (ns > 1 ? "ent" : "") + ". Ceux des questions sautées s'ouvrent aussi : rien ne reste scellé." : "Quand tu auras terminé, " + E.signature + " lira tout avec soin.");
+    if (E.perche && (E.perche.temoignage || E.perche.media)) al.appendChild(lettre(E.perche.de, "Ce que " + E.perche.de + " voit en toi", E.perche.temoignage, "perche", E.perche.media, true));
+    sceaux().forEach(function (q) { var s = boiteSceau(q); if (s) al.appendChild(s); });
+  }
+  function merciFin(c) {
+    var garde = enreg.racine;
+    var y = window.scrollY; ouvrirFin(); window.scrollTo(0, y);
+    if (garde.parentNode) garde.parentNode.removeChild(garde);
+    var place = $(c === "reciprocite" ? "recPlace" : "perchePlace");
+    var msg = el("div", "carte etat"); msg.setAttribute("role", "status");
+    msg.appendChild(bloc("Reçu, merci " + (E.prenom || "") + " !", c === "perche" ? E.signature + " te recontacte pour lui tendre la perche ensemble." : "Ton mot est bien arrivé."));
+    place.appendChild(msg);
+  }
+  $("lieuEnvoyer").addEventListener("click", function () {
+    var v = $("lieuVillage").value.trim();
+    if (!v) { $("lieuEtat").textContent = "Écris le nom de ton village."; return; }
+    ecrire("village", v);
+    $("lieuEtat").textContent = "Envoi…";
+    fetch(API + "lieu?k=" + encodeURIComponent(K), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ village: v, carte: $("lieuCarte").checked }) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.ok) throw r.status; return j; }); })
+      .then(function (j) { D.recus.lieu = j.recu; $("lieuEtat").textContent = "Enregistré ✓" + ($("lieuCarte").checked ? " Ton village s'allumera sur la carte." : ""); },
+            function () { $("lieuEtat").textContent = "L'envoi n'a pas abouti. Vérifie ta connexion, puis réessaie."; });
+  });
+  $("terminer").addEventListener("click", function () {
+    var b = this; if (b.getAttribute("aria-disabled") === "true") return;
+    b.setAttribute("aria-disabled", "true"); b.textContent = "Ouverture…";
+    fetch(API + "terminer?k=" + encodeURIComponent(K), { method: "POST" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (!d.ok) throw 0; D = d; E = d.entretien; b.removeAttribute("aria-disabled"); dessinerAlbum(); $("album").scrollIntoView({ block: "start" }); },
+            function () { b.removeAttribute("aria-disabled"); b.textContent = "Réessayer"; });
+  });
+  $("photosVersFin").addEventListener("click", function () { aller("fin"); });
+  function ouvrirQuestionSansDefiler(i) { var y = window.scrollY; ouvrirQuestion(i); window.scrollTo(0, y); }
+
+  /* ---------- Vidéo : caméra, décompte, enregistrement, revoir ---------- */
+  var flux = null, recV = null, morceaux = [], debut = 0, minuterie = null, tic = null, derniereV = null, phase = "ferme", urlRevoir = null;
+  function typeVideo() { return choisirType(["video/mp4;codecs=avc1,mp4a", "video/mp4", "video/webm;codecs=vp8,opus", "video/webm"]); }
+  function ouvrirCamera() {
+    etat(null);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { secoursVideo("Ce navigateur ne filme pas directement dans la page."); return; }
+    navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } },
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }
+    }).then(function (s) {
+      flux = s; $("miroir").srcObject = s;
+      $("qPlateau").textContent = texteCible;
+      $("plateau").hidden = false; document.body.style.overflow = "hidden";
+      phase = "pret"; majPlateau(); $("stop").focus();
+    }).catch(function () {
+      secoursVideo("La caméra n'est pas permise. Tu peux l'autoriser dans les réglages du navigateur (le « aA » ou le cadenas près de l'adresse), ou répondre en vocal.");
+    });
+  }
+  function majPlateau() {
+    var enr = phase === "enregistre";
+    $("direct").hidden = !enr; $("annuler").hidden = enr;
+    $("stop").classList.toggle("go", !enr);
+    $("stop").disabled = phase === "decompte";
+    $("stop").setAttribute("aria-label", enr ? "Arrêter l'enregistrement" : "Commencer l'enregistrement");
+    $("stopTxt").textContent = phase === "pret" ? "Prête ? Touche pour commencer" : phase === "decompte" ? "Place-toi…" : "Touche pour arrêter";
+    if (!enr) { $("chronoV").textContent = "0:00 / " + mmss(MAX_VIDEO_S); $("jauge").style.width = "0"; }
+  }
+  $("stop").addEventListener("click", function () {
+    if (phase === "pret") {
+      var n = 3; phase = "decompte"; majPlateau();
+      $("decompte").textContent = n; $("decompte").hidden = false;
+      tic = setInterval(function () {
+        n--; if (n > 0) { $("decompte").textContent = n; return; }
+        clearInterval(tic); tic = null; $("decompte").hidden = true; commencerVideo();
+      }, 1000);
+    } else if (phase === "enregistre" && recV && recV.state === "recording") recV.stop();
+  });
+  function commencerVideo() {
+    var t = typeVideo(), opts = { videoBitsPerSecond: 380000, audioBitsPerSecond: 96000 };
+    if (t) opts.mimeType = t;
+    try { recV = new MediaRecorder(flux, opts); } catch (e) { recV = new MediaRecorder(flux); }
+    morceaux = [];
+    recV.ondataavailable = function (e) { if (e.data && e.data.size) morceaux.push(e.data); };
+    recV.onstop = finirVideo;
+    phase = "enregistre"; majPlateau();
+    debut = Date.now(); recV.start(1000);
+    minuterie = setInterval(function () {
+      var s = Math.floor((Date.now() - debut) / 1000);
+      $("chronoV").textContent = mmss(Math.min(s, MAX_VIDEO_S)) + " / " + mmss(MAX_VIDEO_S);
+      $("jauge").style.width = Math.min(100, (Date.now() - debut) / (MAX_VIDEO_S * 10)) + "%";
+      if (s >= MAX_VIDEO_S && recV.state === "recording") recV.stop();
+    }, 250);
+  }
+  $("annuler").addEventListener("click", couperCamera);
+  function couperCamera() {
+    clearInterval(minuterie); clearInterval(tic); tic = null;
+    $("decompte").hidden = true;
+    if (recV && recV.state === "recording") { recV.onstop = null; try { recV.stop(); } catch (e) {} }
+    phase = "ferme";
+    if (flux) flux.getTracks().forEach(function (t) { t.stop(); });
+    flux = null; $("miroir").srcObject = null;
+    $("plateau").hidden = true; document.body.style.overflow = "";
+  }
+  function finirVideo() {
+    var duree = Math.round((Date.now() - debut) / 1000);
+    var type = ((recV && recV.mimeType) || typeVideo() || "video/webm").split(";")[0];
+    derniereV = { blob: new Blob(morceaux, { type: type }), duree: duree };
+    couperCamera();
+    urlRevoir = URL.createObjectURL(derniereV.blob);
+    $("lecture").src = urlRevoir;
+    $("dureeRevoir").textContent = mmss(duree);
+    $("revoir").hidden = false; document.body.style.overflow = "hidden";
+    $("envoyerVideo").focus();
+  }
+  function fermerRevoir() {
+    var v = $("lecture"); v.pause(); v.removeAttribute("src"); v.load();
+    if (urlRevoir) { URL.revokeObjectURL(urlRevoir); urlRevoir = null; }
+    $("revoir").hidden = true; document.body.style.overflow = "";
+  }
+  $("envoyerVideo").addEventListener("click", function () { fermerRevoir(); var d = derniereV; envoyer(d.blob, "video", d.duree, function () { derniereV = null; }); });
+  $("recommencer").addEventListener("click", function () { fermerRevoir(); derniereV = null; ouvrirCamera(); });
+  function secoursVideo(raison) {
+    var f = bloc(null, raison);
+    var lab = el("label", "btn ghost choisir", "Filmer avec l'appareil photo");
+    var inp = document.createElement("input"); inp.type = "file"; inp.accept = "video/*"; inp.setAttribute("capture", "user");
+    inp.addEventListener("change", function () { var fi = inp.files && inp.files[0]; if (fi) envoyer(fi, "video", 0, null); });
+    lab.appendChild(inp); f.appendChild(lab);
+    etat(f);
+  }
+
+  /* ---------- Vocal : micro, indicateur de son, réécoute ---------- */
+  var vocal = { etat: "vide", flux: null, rec: null, morceaux: [], debut: 0, minuterie: null, ctx: null, anim: 0, blob: null, duree: 0, url: null, annule: false };
+  function typeAudio() { return choisirType(["audio/mp4", "audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm"]); }
+  function majVocal() {
+    if (!enreg) return;
+    enreg.vocalGeste.hidden = vocal.etat !== "vide";
+    enreg.vocalStudio.hidden = vocal.etat !== "enregistre";
+    enreg.vocalRevoir.hidden = vocal.etat !== "pret";
+  }
+  function demarrerMicro() {
+    etat(null);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+      etat(bloc("Ce navigateur n'enregistre pas le son dans la page.", "Ouvre le lien dans Safari ou Chrome, ou réponds par écrit."));
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } })
+      .then(function (s) {
+        vocal.flux = s; vocal.annule = false;
+        var t = typeAudio(), opts = { audioBitsPerSecond: 96000 };
+        if (t) opts.mimeType = t;
+        try { vocal.rec = new MediaRecorder(s, opts); } catch (e) { vocal.rec = new MediaRecorder(s); }
+        vocal.morceaux = [];
+        vocal.rec.ondataavailable = function (e) { if (e.data && e.data.size) vocal.morceaux.push(e.data); };
+        vocal.rec.onstop = finirVocal;
+        vocal.etat = "enregistre"; majVocal();
+        vocal.debut = Date.now(); vocal.rec.start(1000);
+        enreg.vocalChrono.textContent = "0:00";
+        vocal.minuterie = setInterval(function () {
+          var sec = Math.floor((Date.now() - vocal.debut) / 1000);
+          enreg.vocalChrono.textContent = mmss(Math.min(sec, MAX_VOCAL_S));
+          if (sec >= MAX_VOCAL_S) arreterVocal();
+        }, 250);
+        niveau(s);
+        enreg.vocalStop.focus();
+      })
+      .catch(function () { etat(bloc("Le micro n'est pas permis.", "Tu peux l'autoriser dans les réglages du navigateur (le « aA » ou le cadenas près de l'adresse), ou répondre par écrit.")); });
+  }
+  function niveau(s) {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      vocal.ctx = new AC();
+      var an = vocal.ctx.createAnalyser(); an.fftSize = 512;
+      vocal.ctx.createMediaStreamSource(s).connect(an);
+      var d = new Uint8Array(an.fftSize);
+      (function boucle() {
+        an.getByteTimeDomainData(d);
+        var somme = 0; for (var i = 0; i < d.length; i++) { var v = (d[i] - 128) / 128; somme += v * v; }
+        enreg.vocalNiveau.style.width = Math.min(100, Math.sqrt(somme / d.length) * 400) + "%";
+        vocal.anim = requestAnimationFrame(boucle);
+      })();
+    } catch (e) {}
+  }
+  function arreterVocal() { if (vocal.rec && vocal.rec.state === "recording") vocal.rec.stop(); }
+  function couperMicro() {
+    clearInterval(vocal.minuterie); cancelAnimationFrame(vocal.anim);
+    if (vocal.ctx) { try { vocal.ctx.close(); } catch (e) {} vocal.ctx = null; }
+    if (vocal.flux) vocal.flux.getTracks().forEach(function (t) { t.stop(); });
+    vocal.flux = null;
+    if (enreg) enreg.vocalNiveau.style.width = "0";
+  }
+  function finirVocal() {
+    couperMicro();
+    if (vocal.annule) { vocal.annule = false; vocal.etat = "vide"; majVocal(); return; }
+    vocal.duree = Math.max(1, Math.round((Date.now() - vocal.debut) / 1000));
+    var type = ((vocal.rec && vocal.rec.mimeType) || typeAudio() || "audio/webm").split(";")[0];
+    vocal.blob = new Blob(vocal.morceaux, { type: type });
+    if (vocal.url) URL.revokeObjectURL(vocal.url);
+    vocal.url = URL.createObjectURL(vocal.blob);
+    enreg.vocalLecture.src = vocal.url;
+    enreg.vocalDuree.textContent = "(" + mmss(vocal.duree) + ")";
+    vocal.etat = "pret"; majVocal();
+    enreg.vocalEnvoyer.focus();
+  }
+  function viderVocal() {
+    var a = enreg.vocalLecture; a.pause(); a.removeAttribute("src"); a.load();
+    if (vocal.url) { URL.revokeObjectURL(vocal.url); vocal.url = null; }
+    vocal.blob = null; vocal.duree = 0; vocal.etat = "vide"; majVocal();
+  }
+
+  /* ---------- Écrit ---------- */
+  function texteNet() { return enreg.texte.value.replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").trim(); }
+  function majEcrit() {
+    if (!enreg) return;
+    enreg.compteur.textContent = enreg.texte.value.length + " / " + MAX_TEXTE;
+    enreg.ecritEnvoyer.setAttribute("aria-disabled", texteNet().length < 3 ? "true" : "false");
+  }
+
+  /* ---------- Les photos ---------- */
+  var choisies = {};   // place → { blob, url }
+  function reduire(fichier, px, qualite) {
+    return new Promise(function (ok, ko) {
+      var url = URL.createObjectURL(fichier), img = new Image();
+      img.onload = function () {
+        var r = Math.min(1, px / Math.max(img.naturalWidth, img.naturalHeight));
+        var c = document.createElement("canvas");
+        c.width = Math.round(img.naturalWidth * r); c.height = Math.round(img.naturalHeight * r);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { if (b) ok({ blob: b, apercu: c.width > 200 ? null : c.toDataURL("image/jpeg", .7) }); else ko(); }, "image/jpeg", qualite);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); ko(); };
+      img.src = url;
+    });
+  }
+  function places() { var l = ["profil"]; for (var i = 1; i <= E.photos.max; i++) l.push(String(i)); return l; }
+  function ouvrirPhotos() {
+    $("photosAide").textContent = E.photos.aide || "Une photo de profil qui te ressemble, puis jusqu'à " + E.photos.max + " photos qui racontent ton village : des lieux, des gens, des moments. Une phrase sous chacune suffit.";
+    var box = $("photos"); box.innerHTML = "";
+    places().forEach(function (p) {
+      var r = derniere("photo-" + p), vign = lire("vign-" + p);
+      var item = el("div", "place" + (p === "profil" ? " profil" : ""));
+      var v = el("label", "vign");
+      v.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>';
+      var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+      inp.setAttribute("aria-label", p === "profil" ? "Choisir ta photo de profil" : "Choisir la photo " + p);
+      v.appendChild(inp);
+      var src = choisies[p] ? choisies[p].url : vign;
+      if (src) { var im = el("img"); im.alt = ""; im.src = src; v.querySelector("svg").style.display = "none"; v.insertBefore(im, inp); }
+      var droite = el("div", "droite");
+      droite.appendChild(el("b", null, p === "profil" ? "Ta photo de profil" : "Photo " + p));
+      var leg = el("input", "champ"); leg.type = "text"; leg.maxLength = 300;
+      leg.placeholder = p === "profil" ? "Facultatif : où a-t-elle été prise ?" : "Une phrase : qui, où, quand ?";
+      leg.setAttribute("aria-label", "Légende " + (p === "profil" ? "de ta photo de profil" : "de la photo " + p));
+      leg.value = lire("leg-" + p) || (r && r.legende) || "";
+      leg.addEventListener("input", function () { ecrire("leg-" + p, leg.value); majPhotos(); });
+      droite.appendChild(leg);
+      var note = el("span", "note" + (r && !choisies[p] ? " ok" : ""), choisies[p] ? "Prête à envoyer" : r ? "Reçue ✓ le " + quandLisible(r.quand) : (p === "profil" ? "Une photo où on te voit bien." : "Facultative."));
+      droite.appendChild(note);
+      // Un vrai bouton en plus de la vignette : toucher un carré gris ne va pas de soi.
+      var choisir = el("label", "lien choisir", src || r ? "Changer la photo" : "Choisir une photo");
+      var inp2 = document.createElement("input"); inp2.type = "file"; inp2.accept = "image/*"; inp2.tabIndex = -1;
+      choisir.appendChild(inp2); droite.appendChild(choisir);
+      item.appendChild(v); item.appendChild(droite);
+      inp2.addEventListener("change", function () { quandChoisie(inp2); });
+      inp.addEventListener("change", function () { quandChoisie(inp); });
+      function quandChoisie(inp) {
+        var f = inp.files && inp.files[0]; inp.value = "";
+        if (!f) return;
+        if (!/^image\//.test(f.type) && !/\.(heic|heif)$/i.test(f.name)) { note.textContent = "Ce fichier n'est pas une photo."; return; }
+        note.textContent = "Préparation…";
+        reduire(f, PHOTO_PX, .86).then(function (res) {
+          if (choisies[p]) URL.revokeObjectURL(choisies[p].url);
+          choisies[p] = { blob: res.blob, url: URL.createObjectURL(res.blob) };
+          return reduire(res.blob, 180, .7).then(function (pt) { if (pt.apercu) ecrire("vign-" + p, pt.apercu); });
+        }).then(ouvrirPhotos, function () { note.textContent = "Cette photo ne s'ouvre pas ici. Essaie une autre photo."; });
+      }
+      box.appendChild(item);
+    });
+    $("photosEtat").hidden = true;
+    $("photosVersFin").hidden = !E.main_tendue;
+    majPhotos();
+    if (vue !== "photos") montrer("photos");
+  }
+  function majPhotos() {
+    var n = Object.keys(choisies).length;
+    $("photosEnvoyer").textContent = n ? "Envoyer " + (n > 1 ? "mes " + n + " photos" : "ma photo") : "Envoyer mes photos";
+    $("photosEnvoyer").setAttribute("aria-disabled", n && !D.ferme ? "false" : "true");
+  }
+  $("photosEnvoyer").addEventListener("click", function () {
+    if (this.getAttribute("aria-disabled") === "true" || enCours) return;
+    var liste = places().filter(function (p) { return choisies[p]; });
+    var e = $("photosEtat"); e.hidden = false; e.innerHTML = "";
+    var titre = el("p", "grand", "Envoi de tes photos…"), barre = el("div", "progres"), rempli = el("span");
+    barre.appendChild(rempli); e.appendChild(titre); e.appendChild(barre);
+    enCours = true;
+    var i = 0;
+    (function suivante() {
+      if (i >= liste.length) {
+        enCours = false;
+        ouvrirPhotos();
+        var ok = $("photosEtat"); ok.hidden = false; ok.innerHTML = "";
+        ok.appendChild(el("p", "grand", "Reçu, merci !"));
+        ok.appendChild(el("p", null, liste.length > 1 ? "Tes photos sont bien arrivées." : "Ta photo est bien arrivée."));
+        var b = el("button", "btn ghost", "Retour au sommaire"); b.type = "button"; b.addEventListener("click", function () { aller(""); });
+        ok.appendChild(b);
+        return;
+      }
+      var p = liste[i];
+      poster(API + "photo?k=" + encodeURIComponent(K) + "&place=" + p, choisies[p].blob, { legende: lire("leg-" + p) || "" }, function (r) { rempli.style.width = Math.round(100 * (i + r) / liste.length) + "%"; })
+        .then(function (j) {
+          D.recus["photo-" + p] = j.recu;
+          URL.revokeObjectURL(choisies[p].url); delete choisies[p];
+          i++; suivante();
+        }, function (code) {
+          enCours = false;
+          titre.textContent = "L'envoi n'a pas abouti.";
+          barre.remove();
+          e.appendChild(el("p", null, code === 423 ? "Les réponses sont closes." : "Vérifie ta connexion, puis réessaie. Les photos qui restent sont gardées ici."));
+          ouvrirPhotosGarde();
+        });
+    })();
+  });
+  function ouvrirPhotosGarde() { var e = $("photosEtat"), garde = Array.prototype.slice.call(e.childNodes); ouvrirPhotos(); e.hidden = false; garde.forEach(function (n) { e.appendChild(n); }); }
+
+  charger();
+})();
+</script>
+</body>
+</html>

@@ -33,6 +33,8 @@ CHEMINS_PERMIS = (
     "/micro-ouvert/media/",
     "/mur/media/",
     "/api/portraits/",
+    "/portrait/",
+    "/api/portrait/",
     "/api/carte/",
     "/carte/",
     "/mes-droits/",

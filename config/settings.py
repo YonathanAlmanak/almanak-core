@@ -159,6 +159,16 @@ MICRO_OUVERT_ROOT = Path(os.environ.get('MICRO_OUVERT_ROOT', str(
 if 'test' in _sys.argv and 'MICRO_OUVERT_ROOT' not in os.environ:
     import tempfile as _tempfile
     MICRO_OUVERT_ROOT = Path(_tempfile.mkdtemp(prefix='almanak_test_micro_ouvert_'))
+
+# Portraits par entrevue différée : hors de /media/ (public) et hors des releases (durable).
+PORTRAITS_ROOT = Path(os.environ.get('PORTRAITS_ROOT', str(
+    _DONNEES / 'portraits' if _DONNEES.exists() else BASE_DIR / 'portraits_data')))
+if 'test' in _sys.argv and 'PORTRAITS_ROOT' not in os.environ:
+    import tempfile as _tempfile_portraits
+    PORTRAITS_ROOT = Path(_tempfile_portraits.mkdtemp(prefix='almanak_test_portraits_'))
+
+# Permet l'envoi de réponses vidéo/audio de portrait (jusqu'à 25 Mo ; Nginx autorise 125 Mo).
+DATA_UPLOAD_MAX_MEMORY_SIZE = 32 * 1024 * 1024
 # Diffusion Nginx interne (ex. '/_interne_micro_ouvert/' sur OVH une fois le bloc internal activé).
 MICRO_OUVERT_ACCEL_PREFIX = os.environ.get('MICRO_OUVERT_ACCEL_PREFIX', '')
 # Repli transitoire vers MEDIA_ROOT/qdj/ (désactivé par défaut pour éviter toute dépendance à /media/).

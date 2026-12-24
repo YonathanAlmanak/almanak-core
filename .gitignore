@@ -8,5 +8,6 @@ staticfiles/
 media/
 depots/
 micro_ouvert/
+portraits_data/
 *.log
 .DS_Store
