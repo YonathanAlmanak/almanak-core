@@ -680,6 +680,10 @@ class QuestionVillage(models.Model):
     )
     texte = models.CharField(max_length=240)
     phrase_cle = models.CharField(max_length=120, blank=True, default="")
+    contexte = models.TextField(max_length=500, blank=True, default="")
+    amorces = models.TextField(max_length=400, blank=True, default="")
+    porteur_nom = models.CharField(max_length=80, blank=True, default="")
+    porteur_village = models.CharField(max_length=100, blank=True, default="")
     source_phrase_cle = models.CharField(
         max_length=20,
         choices=SOURCES_PHRASE_CLE,
@@ -700,6 +704,46 @@ class QuestionVillage(models.Model):
 
     class Meta:
         ordering = ["-created", "-id"]
+
+    def amorces_liste(self):
+        """Retourne jusqu'à 4 amorces de phrases propres (une par ligne)."""
+        lignes = []
+        for brut in (self.amorces or "").splitlines():
+            propre = brut.strip().lstrip("•-*—–").strip()
+            if propre:
+                lignes.append(propre[:140])
+            if len(lignes) >= 4:
+                break
+        return lignes
+
+    def porteur_infos(self):
+        """Identité publique de la personne qui porte la question (prénom/nom public + village)."""
+        nom_saisi = " ".join((self.porteur_nom or "").split())[:80]
+        village_saisi = " ".join((self.porteur_village or "").split())[:100]
+        if nom_saisi:
+            signature = f"{nom_saisi} · {village_saisi}" if village_saisi else nom_saisi
+            return {
+                "nom": nom_saisi,
+                "village": village_saisi,
+                "photo_url": "",
+                "username": "",
+                "signature": signature,
+            }
+        auteur = self.auteur
+        if not auteur:
+            return {"nom": "", "village": village_saisi, "photo_url": "", "username": "", "signature": ""}
+        profil = getattr(auteur, "profile", None)
+        nom = (profil and profil.nom_artiste) or auteur.first_name or auteur.username
+        village = village_saisi or ((profil and profil.village) or "")
+        photo_url = profil.photo.url if (profil and profil.photo) else ""
+        signature = f"{nom} · {village}" if village else nom
+        return {
+            "nom": nom,
+            "village": village,
+            "photo_url": photo_url,
+            "username": auteur.username,
+            "signature": signature,
+        }
 
     def __str__(self):
         return f"[{self.slug}] {self.phrase_cle or self.texte[:60]}"

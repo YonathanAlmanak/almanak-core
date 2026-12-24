@@ -279,3 +279,126 @@ class PaquetDuProfilTest(SimpleTestCase):
         for champ in ("carte.question", "carte.auteur", "carte.village"):
             self.assertNotIn("${" + champ + "}", js)
         self.assertNotIn("for (let i = Math.min(idx + 2, cartes.length - 1); i >= idx; i--)", js)
+
+
+class PorteurEtAmorcesTest(Base):
+    """Porteur incarné (« Rachel de Saint-Zéphirin »), contexte, amorces et relais chaleureux."""
+
+    def setUp(self):
+        super().setUp()
+        self.admin = User.objects.create_user(
+            "yonathan_adm",
+            email="admin-secret@exemple.org",
+            password="motdepasse-123",
+            first_name="Yonathan",
+            last_name="NomPriveAdmin",
+        )
+        UserProfile.objects.create(
+            user=self.admin,
+            nom_artiste="Yonathan",
+            village="Sainte-Émélie",
+            role=UserProfile.ADMIN,
+        )
+
+    def test_membre_ne_peut_pas_usurper_porteur_ni_mettre_en_vedette(self):
+        from .models import QuestionVedette, QuestionVillage
+
+        self.client.force_login(self.moi)
+        r = self.client.post("/questions/poser/", {
+            "texte": "Quel petit rituel rend ton village vivant cet hiver ?",
+            "contexte": "On relance les marches du dimanche ici.",
+            "amorces": "• Chez nous, le dimanche…\n- Ce qui m'a surpris…",
+            "porteur_nom": "Rachel",
+            "porteur_village": "Saint-Zéphirin-de-Courval",
+            "mettre_en_vedette": "1",
+        })
+        qv = QuestionVillage.objects.get(auteur=self.moi)
+        self.assertRedirects(r, f"/questions/?q={qv.slug}", fetch_redirect_response=False)
+        self.assertEqual(qv.porteur_nom, "")
+        self.assertEqual(qv.porteur_village, "")
+        self.assertEqual(qv.contexte, "On relance les marches du dimanche ici.")
+        self.assertEqual(qv.amorces_liste(), ["Chez nous, le dimanche…", "Ce qui m'a surpris…"])
+        self.assertEqual(qv.porteur_infos()["nom"], "Moi-Même")
+        self.assertFalse(QuestionVedette.objects.filter(question_id=qv.slug).exists())
+
+    def test_admin_pose_question_portee_en_vedette_partout_sans_fuite(self):
+        from .models import QuestionVedette, QuestionVillage
+
+        ancienne = QuestionVedette.objects.create(
+            question_id="ici",
+            question_texte="Ancienne question vedette",
+            active=True,
+        )
+        self.client.force_login(self.admin)
+        r_get = self.client.get("/questions/poser/")
+        self.assertContains(r_get, 'name="porteur_nom"')
+        self.assertContains(r_get, 'name="mettre_en_vedette"')
+
+        r_post = self.client.post("/questions/poser/", {
+            "texte": "Qu'est-ce qui fait qu'on se sent vraiment chez soi dans son village ?",
+            "contexte": "Depuis nos cuisines collectives à Saint-Zéphirin, cette question me trotte dans la tête.",
+            "amorces": "Le moment où je me suis senti chez moi…\nUn lieu qui incarne mon village…",
+            "porteur_nom": "Rachel",
+            "porteur_village": "Saint-Zéphirin-de-Courval",
+            "mettre_en_vedette": "1",
+        })
+        qv = QuestionVillage.objects.get(porteur_nom="Rachel")
+        self.assertRedirects(r_post, f"/questions/?q={qv.slug}", fetch_redirect_response=False)
+
+        # L'ancienne vedette est désactivée, la nouvelle est active
+        ancienne.refresh_from_db()
+        self.assertFalse(ancienne.active)
+        ved = QuestionVedette.objects.get(active=True)
+        self.assertEqual(ved.question_id, qv.slug)
+
+        # Identité porteur isolée du compte admin
+        infos = qv.porteur_infos()
+        self.assertEqual(infos["signature"], "Rachel · Saint-Zéphirin-de-Courval")
+        self.assertEqual(infos["username"], "")
+        self.assertEqual(infos["photo_url"], "")
+
+        # 1. /questions/ : carte Question de la semaine + 3 affiches du jour préservées
+        self.client.logout()
+        r_q = self.client.get("/questions/")
+        self.assertContains(r_q, "Question de la semaine")
+        self.assertContains(r_q, "Rachel · Saint-Zéphirin-de-Courval")
+        self.assertContains(r_q, "cuisines collectives")
+        self.assertContains(r_q, "data-affiche", count=3)
+
+        # 2. /questions/?q=<slug> : bandeau porteur + contexte
+        r_filtre = self.client.get(f"/questions/?q={qv.slug}")
+        self.assertContains(r_filtre, "Question portée par")
+        self.assertContains(r_filtre, "Rachel · Saint-Zéphirin-de-Courval")
+
+        # 3. /questions/repondre/?q=<slug>&par=joey : bandeau relais + porteur + amorces cliquables
+        r_rep = self.client.get(f"/questions/repondre/?q={qv.slug}&par=joey")
+        self.assertContains(r_rep, "Joey Essai t'a passé le micro")
+        self.assertContains(r_rep, "Rachel · Saint-Zéphirin-de-Courval")
+        self.assertContains(r_rep, 'data-amorce="Le moment où je me suis senti chez moi…"')
+        self.assertContains(r_rep, "sans caméra")
+
+        # 4. /questions/merci/?q=<slug> : message de relais cite Rachel et son village
+        self.client.force_login(self.moi)
+        r_merci = self.client.get(f"/questions/merci/?q={qv.slug}")
+        self.assertContains(r_merci, "Portée par Rachel · Saint-Zéphirin-de-Courval")
+        self.assertContains(r_merci, "Rachel (Saint-Zéphirin-de-Courval)")
+
+        # 5. API publique neovillage.org : expose porteur + contexte + amorces sans aucune donnée privée
+        r_api = self.client.get("/api/micro-ouvert/accueil/")
+        self.assertEqual(r_api.status_code, 200)
+        payload = r_api.json()
+        self.assertEqual(payload["question_vedette_id"], qv.slug)
+        q0 = payload["questions"][0]
+        self.assertEqual(q0["id"], qv.slug)
+        self.assertEqual(q0["porteur_nom"], "Rachel")
+        self.assertEqual(q0["porteur_village"], "Saint-Zéphirin-de-Courval")
+        self.assertEqual(q0["porteur_signature"], "Rachel · Saint-Zéphirin-de-Courval")
+        self.assertIn("cuisines collectives", q0["contexte"])
+        self.assertEqual(q0["amorces"], [
+            "Le moment où je me suis senti chez moi…",
+            "Un lieu qui incarne mon village…",
+        ])
+        brut = r_api.content.decode("utf-8")
+        self.assertNotIn("admin-secret@exemple.org", brut)
+        self.assertNotIn("NomPriveAdmin", brut)
+        self.assertNotIn("yonathan_adm", brut)

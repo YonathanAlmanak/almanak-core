@@ -13,10 +13,39 @@ import unicodedata
 
 from django.contrib import messages as flash
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.shortcuts import redirect, render
 
 from . import medias
-from .models import QUESTIONS_QDJ, QuestionVillage
+from .models import QUESTIONS_QDJ, QuestionVedette, QuestionVillage
+
+
+def _nettoyer_contexte(texte):
+    """Préserve les sauts de ligne utiles sans espaces superflus (500 car. max)."""
+    lignes = [" ".join(ligne.split()) for ligne in (texte or "").splitlines()]
+    propre = "\n".join(ligne for ligne in lignes if ligne)
+    return propre[:500]
+
+
+def _nettoyer_amorces(texte):
+    """Normalise jusqu'à 4 amorces de phrases (une par ligne, 400 car. max)."""
+    lignes = []
+    for brut in (texte or "").splitlines():
+        propre = " ".join(brut.strip().lstrip("•-*—–").split())[:140]
+        if propre:
+            lignes.append(propre)
+        if len(lignes) >= 4:
+            break
+    return "\n".join(lignes)[:400]
+
+
+def _est_admin_question(user):
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    profil = getattr(user, "profile", None)
+    return bool(profil and profil.is_admin())
 
 
 def generer_phrase_cle_ia(texte_question):
@@ -56,57 +85,129 @@ def _generer_slug_question(texte):
     return candidat
 
 
-def creer_question_village(auteur, texte, phrase_cle="", video=None, thumbnail=None):
+def creer_question_village(
+    auteur,
+    texte,
+    phrase_cle="",
+    video=None,
+    thumbnail=None,
+    contexte="",
+    amorces="",
+    porteur_nom="",
+    porteur_village="",
+    mettre_en_vedette=False,
+):
     """Valide et enregistre une nouvelle question citoyenne destinée au village."""
     texte_propre = " ".join((texte or "").split())[:240]
     phrase_finale, source = resoudre_phrase_cle(texte_propre, phrase_cle)
+    contexte_propre = _nettoyer_contexte(contexte)
+    amorces_propres = _nettoyer_amorces(amorces)
+    nom_propre = " ".join((porteur_nom or "").split())[:80]
+    village_propre = " ".join((porteur_village or "").split())[:100]
     slug = _generer_slug_question(texte_propre)
-    qv = QuestionVillage.objects.create(
-        slug=slug,
-        auteur=auteur,
-        texte=texte_propre,
-        phrase_cle=phrase_finale,
-        source_phrase_cle=source,
-        publie=True,
-    )
-    if video:
-        qv.video.save(f"{slug}.{video.name.rsplit('.', 1)[-1]}", video, save=False)
-    if thumbnail:
-        qv.thumbnail.save(f"{slug}-thumb.jpg", thumbnail, save=False)
-    if video or thumbnail:
-        qv.save(update_fields=["video", "thumbnail"])
+
+    with transaction.atomic():
+        qv = QuestionVillage.objects.create(
+            slug=slug,
+            auteur=auteur,
+            texte=texte_propre,
+            phrase_cle=phrase_finale,
+            contexte=contexte_propre,
+            amorces=amorces_propres,
+            porteur_nom=nom_propre,
+            porteur_village=village_propre,
+            source_phrase_cle=source,
+            publie=True,
+        )
+        if video:
+            ext = video.name.rsplit(".", 1)[-1] if "." in video.name else "mp4"
+            qv.video.save(f"{slug}.{ext}", video, save=False)
+        if thumbnail:
+            qv.thumbnail.save(f"{slug}-thumb.jpg", thumbnail, save=False)
+        if video or thumbnail:
+            qv.save(update_fields=["video", "thumbnail"])
+        if mettre_en_vedette:
+            QuestionVedette.objects.filter(active=True).update(active=False)
+            QuestionVedette.objects.create(
+                question_id=qv.slug,
+                question_texte=qv.texte,
+                active=True,
+            )
     return qv
 
 
 @login_required
 def poser_question_village(request):
     """Formulaire mobile permettant à tout membre authentifié de poser une question au village."""
-    saisie = {"texte": "", "phrase_cle": ""}
+    est_admin = _est_admin_question(request.user)
+    saisie = {
+        "texte": "",
+        "phrase_cle": "",
+        "contexte": "",
+        "amorces": "",
+        "porteur_nom": "",
+        "porteur_village": "",
+        "mettre_en_vedette": False,
+    }
     erreur = ""
 
     if request.method == "POST":
         texte = " ".join(request.POST.get("texte", "").split())[:240]
         phrase_cle = " ".join(request.POST.get("phrase_cle", "").split())[:120]
+        contexte = _nettoyer_contexte(request.POST.get("contexte", ""))
+        amorces = _nettoyer_amorces(request.POST.get("amorces", ""))
+        porteur_nom = " ".join(request.POST.get("porteur_nom", "").split())[:80] if est_admin else ""
+        porteur_village = " ".join(request.POST.get("porteur_village", "").split())[:100] if est_admin else ""
+        mettre_en_vedette = bool(est_admin and request.POST.get("mettre_en_vedette") == "1")
         video_fichier = request.FILES.get("video")
-        saisie = {"texte": texte, "phrase_cle": phrase_cle}
+        saisie = {
+            "texte": texte,
+            "phrase_cle": phrase_cle,
+            "contexte": contexte,
+            "amorces": amorces,
+            "porteur_nom": porteur_nom,
+            "porteur_village": porteur_village,
+            "mettre_en_vedette": mettre_en_vedette,
+        }
 
         if len(texte) < 8:
             erreur = "Écris une question claire d'au moins quelques mots pour le village."
         else:
             video_propre = None
-            if video_fichier:
-                video_propre, err_video = medias.preparer_video(video_fichier)
-                if err_video:
-                    erreur = err_video
-            if not erreur:
-                qv = creer_question_village(request.user, texte, phrase_cle, video=video_propre)
-                flash.success(
-                    request,
-                    "Ta question est posée au village ✦ Tu peux déjà lancer la discussion en vidéo.",
-                )
-                return redirect(f"/questions/?q={qv.slug}")
+            try:
+                if video_fichier:
+                    video_propre, err_video = medias.preparer_video(video_fichier)
+                    if err_video:
+                        erreur = err_video
+                if not erreur:
+                    qv = creer_question_village(
+                        request.user,
+                        texte,
+                        phrase_cle,
+                        video=video_propre,
+                        contexte=contexte,
+                        amorces=amorces,
+                        porteur_nom=porteur_nom,
+                        porteur_village=porteur_village,
+                        mettre_en_vedette=mettre_en_vedette,
+                    )
+                    if mettre_en_vedette:
+                        flash.success(
+                            request,
+                            "Ta question est maintenant la Question de la semaine ✦ Elle paraît sur /questions/ et neovillage.org.",
+                        )
+                    else:
+                        flash.success(
+                            request,
+                            "Ta question est posée au village ✦ Tu peux déjà lancer la discussion en vidéo, en vocal ou par écrit.",
+                        )
+                    return redirect(f"/questions/?q={qv.slug}")
+            finally:
+                if video_propre is not None:
+                    video_propre.nettoyer()
 
     return render(request, "poser_question.html", {
         "saisie": saisie,
         "erreur": erreur,
+        "est_admin": est_admin,
     })

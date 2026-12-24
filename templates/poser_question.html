@@ -51,6 +51,20 @@
   .pq-video-label:hover { border-color: var(--accent); color: var(--ink); }
   .pq-video-label input { display: none; }
   .pq-apercu-video { margin-top: .5rem; border-radius: 10px; max-width: 100%; display: none; }
+  .pq-admin-bloc {
+    padding: 1rem 1.05rem; border-radius: 12px;
+    border: 1px solid #e4d2aa; background: var(--or-pale);
+    display: grid; gap: .85rem;
+  }
+  .pq-admin-titre {
+    margin: 0; font-size: .82rem; font-weight: 700; letter-spacing: .04em;
+    text-transform: uppercase; color: var(--accent);
+  }
+  .pq-grille-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  @media (max-width: 540px) { .pq-grille-2 { grid-template-columns: 1fr; } }
+  .pq-case { display: flex; align-items: flex-start; gap: .6rem; cursor: pointer; font-size: .92rem; line-height: 1.4; }
+  .pq-case input { width: 20px; height: 20px; margin-top: .1rem; flex-shrink: 0; accent-color: var(--accent); }
+  .pq-case small { display: block; color: var(--ink-soft); font-size: .82rem; }
 </style>
 {% endblock %}
 
@@ -61,7 +75,7 @@
   <section class="pq-carte" aria-labelledby="titre-poser-question">
     <h1 id="titre-poser-question">Poser une question au village</h1>
     <p class="pq-intro">
-      Propose une question ouverte qui invite les citoyens du néovillage à partager leur expérience en courte vidéo.
+      Une question portée par un visage et un contexte donne tout de suite envie d'y répondre — en vidéo, en vocal ou par écrit.
     </p>
 
     {% if erreur %}
@@ -74,26 +88,68 @@
       <div class="pq-champ">
         <label for="id_texte_question">Question destinée au village</label>
         <textarea id="id_texte_question" name="texte" maxlength="240" required
-                  placeholder="Ex. : Quelle initiative locale aimerais-tu voir naître dans ton village cette année ?">{{ saisie.texte }}</textarea>
+                  placeholder="Ex. : Qu'est-ce qui fait qu'on se sent vraiment chez soi dans son village ?">{{ saisie.texte }}</textarea>
         <span class="pq-aide">240 caractères maximum.</span>
+      </div>
+
+      <div class="pq-champ">
+        <label for="id_contexte">Pourquoi tu poses cette question ? <small>(recommandé — 2 ou 3 phrases)</small></label>
+        <textarea id="id_contexte" name="contexte" maxlength="500" style="min-height:92px;"
+                  placeholder="Ex. : À Saint-Zéphirin, on relance nos soirées de cuisine collective et je me demande ce qui crée ce sentiment d'appartenance chez vous…">{{ saisie.contexte }}</textarea>
+        <span class="pq-aide">Raconte brièvement d'où vient la question : les gens répondent beaucoup plus facilement quand ils savent à qui ils parlent.</span>
+      </div>
+
+      <div class="pq-champ">
+        <label for="id_amorces">Amorces de phrases pour aider à démarrer <small>(facultatif — 1 par ligne)</small></label>
+        <textarea id="id_amorces" name="amorces" maxlength="400" style="min-height:86px;"
+                  placeholder="Chez nous, le moment où je me suis senti chez moi, c'est…&#10;Un voisin ou un lieu qui incarne ça pour moi…">{{ saisie.amorces }}</textarea>
+        <span class="pq-aide">Jusqu'à 4 pistes courtes affichées sous forme de boutons cliquables sur l'écran de réponse.</span>
       </div>
 
       <div class="pq-champ">
         <label for="id_phrase_cle">Phrase-clé <small>(facultatif)</small></label>
         <input type="text" id="id_phrase_cle" name="phrase_cle" maxlength="120"
                value="{{ saisie.phrase_cle }}"
-               placeholder="Ex. : Initiative locale à faire naître">
+               placeholder="Ex. : Se sentir chez soi au village">
         <span class="pq-aide">Résume l'essentiel de ta question en quelques mots pour faciliter sa lecture sur téléphone.</span>
       </div>
 
       <div class="pq-champ">
-        <label>Courte vidéo <small>(facultatif — pose ta question face caméra)</small></label>
+        <label>Courte vidéo d'intro <small>(facultatif — 20 à 30 s pour poser ta question face caméra)</small></label>
         <label class="pq-video-label">
           <span>🎬</span> <span id="pq-video-texte">Choisir ou filmer une vidéo</span>
           <input type="file" name="video" id="pq-video-input" accept="video/*" capture="user">
         </label>
         <video class="pq-apercu-video" id="pq-video-apercu" controls playsinline></video>
       </div>
+
+      {% if est_admin %}
+      <div class="pq-admin-bloc">
+        <p class="pq-admin-titre">✦ Animation · Porteur &amp; mise en avant</p>
+        <div class="pq-grille-2">
+          <div class="pq-champ">
+            <label for="id_porteur_nom">Portée par (prénom) <small>(facultatif)</small></label>
+            <input type="text" id="id_porteur_nom" name="porteur_nom" maxlength="80"
+                   value="{{ saisie.porteur_nom }}"
+                   placeholder="Ex. : Rachel">
+          </div>
+          <div class="pq-champ">
+            <label for="id_porteur_village">Village du porteur <small>(facultatif)</small></label>
+            <input type="text" id="id_porteur_village" name="porteur_village" maxlength="100"
+                   value="{{ saisie.porteur_village }}"
+                   placeholder="Ex. : Saint-Zéphirin-de-Courval">
+          </div>
+        </div>
+        <span class="pq-aide" style="margin-top:-.45rem;">Laisse vide si c'est toi qui portes la question (ton profil sera affiché automatiquement).</span>
+        <label class="pq-case">
+          <input type="checkbox" name="mettre_en_vedette" value="1"{% if saisie.mettre_en_vedette %} checked{% endif %}>
+          <span>
+            <strong>Mettre comme « Question de la semaine »</strong>
+            <small>La met immédiatement en vedette sur /questions/ et dans la première carte Micro Ouvert de neovillage.org.</small>
+          </span>
+        </label>
+      </div>
+      {% endif %}
 
       <button type="submit" class="pq-btn">Publier ma question au village</button>
     </form>

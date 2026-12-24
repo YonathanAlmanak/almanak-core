@@ -1319,10 +1319,101 @@ def reglages(request):
 
 # ── Questions du jour (Vox Pop interne) ──────────────────────────────────────
 
-def _question_par_id(qid):
+AMORCES_QDJ = {
+    'ici': [
+        "Ce qui me garde ici avant tout, c'est…",
+        "Un lieu ou un voisin qui me fait sentir chez moi…",
+        "Si j'avais à décrire mon village en une scène…",
+    ],
+    'medaille': [
+        "Je remets une médaille à… parce que…",
+        "Ce que cette personne fait discrètement pour le village…",
+    ],
+    'gloire': [
+        "Si tout le village m'écoutait pendant une minute, je dirais…",
+        "Ce que j'aimerais qu'on bâtisse ensemble cette année…",
+    ],
+    'matin': [
+        "Ce qui me donne envie de me lever le matin ici…",
+        "Un petit rituel de village qui me fait du bien…",
+    ],
+    'transmettre': [
+        "Un geste ou un savoir-faire que j'aimerais partager…",
+        "Quelqu'un dans mon entourage m'a appris…",
+    ],
+    'projet': [
+        "S'il y avait une chose à lancer ensemble cette année…",
+        "Ce qui manque dans notre village et qu'on pourrait créer…",
+    ],
+    'fierte': [
+        "Un moment récent dont je suis fier ou fière ici…",
+        "Ce qui m'a surpris positivement chez mes voisins…",
+    ],
+    'entraide': [
+        "La dernière fois qu'un voisin m'a donné un coup de main…",
+        "Comment l'entraide se vit concrètement autour de moi…",
+    ],
+    'lieu': [
+        "Mon endroit préféré pour croiser du monde au village…",
+        "Si un ami vient me visiter, je l'amène d'abord à…",
+    ],
+    'demain': [
+        "Dans cinq ans, j'aimerais que mon village ressemble à…",
+        "Un premier pas tout simple pour aller vers ça…",
+    ],
+}
+
+AMORCES_DEFAUT_GENERIQUES = [
+    "Chez nous, ce que j'observe vraiment, c'est…",
+    "Un exemple tout simple tiré de mon village…",
+]
+
+
+def _formater_question_village(qv, request=None):
+    """Formate une QuestionVillage avec son porteur public, son contexte et ses amorces."""
+    porteur = qv.porteur_infos()
+
+    def _url(u):
+        if not u:
+            return ''
+        return request.build_absolute_uri(u) if request else u
+
+    amorces_perso = qv.amorces_liste()
+    return {
+        'id': qv.slug,
+        'texte': qv.texte,
+        'phrase_cle': qv.phrase_cle,
+        'auteur_nom': porteur['nom'],
+        'porteur_nom': porteur['nom'],
+        'porteur_village': porteur['village'],
+        'porteur_photo': _url(porteur['photo_url']),
+        'porteur_username': porteur['username'],
+        'porteur_signature': porteur['signature'],
+        'contexte': qv.contexte,
+        'amorces': amorces_perso or list(AMORCES_DEFAUT_GENERIQUES),
+        'amorces_perso': amorces_perso,
+        'video_url': _url(qv.video.url) if qv.video else '',
+        'thumbnail_url': _url(qv.thumbnail.url) if qv.thumbnail else '',
+        'citoyenne': True,
+    }
+
+
+def _question_par_id(qid, request=None):
     fixe = next((q for q in QUESTIONS_QDJ if q['id'] == qid), None)
     if fixe:
-        return fixe
+        return {
+            **fixe,
+            'porteur_nom': '',
+            'porteur_village': '',
+            'porteur_photo': '',
+            'porteur_username': '',
+            'porteur_signature': '',
+            'contexte': '',
+            'amorces': list(AMORCES_QDJ.get(qid, AMORCES_DEFAUT_GENERIQUES)),
+            'amorces_perso': [],
+            'video_url': '',
+            'thumbnail_url': '',
+        }
     if not qid:
         return None
     qv = (
@@ -1333,25 +1424,13 @@ def _question_par_id(qid):
     )
     if not qv:
         return None
-    return {
-        'id': qv.slug,
-        'texte': qv.texte,
-        'phrase_cle': qv.phrase_cle,
-        'auteur_nom': _nom_public(qv.auteur) if qv.auteur else '',
-        'citoyenne': True,
-    }
+    return _formater_question_village(qv, request=request)
 
 
 def _catalogue_questions():
     """Questions citoyennes publiées suivies des 10 questions fondatrices."""
     citoyennes = [
-        {
-            'id': qv.slug,
-            'texte': qv.texte,
-            'phrase_cle': qv.phrase_cle,
-            'auteur_nom': _nom_public(qv.auteur) if qv.auteur else '',
-            'citoyenne': True,
-        }
+        _formater_question_village(qv)
         for qv in QuestionVillage.objects.filter(publie=True).select_related('auteur', 'auteur__profile').order_by('-created')[:50]
     ]
     return citoyennes, citoyennes + list(QUESTIONS_QDJ)
@@ -1466,7 +1545,13 @@ def questions(request):
     # Le cadenas tient aussi en haut de page : jamais une réponse gardée pour soi.
     circulation = en_circulation(timezone.localdate())
     questions_citoyennes, catalogue_complet = _catalogue_questions()
+    vedette_obj = QuestionVedette.objects.filter(active=True).first()
+    question_vedette = None
+    if vedette_obj and vedette_obj.question_id:
+        question_vedette = _question_par_id(vedette_obj.question_id)
     ids_avec_visages = [q['id'] for q in circulation] + [q['id'] for q in questions_citoyennes]
+    if question_vedette and question_vedette['id'] not in ids_avec_visages:
+        ids_avec_visages.append(question_vedette['id'])
     visages = {}
     for rep in (ReponseQDJ.objects.filter(publie=True, consent_profil=True, user__is_active=True,
                                           question_id__in=ids_avec_visages)
@@ -1488,9 +1573,16 @@ def questions(request):
 
     question_active = _question_par_id(q_active) if q_active else None
     personne = User.objects.filter(username=u_active).first() if u_active else None
+    vedette_contexte = (
+        {**enrichir(question_vedette),
+         'visage': (visages.get(question_vedette['id']) or [None])[0],
+         'autres_visages': visages.get(question_vedette['id'], [])[1:4]}
+        if question_vedette else None
+    )
     return render(request, 'questions.html', {
         'reponses': reponses,
         'tetes': tetes,
+        'question_vedette': vedette_contexte,
         'circulation': [{**enrichir(q), 'visage': (visages.get(q['id']) or [None])[0],
                          'autres_visages': visages.get(q['id'], [])[1:4]} for q in circulation],
         'questions_village': [{**enrichir(q), 'visage': (visages.get(q['id']) or [None])[0],
@@ -1523,6 +1615,11 @@ def repondre_qdj(request):
     consent_pub_actif = (not anonyme) and a_consentement_publication(request.user)
     est_accredite = (not anonyme) and _profil(request.user).est_autonome()
     relais_par = rda.nom_usager_relais(request.POST.get('relais_par') or request.GET.get('par'))
+    relais_nom = ''
+    if relais_par:
+        u_relais = User.objects.filter(username=relais_par, is_active=True).select_related('profile').first()
+        if u_relais:
+            relais_nom = _nom_public(u_relais)
 
     if request.method == 'POST':
         if anonyme and rda.est_un_robot(request.POST):
@@ -1581,6 +1678,7 @@ def repondre_qdj(request):
                     'mode': mode_err,
                     'erreur': erreur,
                     'relais_par': relais_par,
+                    'relais_nom': relais_nom,
                 })
                 resp_err['Permissions-Policy'] = 'camera=(self), microphone=(self)'
                 return resp_err
@@ -1692,6 +1790,7 @@ def repondre_qdj(request):
         'video_max_mo': medias.VIDEO_MAX_MO,
         'audio_max_mo': medias.AUDIO_MAX_MO,
         'relais_par': relais_par,
+        'relais_nom': relais_nom,
     })
     resp_get['Permissions-Policy'] = 'camera=(self), microphone=(self)'
     return resp_get
@@ -1710,8 +1809,25 @@ def merci_qdj(request):
     lien = 'https://neovillage.org/accueil/?' + urlencode(
         {'q': qid, 'relais': '1', 'de': prenom, 'par': request.user.username}) + '#visages'
     texte = question['texte'].strip()
-    message = (f"{prenom} te passe le micro 🎙️ « {texte} » Une minute pour répondre depuis ton village, "
-               "en vidéo, en vocal ou par écrit. Puis passe-le à ton tour !")
+    porteur_nom = (question.get('porteur_nom') or '').strip()
+    porteur_village = (question.get('porteur_village') or '').strip()
+    if porteur_nom and porteur_village:
+        message = (
+            f"{prenom} te passe le micro 🎙️ {porteur_nom} ({porteur_village}) pose cette question cette semaine : "
+            f"« {texte} » Une minute pour répondre en vidéo, en vocal ou par écrit (même sans compte). "
+            "Puis passe-le à ton tour !"
+        )
+    elif porteur_nom:
+        message = (
+            f"{prenom} te passe le micro 🎙️ {porteur_nom} pose cette question au village : "
+            f"« {texte} » Une minute pour répondre en vidéo, en vocal ou par écrit (même sans compte). "
+            "Puis passe-le à ton tour !"
+        )
+    else:
+        message = (
+            f"{prenom} te passe le micro 🎙️ « {texte} » Une minute pour répondre depuis ton village, "
+            "en vidéo, en vocal ou par écrit (même sans compte). Puis passe-le à ton tour !"
+        )
     from .affiches import affiche
     return render(request, 'micro_ouvert/merci.html', {
         'question': {**question, 'affiche': affiche(qid)},
@@ -1921,18 +2037,48 @@ def api_micro_ouvert_accueil(request):
         if len(data) >= 50:
             break
 
+    qv_publiees = list(
+        QuestionVillage.objects
+        .filter(publie=True)
+        .select_related('auteur', 'auteur__profile')
+        .order_by('-created')[:50]
+    )
+    qv_par_slug = {qv.slug: _formater_question_village(qv, request=request) for qv in qv_publiees}
+
+    def _entree_q(qid, qtexte):
+        entree = {'id': qid, 'texte': qtexte}
+        qv_info = qv_par_slug.get(qid)
+        if qv_info:
+            entree.update({
+                'phrase_cle': qv_info['phrase_cle'],
+                'porteur_nom': qv_info['porteur_nom'],
+                'porteur_village': qv_info['porteur_village'],
+                'porteur_photo': qv_info['porteur_photo'],
+                'porteur_username': qv_info['porteur_username'],
+                'porteur_signature': qv_info['porteur_signature'],
+                'contexte': qv_info['contexte'],
+                'amorces': qv_info['amorces_perso'],
+                'video_url': qv_info['video_url'],
+                'thumbnail_url': qv_info['thumbnail_url'],
+            })
+        return entree
+
     questions = []
     ids_q_ajoutes = set()
     if vedette and vedette.question_id:
-        questions.append({'id': vedette.question_id, 'texte': vedette.question_texte})
+        questions.append(_entree_q(vedette.question_id, vedette.question_texte))
         ids_q_ajoutes.add(vedette.question_id)
+    for qv in qv_publiees[:12]:
+        if qv.slug not in ids_q_ajoutes:
+            questions.append(_entree_q(qv.slug, qv.texte))
+            ids_q_ajoutes.add(qv.slug)
     for q in QUESTIONS_QDJ:
         if q['id'] not in ids_q_ajoutes:
-            questions.append({'id': q['id'], 'texte': q['texte']})
+            questions.append(_entree_q(q['id'], q['texte']))
             ids_q_ajoutes.add(q['id'])
     for qid, qtexte in questions_vues_reponses.items():
         if qid not in ids_q_ajoutes:
-            questions.append({'id': qid, 'texte': qtexte})
+            questions.append(_entree_q(qid, qtexte))
             ids_q_ajoutes.add(qid)
 
     # Tendance : l'élan récent des voix publiques (Yonathan, 21/12/26 : « celles qui sont trending »).

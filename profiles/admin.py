@@ -90,9 +90,9 @@ class ConsentementPublicationAdmin(admin.ModelAdmin):
 
 @admin.register(QuestionVillage)
 class QuestionVillageAdmin(admin.ModelAdmin):
-    list_display = ("slug", "phrase_cle", "texte", "auteur", "source_phrase_cle", "publie", "created")
+    list_display = ("slug", "phrase_cle", "porteur_nom", "porteur_village", "texte", "auteur", "publie", "created")
     list_filter = ("publie", "source_phrase_cle")
-    search_fields = ("slug", "texte", "phrase_cle", "auteur__username")
+    search_fields = ("slug", "texte", "phrase_cle", "contexte", "porteur_nom", "porteur_village", "auteur__username")
 
 
 @admin.register(JetonActivationProfil)

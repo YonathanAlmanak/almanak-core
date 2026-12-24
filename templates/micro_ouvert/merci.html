@@ -13,6 +13,10 @@
 .mm-carte { position: relative; overflow: hidden; margin: 1.4rem 0 0; padding: 1.4rem 1.3rem; border-radius: 14px; background: var(--fond); text-align: left; }
 .mm-carte small { display: block; margin-bottom: .4rem; font-weight: 700; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; opacity: .85; }
 .mm-carte p { position: relative; margin: 0; font: italic 400 1.35rem/1.2 var(--serif); }
+.mm-porteur { margin-top: .55rem; font-size: .86rem; font-weight: 600; opacity: .9; }
+.mm-apercu-msg { margin: .9rem 0 .8rem; padding: .8rem .95rem; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); text-align: left; font-size: .88rem; line-height: 1.48; color: var(--ink-soft); }
+.mm-copier { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; width: 100%; min-height: 46px; margin-top: .55rem; border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: 600 .94rem/1 "Work Sans", system-ui, sans-serif; cursor: pointer; }
+.mm-copier:hover { border-color: var(--accent); color: var(--accent); }
 .mm-relais { margin: 1.6rem 0 0; }
 .mm-cercles { display: flex; justify-content: center; gap: 10px; margin: 0 0 .7rem; }
 .mm-cercles span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #b0643f; transition: background .3s, transform .3s; }
@@ -42,12 +46,15 @@
   <div class="mm-carte" style="{{ question.affiche }}">
     <small>La question que tu passes</small>
     <p>« {{ question.texte }} »</p>
+    {% if question.porteur_signature %}<div class="mm-porteur">Portée par {{ question.porteur_signature }}</div>{% endif %}
   </div>
 
   <div class="mm-relais" id="mm-relais" data-lien="{{ lien_relais }}" data-message="{{ message_relais }}">
     <div class="mm-cercles" aria-hidden="true"><span></span><span></span><span></span></div>
     <p class="mm-consigne" id="mm-consigne">Passe-le à 3 personnes : un voisin, une amie, quelqu’un que tu admires.</p>
+    <p class="mm-apercu-msg">{{ message_relais }}</p>
     <button type="button" class="mm-passer" id="mm-passer">Passe le micro <span aria-hidden="true">↗</span></button>
+    <button type="button" class="mm-copier" id="mm-copier">📋 Copier le message et le lien</button>
     <p class="mm-fait" id="mm-fait" role="status" aria-live="polite"></p>
   </div>
   {% if voix_amenees %}
@@ -92,6 +99,8 @@
       copier();
     }
   });
+  var btnCopier = document.getElementById('mm-copier');
+  if (btnCopier) { btnCopier.addEventListener('click', copier); }
 })();
 </script>
 {% endblock %}
