@@ -43,7 +43,55 @@
   background: rgba(255,255,255,.18); color: var(--encre);
   font-size: .75rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase;
 }
-.mo-auteur-q { position: relative; margin: .45rem 0 0; font-size: .8rem; opacity: .86; }
+.mo-auteur-q { position: relative; margin: .45rem 0 0; font-size: .82rem; font-weight: 600; opacity: .92; }
+.mo-contexte-mini { position: relative; margin: .45rem 0 0; font-size: .84rem; line-height: 1.42; opacity: .88; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+
+/* Question de la semaine & carte porteur incarné */
+.mo-vedette {
+  margin: 0 0 1.8rem; padding: 1.45rem 1.4rem; border-radius: 14px;
+  background: var(--surface); border: 2px solid var(--logo-or);
+  box-shadow: 0 10px 28px rgba(40, 25, 15, .07);
+  display: grid; gap: .95rem;
+}
+.mo-vedette-entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+.mo-vedette-badge {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .28rem .75rem; border-radius: 999px;
+  background: #e8a948; color: #1a120c;
+  font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+}
+.mo-porteur {
+  display: flex; align-items: center; gap: .75rem;
+  padding: .75rem .95rem; border-radius: 12px;
+  background: var(--bg); border: 1px solid var(--line);
+}
+.mo-porteur-av {
+  width: 46px; height: 46px; flex-shrink: 0; border-radius: 50%; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent); color: #fff; font: 600 1.25rem/1 var(--serif);
+}
+.mo-porteur-av img { width: 100%; height: 100%; object-fit: cover; }
+.mo-porteur-meta { min-width: 0; }
+.mo-porteur-etiquette { display: block; font-size: .73rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); }
+.mo-porteur-nom { display: block; font-size: .96rem; font-weight: 600; color: var(--ink); }
+.mo-porteur-nom a { color: inherit; text-decoration: none; }
+.mo-porteur-nom a:hover { text-decoration: underline; }
+.mo-vedette-q { margin: 0; font: 600 clamp(1.45rem, 3.8vw, 2.05rem)/1.12 var(--serif); color: var(--ink); text-wrap: balance; }
+.mo-porteur-contexte { margin: 0; color: var(--ink-soft); font-size: .96rem; line-height: 1.55; white-space: pre-line; max-width: 64ch; }
+.mo-porteur-video { display: block; width: 100%; max-width: 440px; max-height: 360px; border-radius: 10px; background: #14110d; }
+.mo-vedette-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.mo-btn-vocal {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 44px;
+  padding: 0 1.05rem; border-radius: 999px;
+  border: 1.5px solid var(--line); background: var(--bg); color: var(--ink);
+  font: 600 .9rem/1 "Work Sans", sans-serif; text-decoration: none;
+}
+.mo-btn-vocal:hover { border-color: var(--accent); color: var(--accent); }
+.mo-porteur-bandeau {
+  margin: 0 0 1.5rem; padding: 1.15rem 1.2rem; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line);
+  display: grid; gap: .8rem;
+}
 
 /* Les affiches */
 .mo-affiches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
@@ -195,15 +243,45 @@
 {% if micro_ouvert_ui %}
 <p class="mo-sur">Micro Ouvert · S'entraîner à l'intelligence collective.</p>
 <h1 class="mo-titre">Le village prend la parole.</h1>
-<p class="mo-sous">Un espace pour dialoguer, contribuer et construire ensemble en courtes vidéos d'environ une minute. Découvre les questions du jour ou propose la tienne au néovillage.</p>
+<p class="mo-sous">Un espace pour dialoguer, contribuer et construire ensemble — en vidéo (~1 min), en vocal (30 s, sans caméra) ou par écrit. Découvre la question de la semaine ou propose la tienne au néovillage.</p>
 <div class="mo-actions-haut">
   <a class="mo-btn-poser" href="{% if user.is_authenticated %}/questions/poser/{% else %}/connexion/?next=/questions/poser/{% endif %}">✦ Poser une question au village</a>
   <a href="/carte/" style="font-size:.86rem;font-weight:600;color:var(--accent);text-decoration:none;">📍 Carte du néovillage →</a>
-  <span class="mo-hint-video">Vidéos courtes (~1 min)</span>
+  <span class="mo-hint-video">Vidéo · Vocal (sans caméra) · Écrit</span>
 </div>
 {% else %}
 <h1 class="mo-titre">Trois questions circulent au village</h1>
 <p class="mo-sous">Les mêmes pour tout le monde aujourd'hui. Réponds à celle qui te parle.</p>
+{% endif %}
+
+{% if question_vedette %}
+<section class="mo-vedette" aria-labelledby="titre-question-vedette">
+  <div class="mo-vedette-entete">
+    <span class="mo-vedette-badge">★ Question de la semaine</span>
+    {% if question_vedette.nb_reponses %}<a class="mo-retour" style="min-height:32px;font-size:.88rem;" href="/questions/?q={{ question_vedette.id }}">{{ question_vedette.nb_reponses }} voix déjà enregistrées →</a>{% endif %}
+  </div>
+  {% if question_vedette.porteur_nom %}
+  <div class="mo-porteur">
+    <span class="mo-porteur-av" aria-hidden="true">
+      {% if question_vedette.porteur_photo %}<img src="{{ question_vedette.porteur_photo }}" alt="">{% else %}{{ question_vedette.porteur_nom|slice:":1"|upper }}{% endif %}
+    </span>
+    <span class="mo-porteur-meta">
+      <span class="mo-porteur-etiquette">Portée cette semaine par</span>
+      <span class="mo-porteur-nom">{% if question_vedette.porteur_username %}<a href="/p/{{ question_vedette.porteur_username|urlencode }}/">{{ question_vedette.porteur_nom }}</a>{% else %}{{ question_vedette.porteur_nom }}{% endif %}{% if question_vedette.porteur_village %} · {{ question_vedette.porteur_village }}{% endif %}</span>
+    </span>
+  </div>
+  {% endif %}
+  <h2 class="mo-vedette-q" id="titre-question-vedette">« {{ question_vedette.texte }} »</h2>
+  {% if question_vedette.contexte %}<p class="mo-porteur-contexte">{{ question_vedette.contexte }}</p>{% endif %}
+  {% if question_vedette.video_url %}
+  <video class="mo-porteur-video" src="{{ question_vedette.video_url }}"{% if question_vedette.thumbnail_url %} poster="{{ question_vedette.thumbnail_url }}"{% endif %} controls playsinline webkit-playsinline preload="metadata"></video>
+  {% endif %}
+  <div class="mo-vedette-actions">
+    <a class="mo-btn-poser" href="/questions/repondre/?q={{ question_vedette.id }}">{% if question_vedette.repondu %}Modifier ma réponse{% else %}🎙 Prendre le micro{% endif %}</a>
+    <a class="mo-btn-vocal" href="/questions/repondre/?q={{ question_vedette.id }}&amp;mode=vocal">En vocal (30 s, sans caméra)</a>
+    <a class="mo-btn-vocal" href="/questions/repondre/?q={{ question_vedette.id }}&amp;mode=texte">En 2 phrases écrites</a>
+  </div>
+</section>
 {% endif %}
 <div class="mo-affiches">
   {% for q in circulation %}
@@ -242,7 +320,8 @@
       {% if not q.visage %}{% include "micro_ouvert/_motif.html" with id=q.id %}{% endif %}
       {% if q.phrase_cle %}<span class="mo-phrase-cle">{{ q.phrase_cle }}</span>{% endif %}
       <h3 class="mo-affiche-q">{{ q.texte }}</h3>
-      {% if q.auteur_nom %}<p class="mo-auteur-q">Proposée par {{ q.auteur_nom }}</p>{% endif %}
+      {% if q.porteur_nom %}<p class="mo-auteur-q">Proposée par {{ q.porteur_nom }}{% if q.porteur_village %} · {{ q.porteur_village }}{% endif %}</p>{% endif %}
+      {% if q.contexte and not q.visage %}<p class="mo-contexte-mini">{{ q.contexte }}</p>{% endif %}
       {% if q.visage %}
       <a class="mo-affiche-visage" data-visage href="/questions/?q={{ q.id }}" data-ouvrir="{{ q.visage.id }}" aria-label="Voir la réponse de {{ q.visage.nom }}">
         {% if q.visage.video %}{% if q.visage.thumbnail %}<img src="{{ q.visage.thumbnail.url }}" alt="">
@@ -273,6 +352,29 @@
     </div>
     <a class="mo-retour" href="/questions/">Toutes les voix</a>
   </div>
+  {% if question_active and question_active.porteur_nom or question_active and question_active.contexte or question_active and question_active.video_url %}
+  <div class="mo-porteur-bandeau">
+    {% if question_active.porteur_nom %}
+    <div class="mo-porteur">
+      <span class="mo-porteur-av" aria-hidden="true">
+        {% if question_active.porteur_photo %}<img src="{{ question_active.porteur_photo }}" alt="">{% else %}{{ question_active.porteur_nom|slice:":1"|upper }}{% endif %}
+      </span>
+      <span class="mo-porteur-meta">
+        <span class="mo-porteur-etiquette">Question portée par</span>
+        <span class="mo-porteur-nom">{% if question_active.porteur_username %}<a href="/p/{{ question_active.porteur_username|urlencode }}/">{{ question_active.porteur_nom }}</a>{% else %}{{ question_active.porteur_nom }}{% endif %}{% if question_active.porteur_village %} · {{ question_active.porteur_village }}{% endif %}</span>
+      </span>
+    </div>
+    {% endif %}
+    {% if question_active.contexte %}<p class="mo-porteur-contexte">{{ question_active.contexte }}</p>{% endif %}
+    {% if question_active.video_url %}
+    <video class="mo-porteur-video" src="{{ question_active.video_url }}"{% if question_active.thumbnail_url %} poster="{{ question_active.thumbnail_url }}"{% endif %} controls playsinline webkit-playsinline preload="metadata"></video>
+    {% endif %}
+    <div class="mo-vedette-actions">
+      <a class="mo-btn-poser" href="/questions/repondre/?q={{ question_active.id }}">{% if question_active.repondu %}Modifier ma réponse{% else %}🎙 Prendre le micro{% endif %}</a>
+      <a class="mo-btn-vocal" href="/questions/repondre/?q={{ question_active.id }}&amp;mode=vocal">En vocal (sans caméra)</a>
+    </div>
+  </div>
+  {% endif %}
   {% else %}
   <h2 class="mo-h2">{% if micro_ouvert_ui %}Les vidéos et voix du village{% else %}Les voix du village{% endif %}</h2>
   {% endif %}

@@ -20,9 +20,60 @@
 .rp-identite { margin: 1.2rem 0 0; padding: 1rem 1.2rem 1.1rem; border: 1.5px solid var(--accent); border-radius: 12px; background: var(--surface); }
 .rp-identite legend { padding: 0 .4rem; font: 600 1.15rem/1.2 var(--serif); }
 .rp-piege { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
-.rp-choix { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: .5rem; margin: 1rem 0; }
-.rp-choix button { min-height: 60px; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: 600 1rem/1.2 "Work Sans", sans-serif; cursor: pointer; }
+.rp-choix { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: 1rem 0; }
+.rp-choix button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; min-height: 62px; padding: .45rem .35rem; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: 600 .98rem/1.15 "Work Sans", sans-serif; cursor: pointer; }
+.rp-choix button small { font-size: .74rem; font-weight: 500; opacity: .78; }
 .rp-choix button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: #fff; }
+.rp-choix button[aria-pressed="true"] small { opacity: .92; }
+
+/* Bandeau relais, porteur incarné & pistes d'amorce */
+.rp-relais {
+  display: flex; align-items: center; gap: .75rem; margin: .4rem 0 .8rem;
+  padding: .85rem 1rem; border-radius: 12px;
+  background: var(--or-pale); border: 1.5px solid #e8a948;
+  font-size: .92rem; line-height: 1.45; color: var(--ink);
+}
+.rp-relais-ico {
+  width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%;
+  display: grid; place-items: center; background: #e8a948; font-size: 1.15rem;
+}
+.rp-porteur {
+  margin: .75rem 0 0; padding: 1rem 1.05rem; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line);
+  display: grid; gap: .75rem;
+}
+.rp-porteur-ligne { display: flex; align-items: center; gap: .7rem; }
+.rp-porteur-av {
+  width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent); color: #fff; font: 600 1.2rem/1 var(--serif);
+}
+.rp-porteur-av img { width: 100%; height: 100%; object-fit: cover; }
+.rp-porteur-etiquette { display: block; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.rp-porteur-nom { display: block; font-size: .95rem; font-weight: 600; color: var(--ink); }
+.rp-porteur-contexte { margin: 0; color: var(--ink-soft); font-size: .94rem; line-height: 1.55; white-space: pre-line; }
+.rp-porteur-video { display: block; width: 100%; max-height: 320px; border-radius: 10px; background: #14110d; }
+.rp-amorces { margin: .85rem 0 1rem; }
+.rp-amorces-titre { margin: 0 0 .45rem; font-size: .82rem; font-weight: 600; color: var(--ink-soft); }
+.rp-amorces-liste { display: flex; flex-wrap: wrap; gap: .45rem; }
+.rp-amorce {
+  padding: .48rem .85rem; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  font: 500 .86rem/1.3 "Work Sans", sans-serif; text-align: left; cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.rp-amorce:hover { border-color: var(--accent); }
+.rp-amorce[aria-pressed="true"] { border-color: var(--accent); background: var(--or-pale); color: var(--ink); font-weight: 600; }
+.rp-piste-active {
+  margin: .6rem 0 0; padding: .7rem .9rem; border-radius: 10px;
+  background: var(--or-pale); border: 1px solid #e4d2aa;
+  font-size: .9rem; line-height: 1.45; color: var(--ink);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
+}
+.rp-piste-ecrire {
+  border: 0; background: none; padding: .2rem 0; color: var(--accent);
+  font: 600 .85rem/1 "Work Sans", sans-serif; text-decoration: underline; cursor: pointer;
+}
 .rp-panneau { padding: 1.2rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .rp-gros { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: .45rem; width: 100%; min-height: 62px; padding: .5rem 1rem; border: 0; border-radius: 999px; background: #b9472a; color: #fff; font: 600 1.05rem/1.25 "Work Sans", sans-serif; cursor: pointer; text-align: center; text-decoration: none; }
 .rp-gros.actif { background: #2a1b0b; }
@@ -87,11 +138,36 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
 {% block content %}
 <div class="rp">
   <a class="rp-retour" href="/questions/">{% if micro_ouvert_ui %}Retour à Micro Ouvert{% else %}Retour aux questions{% endif %}</a>
+  {% if relais_nom %}
+  <div class="rp-relais" role="status">
+    <span class="rp-relais-ico" aria-hidden="true">🎙</span>
+    <span><strong>{{ relais_nom }} t'a passé le micro !</strong> Prends 30 secondes à 1 minute pour répondre{% if question.porteur_nom %} à la question de {{ question.porteur_nom }}{% endif %} — en vidéo, en vocal ou par écrit.</span>
+  </div>
+  {% endif %}
   <div class="rp-affiche" style="{{ question.affiche }}">
     {% include "micro_ouvert/_motif.html" with id=question.id %}
     {% if question.phrase_cle %}<span style="position:relative;display:inline-block;margin:0 0 .5rem;padding:.2rem .65rem;border-radius:999px;background:rgba(255,255,255,.18);font-size:.75rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;">{{ question.phrase_cle }}</span>{% endif %}
     <h1>{{ question.texte }}</h1>
   </div>
+  {% if question.porteur_nom or question.contexte or question.video_url %}
+  <div class="rp-porteur">
+    {% if question.porteur_nom %}
+    <div class="rp-porteur-ligne">
+      <span class="rp-porteur-av" aria-hidden="true">
+        {% if question.porteur_photo %}<img src="{{ question.porteur_photo }}" alt="">{% else %}{{ question.porteur_nom|slice:":1"|upper }}{% endif %}
+      </span>
+      <div>
+        <span class="rp-porteur-etiquette">Question portée par</span>
+        <span class="rp-porteur-nom">{{ question.porteur_nom }}{% if question.porteur_village %} · {{ question.porteur_village }}{% endif %}</span>
+      </div>
+    </div>
+    {% endif %}
+    {% if question.contexte %}<p class="rp-porteur-contexte">{{ question.contexte }}</p>{% endif %}
+    {% if question.video_url %}
+    <video class="rp-porteur-video" src="{{ question.video_url }}"{% if question.thumbnail_url %} poster="{{ question.thumbnail_url }}"{% endif %} controls playsinline webkit-playsinline preload="metadata"></video>
+    {% endif %}
+  </div>
+  {% endif %}
   <details class="rp-autres">
     <summary>Choisir une autre question</summary>
     <ul>{% for q in toutes_questions %}{% if q.id != question.id %}<li><a style="{{ q.affiche }}" href="/questions/repondre/?q={{ q.id }}">{% if q.phrase_cle %}{{ q.phrase_cle }} — {% endif %}{{ q.texte }}</a></li>{% endif %}{% endfor %}</ul>
@@ -108,10 +184,25 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
     {% if relais_par %}<input type="hidden" name="relais_par" value="{{ relais_par }}">{% endif %}
 
     <div class="rp-choix" role="group" aria-label="Comment veux-tu répondre ?">
-      <button type="button" data-mode="video" aria-pressed="false">Vidéo</button>
-      <button type="button" data-mode="vocal" aria-pressed="false">Vocal</button>
-      <button type="button" data-mode="texte" aria-pressed="false">Texte</button>
+      <button type="button" data-mode="video" aria-pressed="false"><span>🎬 Vidéo</span><small>~1 min</small></button>
+      <button type="button" data-mode="vocal" aria-pressed="false"><span>🎙 Vocal</span><small>sans caméra</small></button>
+      <button type="button" data-mode="texte" aria-pressed="false"><span>✍️ Écrit</span><small>2–3 phrases</small></button>
     </div>
+
+    {% if question.amorces %}
+    <div class="rp-amorces" id="rp-amorces">
+      <p class="rp-amorces-titre">💡 Une piste pour démarrer (touche pour t'en inspirer) :</p>
+      <div class="rp-amorces-liste">
+        {% for am in question.amorces %}
+        <button type="button" class="rp-amorce" data-amorce="{{ am }}" aria-pressed="false">{{ am }}</button>
+        {% endfor %}
+      </div>
+      <div class="rp-piste-active" id="rp-piste-active" hidden>
+        <span id="rp-piste-texte"></span>
+        <button type="button" class="rp-piste-ecrire" id="rp-piste-ecrire">L'insérer dans le texte</button>
+      </div>
+    </div>
+    {% endif %}
 
     <section class="rp-panneau" data-panneau="video" aria-label="Vidéo"{% if micro_ouvert_ui %} style="margin-top:1rem;"{% endif %}>
       <!-- 1. Studio caméra direct dans la page (getUserMedia + MediaRecorder : iPhone Safari, PWA & ordinateur) -->
@@ -155,7 +246,7 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
       <button type="button" class="rp-gros" id="rec-btn">{% if micro_ouvert_ui %}Enregistrer ma voix{% else %}Enregistrer{% endif %}</button>
       <input class="rp-cache" type="file" name="audio" id="audio-fichier" accept="audio/*">
       <label class="rp-lien" for="audio-fichier">Choisir un fichier audio</label>
-      <p class="rp-aide" id="rec-texte" aria-live="off">{% if micro_ouvert_ui %}Ta voix, ta photo. Cinq minutes au plus.{% else %}Cinq minutes au plus.{% endif %}</p>
+      <p class="rp-aide" id="rec-texte" aria-live="off">{% if micro_ouvert_ui %}Comme un message vocal à un ami — 30 secondes suffisent, sans caméra (5 min max).{% else %}Comme un message vocal à un ami — 5 minutes au plus.{% endif %}</p>
     </section>
 
     <section class="rp-panneau" data-panneau="texte" aria-label="Texte"{% if micro_ouvert_ui %} style="margin-top:1rem;"{% endif %}>
@@ -253,6 +344,46 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
   form.querySelectorAll('.rp-choix button, .rp-choix-simple button').forEach(b => b.addEventListener('click', () => montrer(b.dataset.mode)));
   [cProfil, cAccueil].forEach(c => c.addEventListener('change', direVisible));
   direVisible();
+
+  // ── Amorces cliquables (aident à démarrer en vidéo, vocal ou texte) ──
+  const corpsEl = $('corps'), pisteBox = $('rp-piste-active'), pisteTxt = $('rp-piste-texte'), pisteEcrire = $('rp-piste-ecrire');
+  let amorceChoisie = '';
+  function insererAmorceDansTexte(phrase) {
+    if (!corpsEl || !phrase) return;
+    const actuel = corpsEl.value.trim();
+    const propre = phrase.replace(/…+$/, '').trim() + ' ';
+    corpsEl.value = actuel ? (actuel + '\n' + propre) : propre;
+    montrer('texte');
+    corpsEl.focus();
+    try { corpsEl.setSelectionRange(corpsEl.value.length, corpsEl.value.length); } catch (e) {}
+  }
+  form.querySelectorAll('.rp-amorce').forEach(b => {
+    b.addEventListener('click', () => {
+      const phrase = b.dataset.amorce || '';
+      const meme = amorceChoisie === phrase;
+      amorceChoisie = meme ? '' : phrase;
+      form.querySelectorAll('.rp-amorce').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.amorce === amorceChoisie)));
+      if (!amorceChoisie) {
+        if (pisteBox) pisteBox.hidden = true;
+        return;
+      }
+      if (modeCourant === 'texte') {
+        if (pisteBox) pisteBox.hidden = true;
+        insererAmorceDansTexte(amorceChoisie);
+      } else if (pisteBox && pisteTxt) {
+        pisteTxt.textContent = 'Piste choisie : « ' + amorceChoisie + ' »';
+        pisteBox.hidden = false;
+      }
+    });
+  });
+  if (pisteEcrire) {
+    pisteEcrire.addEventListener('click', () => {
+      if (amorceChoisie) {
+        if (pisteBox) pisteBox.hidden = true;
+        insererAmorceDansTexte(amorceChoisie);
+      }
+    });
+  }
 
   // ── Vidéo : enregistrement caméra direct (getUserMedia + MediaRecorder) + repli natif + import ──
   const camera = $('video-camera'), galerie = $('video-fichier'), vignette = $('vignette-fichier');
@@ -732,7 +863,7 @@ textarea.rp-texte { min-height: 170px; resize: vertical; }
         recBtn.classList.remove('actif'); recTexte.textContent = recInitial;
         const blob = new Blob(morceaux, { type: type });
         if (!blob.size) {
-          apresVocal = null; recBtn.textContent = videoExclusif ? 'Enregistrer ma voix' : 'Enregistrer';
+          apresVocal = null; recBtn.textContent = uiSimplifiee ? 'Enregistrer ma voix' : 'Enregistrer';
           direErreur("Rien n'a été enregistré. Vérifie ton micro, puis recommence.");
           return;
         }
