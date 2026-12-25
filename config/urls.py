@@ -47,10 +47,11 @@ from profiles.views import (
     mes_droits, api_exporter_profil,
     api_portraits, bienvenue,
     api_micro_ouvert_accueil, api_micro_ouvert_consent, api_audio_upload,
-    api_micro_cartes, api_micro_reagir, micro_ouvert_media,
+    api_micro_cartes, api_micro_reagir, api_micro_pepite, micro_ouvert_media,
 )
 from profiles.collaborateurs import (
-    inviter, rejoindre_collaborateur, bienvenue_collaborateur, salon, offre,
+    inviter, cercle_accueil, cercle_accueil_media,
+    rejoindre_collaborateur, bienvenue_collaborateur, salon, offre,
     deposer, retirer_depot, fichier_depot, depot_page, depot_decider,
     approuver_offre, contributions, contributions_decider, api_contributions,
 )
@@ -613,6 +614,8 @@ urlpatterns = [
     # Chantier collaborateur (30/11/26)
     path("rejoindre/collaborateur/<str:jeton>/", rejoindre_collaborateur, name="rejoindre_collaborateur"),
     path("inviter/", inviter, name="inviter"),
+    path("inviter/cercle/<str:jeton>/", cercle_accueil, name="cercle_accueil"),
+    path("inviter/cercle/<str:jeton>/media/<int:pk>/<str:kind>/", cercle_accueil_media, name="cercle_accueil_media"),
     path("bienvenue-collaborateur/", bienvenue_collaborateur, name="bienvenue_collaborateur"),
     path("parvis/", salon, name="parvis"),
     path("parvis/<slug:slug>/", salon, name="salon"),
@@ -728,6 +731,7 @@ urlpatterns = [
     path("api/micro-ouvert/audio/", api_audio_upload),
     path("api/micro-ouvert/cartes/", api_micro_cartes, name="api_micro_cartes"),
     path("api/micro-ouvert/reagir/", api_micro_reagir, name="api_micro_reagir"),
+    path("api/micro-ouvert/<int:pk>/pepite/", api_micro_pepite, name="api_micro_pepite"),
     # Autocomplétion municipalités & géolocalisation
     path("api/municipalites/", api_municipalites),
     path("api/geo/reverse/", api_reverse_geo, name="api_reverse_geo"),

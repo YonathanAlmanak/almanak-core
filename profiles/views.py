@@ -1838,23 +1838,69 @@ def questions(request):
         qs = qs.filter(user__username=u_active)
 
     reactions = {}
+    mes_nuances = {}
+    mes_mots = {}
     if moi:
-        reactions = dict(ResonanceMicroOuvert.objects.filter(user=moi)
-                         .values_list('reponse_id', 'type'))
+        for rid, rtype, rnuance, rmot in (
+            ResonanceMicroOuvert.objects.filter(user=moi)
+            .values_list('reponse_id', 'type', 'nuance', 'mot')
+        ):
+            reactions[rid] = rtype
+            if rtype == 'resonance':
+                mes_nuances[rid] = rnuance or 'resonance'
+                mes_mots[rid] = rmot or ''
 
     # Les visages d'abord (Yonathan, 01/12/26), puis alternance par auteur pour qu'un seul membre ne monopolise jamais le haut.
     # Un vocal compte comme un visage : il porte une voix (Yonathan, 06/12/26).
     brutes = list(qs.annotate(sans_visage=Case(When(video='', audio='', then=1), default=0))
-                    .order_by('sans_visage', '-created')[:90])
+                    .order_by('-est_pepite', 'sans_visage', '-created')[:90])
     avec_media = _intercaler_par_auteur([r for r in brutes if r.sans_visage == 0])
     texte_seul = _intercaler_par_auteur([r for r in brutes if r.sans_visage == 1])
     reponses = (avec_media + texte_seul)[:60]
+
+    rep_ids = [r.id for r in reponses]
+    auteurs_ids = {r.user_id for r in reponses}
+    nb_voix_auteur = dict(
+        ReponseQDJ.objects.filter(user_id__in=auteurs_ids, publie=True, consent_profil=True)
+        .values('user_id').annotate(n=Count('id')).values_list('user_id', 'n')
+    ) if auteurs_ids else {}
+    nuances_par_rep = {}
+    echos_par_rep = {}
+    if rep_ids:
+        for res in (
+            ResonanceMicroOuvert.objects
+            .filter(reponse_id__in=rep_ids, type='resonance', user__is_active=True)
+            .select_related('user', 'user__profile')
+            .order_by('-created')
+        ):
+            d_n = nuances_par_rep.setdefault(
+                res.reponse_id, {'resonance': 0, 'sagesse': 0, 'humour': 0, 'lumineux': 0}
+            )
+            cle_n = res.nuance if res.nuance in d_n else 'resonance'
+            d_n[cle_n] += 1
+            if res.mot and len(echos_par_rep.get(res.reponse_id, [])) < 3:
+                echos_par_rep.setdefault(res.reponse_id, []).append({
+                    'auteur': _nom_public(res.user),
+                    'nuance': cle_n,
+                    'mot': res.mot,
+                })
+
+    from datetime import timedelta as _td
+    seuil_nouvelle_voix = timezone.now() - _td(days=21)
     for rep in reponses:
         rep.nom = _nom_public(rep.user)
         rep.question = _sans_orphelin(rep.question_texte)
         rep.affiche = affiche(rep.question_id)
         rep.a_moi = moi is not None and rep.user_id == moi.id
         rep.resonne = reactions.get(rep.id) == 'resonance'
+        rep.ma_nuance = mes_nuances.get(rep.id, '')
+        rep.mon_mot = mes_mots.get(rep.id, '')
+        rep.nuances = nuances_par_rep.get(rep.id, {'resonance': 0, 'sagesse': 0, 'humour': 0, 'lumineux': 0})
+        rep.echos = echos_par_rep.get(rep.id, [])
+        rep.nouvelle_voix = (
+            rep.user.date_joined >= seuil_nouvelle_voix
+            or nb_voix_auteur.get(rep.user_id, 0) <= 2
+        )
         # Sans phrase-clé, la citation est le début du texte : ne pas l'écrire deux fois.
         repete = bool(rep.citation) and rep.corps.startswith(rep.citation)
         rep.phrase = rep.corps if repete or not rep.citation else rep.citation
@@ -2104,8 +2150,33 @@ def repondre_qdj(request):
 
         medias.en_arriere_plan(_copier_reponse_dans_voute, rep.pk)
         from django.utils import timezone as _tz
-        _profil(proprietaire).derniere_activite = _tz.now()
-        _profil(proprietaire).save(update_fields=['derniere_activite'])
+        prof_prop = _profil(proprietaire)
+        prof_prop.derniere_activite = _tz.now()
+        prof_prop.save(update_fields=['derniere_activite'])
+
+        # Alerter le parrain, les garants et le passeur de micro à la 1re voix publique d'un nouvel arrivant
+        if cree and rep.publie and rep.consent_profil:
+            nb_publiques = ReponseQDJ.objects.filter(
+                user=proprietaire, publie=True, consent_profil=True
+            ).count()
+            if nb_publiques == 1:
+                destinataires = set(
+                    Vouch.objects.filter(cible=proprietaire, source__is_active=True)
+                    .values_list('source_id', flat=True)
+                )
+                if prof_prop.parrain_id and prof_prop.parrain.is_active:
+                    destinataires.add(prof_prop.parrain_id)
+                if rep.relais_par_id and rep.relais_par.is_active:
+                    destinataires.add(rep.relais_par_id)
+                destinataires.discard(proprietaire.pk)
+                nom_voix = _nom_public(proprietaire)
+                for uid_dest in destinataires:
+                    Notification.objects.create(
+                        user_id=uid_dest,
+                        type=Notification.ECHO_MICRO,
+                        texte=f"✨ {nom_voix} vient de prendre le micro pour la première fois — viens l'écouter et lui faire écho !",
+                        lien=f"/questions/?user={proprietaire.username}",
+                    )
 
         if nouveau_membre:
             flash.success(request, f"Bienvenue au Néovillage, {identite['prenom']} ✦ Ta voix est au village.")
@@ -2265,24 +2336,97 @@ def api_micro_cartes(request):
 @login_required
 @require_http_methods(["POST"])
 def api_micro_reagir(request):
-    """POST {reponse_id, action: 'resonance'|'passe'|'retirer'} → enregistre la réaction."""
+    """POST {reponse_id, action: 'resonance'|'passe'|'retirer', nuance?, mot?} → enregistre l'écho et notifie l'auteur."""
+    nuances_valides = {
+        ResonanceMicroOuvert.NUANCE_RESONANCE,
+        ResonanceMicroOuvert.NUANCE_SAGESSE,
+        ResonanceMicroOuvert.NUANCE_HUMOUR,
+        ResonanceMicroOuvert.NUANCE_LUMINEUX,
+    }
     try:
         data = json.loads(request.body)
         reponse_id = data.get('reponse_id')
-        action = data.get('action', 'passe')
-        reponse = ReponseQDJ.objects.get(id=reponse_id, publie=True, consent_profil=True)
+        action = data.get('action')
+        nuance = (data.get('nuance') or '').strip().lower()
+        mot = " ".join(str(data.get('mot') or '').split())[:180]
+        if not action:
+            action = 'resonance' if nuance in nuances_valides else 'passe'
+        if nuance not in nuances_valides:
+            nuance = ResonanceMicroOuvert.NUANCE_RESONANCE
+        reponse = ReponseQDJ.objects.select_related('user').get(id=reponse_id, publie=True, consent_profil=True)
     except (ReponseQDJ.DoesNotExist, Exception):
         return JsonResponse({'ok': False, 'erreur': 'Introuvable'}, status=404)
 
     if action == 'retirer':
         ResonanceMicroOuvert.objects.filter(user=request.user, reponse=reponse).delete()
-    elif action in ('resonance', 'passe'):
+    elif action == 'passe':
         ResonanceMicroOuvert.objects.update_or_create(
-            user=request.user, reponse=reponse, defaults={'type': action})
+            user=request.user, reponse=reponse, defaults={'type': 'passe', 'nuance': 'resonance', 'mot': ''}
+        )
+    elif action == 'resonance':
+        res_obj, _ = ResonanceMicroOuvert.objects.update_or_create(
+            user=request.user,
+            reponse=reponse,
+            defaults={'type': 'resonance', 'nuance': nuance, 'mot': mot},
+        )
+        # Notifier chaleureusement l'auteur (dédupliqué par auteur d'écho + lien de la réponse)
+        if reponse.user_id != request.user.pk and reponse.user.is_active:
+            verbes = {
+                'sagesse': 'a souligné ta sagesse 🦉',
+                'humour': 'a adoré ton humour 😄',
+                'lumineux': 'a trouvé ta parole lumineuse 💡',
+                'resonance': 'a fait résonner ta voix ✦',
+            }
+            nom_echo = _nom_public(request.user)
+            verbe = verbes.get(nuance, verbes['resonance'])
+            suffixe = f" : « {mot[:110]} »" if mot else "."
+            texte = f"{nom_echo} {verbe} sur ton Micro Ouvert{suffixe}"[:255]
+            lien_rep = f"/questions/?q={reponse.question_id}&user={reponse.user.username}"
+            existante = Notification.objects.filter(
+                user=reponse.user,
+                type=Notification.ECHO_MICRO,
+                lien=lien_rep,
+                texte__startswith=f"{nom_echo} ",
+            ).first()
+            if existante:
+                existante.texte = texte
+                existante.lu = False
+                existante.save(update_fields=['texte', 'lu'])
+            else:
+                Notification.objects.create(
+                    user=reponse.user,
+                    type=Notification.ECHO_MICRO,
+                    texte=texte,
+                    lien=lien_rep,
+                )
     else:
         return JsonResponse({'ok': False, 'erreur': 'Action inconnue'}, status=400)
-    nb = reponse.resonances.filter(type='resonance').count()
-    return JsonResponse({'ok': True, 'nb_resonances': nb})
+
+    compteurs = {'resonance': 0, 'sagesse': 0, 'humour': 0, 'lumineux': 0}
+    for n_val in reponse.resonances.filter(type='resonance').values_list('nuance', flat=True):
+        cle = n_val if n_val in compteurs else 'resonance'
+        compteurs[cle] += 1
+    nb = sum(compteurs.values())
+    return JsonResponse({
+        'ok': True,
+        'nb_resonances': nb,
+        'nuance': nuance if action == 'resonance' else '',
+        'mot': mot if action == 'resonance' else '',
+        'nuances': compteurs,
+    })
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_micro_pepite(request, pk):
+    """Épingle ou retire une voix comme « ✨ Pépite » (réservé aux admins et éditeurs)."""
+    prof = _profil(request.user)
+    if not (request.user.is_staff or request.user.is_superuser or prof.is_admin() or prof.is_editeur()):
+        return JsonResponse({'ok': False, 'erreur': 'Réservé aux admins et éditeurs.'}, status=403)
+    rep = get_object_or_404(ReponseQDJ, pk=pk)
+    rep.est_pepite = not rep.est_pepite
+    rep.save(update_fields=['est_pepite'])
+    return JsonResponse({'ok': True, 'est_pepite': rep.est_pepite})
 
 
 def api_micro_ouvert_accueil(request):
@@ -2318,10 +2462,40 @@ def api_micro_ouvert_accueil(request):
         .order_by('-created')[:120]
     )
 
+    reponses_list = list(reponses_qs)
+    rep_ids_acc = [r.pk for r in reponses_list]
+    auteurs_ids_acc = {r.user_id for r in reponses_list}
+    nb_voix_auteur_acc = dict(
+        ReponseQDJ.objects.filter(user_id__in=auteurs_ids_acc, publie=True, consent_profil=True)
+        .values('user_id').annotate(n=Count('id')).values_list('user_id', 'n')
+    ) if auteurs_ids_acc else {}
+    nuances_acc = {}
+    echos_publics_acc = {}
+    if rep_ids_acc:
+        for res in (
+            ResonanceMicroOuvert.objects
+            .filter(reponse_id__in=rep_ids_acc, type='resonance', user__is_active=True)
+            .select_related('user', 'user__profile')
+            .order_by('-created')
+        ):
+            dn = nuances_acc.setdefault(
+                res.reponse_id, {'resonance': 0, 'sagesse': 0, 'humour': 0, 'lumineux': 0}
+            )
+            cle = res.nuance if res.nuance in dn else 'resonance'
+            dn[cle] += 1
+            if res.mot and len(echos_publics_acc.get(res.reponse_id, [])) < 2:
+                p_res = getattr(res.user, 'profile', None)
+                echos_publics_acc.setdefault(res.reponse_id, []).append({
+                    'auteur': _nom_public(res.user),
+                    'village': (p_res.village or '').strip() if p_res else '',
+                    'nuance': cle,
+                    'mot': res.mot,
+                })
+
     # Précharger le dernier consentement neovillage-pub-v1 par utilisateur (zéro N+1).
     consentements_actifs = {}
     if ui_simplifiee:
-        user_ids = {r.user_id for r in reponses_qs if not r.source_id}
+        user_ids = {r.user_id for r in reponses_list if not r.source_id}
         if user_ids:
             for cid_uid, accorde in (
                 ConsentementPublication.objects
@@ -2332,10 +2506,14 @@ def api_micro_ouvert_accueil(request):
                 if cid_uid not in consentements_actifs:
                     consentements_actifs[cid_uid] = bool(accorde)
 
+    from datetime import timedelta as _td_acc
+    from django.utils import timezone as _tz_acc
+    seuil_nv_acc = _tz_acc.now() - _td_acc(days=21)
+
     data = []
     reponses_publiques = []
     questions_vues_reponses = {}
-    for rep in reponses_qs:
+    for rep in reponses_list:
         p = getattr(rep.user, 'profile', None)
         if p is None:
             continue
@@ -2354,6 +2532,11 @@ def api_micro_ouvert_accueil(request):
         duree = (rep.duree_texte or '').strip() or (
             'Vocal' if type_rep == 'audio' else ('Texte' if type_rep == 'texte' else 'Vidéo')
         )
+        rep_nuances = nuances_acc.get(rep.pk, {'resonance': 0, 'sagesse': 0, 'humour': 0, 'lumineux': 0})
+        nouvelle_voix = (
+            not est_archive
+            and (rep.user.date_joined >= seuil_nv_acc or nb_voix_auteur_acc.get(rep.user_id, 0) <= 2)
+        )
         item = {
             'id': f"{rep.user.username}-{rep.question_id}",
             'username': rep.user.username,
@@ -2368,6 +2551,10 @@ def api_micro_ouvert_accueil(request):
             'duree': duree,
             'accredite': True,
             'est_en_vedette': bool(p.est_en_vedette),
+            'est_pepite': bool(rep.est_pepite),
+            'nouvelle_voix': nouvelle_voix,
+            'nuances': rep_nuances,
+            'echos_publics': echos_publics_acc.get(rep.pk, []),
             'statut': 'collaborateur' if p.is_collaborateur() else 'pionnier',
             'nb_resonances': rep.nb_resonances,
             'created': rep.created.isoformat(),
@@ -2448,12 +2635,28 @@ def api_micro_ouvert_accueil(request):
         q['tendance'] = round(scores.get(q['id'], 0.0), 3)
         q['relais'] = relais.get(q['id'], 0)
 
+    # Sélectionner jusqu'à 6 « Perles des voix du village » (pépites, sagesse/humour/lumineux, nouvelles voix)
+    def _score_perle(it):
+        nu = it.get('nuances') or {}
+        nuances_riches = nu.get('sagesse', 0) + nu.get('humour', 0) + nu.get('lumineux', 0)
+        return (
+            1 if it.get('est_pepite') else 0,
+            nuances_riches,
+            1 if it.get('nouvelle_voix') else 0,
+            it.get('nb_resonances', 0),
+        )
+
+    candidats_perles = [it for it in data if (it.get('citation') or it.get('texte'))]
+    candidats_perles.sort(key=_score_perle, reverse=True)
+    perles = _intercaler_par_auteur(candidats_perles, cle_auteur=lambda it: it['username'])[:6]
+
     resp = JsonResponse({
         'question_vedette': vedette.question_texte if vedette else None,
         'question_vedette_id': vedette.question_id if vedette else None,
         'questions': questions,
         'tendances': en_vogue(scores, exclure=[vedette.question_id] if vedette else []),
         'reponses': data,
+        'perles': perles,
     }, json_dumps_params={'ensure_ascii': False})
     resp['Access-Control-Allow-Origin'] = '*'
     resp['Cache-Control'] = 'public, max-age=300'

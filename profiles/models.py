@@ -277,6 +277,7 @@ class ReponseQDJ(models.Model):
     # Consentements Micro Ouvert — deux niveaux distincts
     consent_profil = models.BooleanField(default=True)   # visible du public : Portrait, Questions, Micro ouvert
     consent_accueil = models.BooleanField(default=False)  # visible sur l'accueil Néovillage
+    est_pepite = models.BooleanField(default=False)       # épingle éditoriale « Perles des voix »
     # Métadonnées et traçabilité d'origine (import historique C1 / visages.js)
     duree_texte = models.CharField(max_length=20, blank=True, default='')
     signature_source = models.CharField(max_length=160, blank=True, default='')
@@ -323,6 +324,8 @@ class Notification(models.Model):
     FETE = 'fete'
     PASSION_COMMUNE = 'passion_commune'
     INITIATION = 'initiation'
+    ECHO_MICRO = 'echo_micro'
+    CERCLE_ACCUEIL = 'cercle_accueil'
     TYPE_CHOICES = [
         (NOUVEAU_PIONNIER, 'Nouveau pionnier'),
         (BABILLARD, 'Babillard'),
@@ -330,6 +333,8 @@ class Notification(models.Model):
         (FETE, 'Mot de fête'),
         (PASSION_COMMUNE, 'Passion commune'),
         (INITIATION, 'Initiation membre en règle'),
+        (ECHO_MICRO, 'Écho Micro Ouvert'),
+        (CERCLE_ACCUEIL, 'Cercle d’accueil'),
     ]
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notifications')
@@ -470,10 +475,23 @@ class VoeuFete(models.Model):
 
 
 class ResonanceMicroOuvert(models.Model):
-    """Réaction d'un pionnier à la réponse QDJ d'un autre — swipe du Micro Ouvert."""
+    """Réaction d'un membre à la réponse QDJ d'un autre (nuances sagesse / humour / lumineux + court mot)."""
+    NUANCE_RESONANCE = 'resonance'
+    NUANCE_SAGESSE = 'sagesse'
+    NUANCE_HUMOUR = 'humour'
+    NUANCE_LUMINEUX = 'lumineux'
+    NUANCES = [
+        (NUANCE_RESONANCE, 'Ça résonne'),
+        (NUANCE_SAGESSE, 'Sagesse'),
+        (NUANCE_HUMOUR, 'Humour'),
+        (NUANCE_LUMINEUX, 'Lumineux'),
+    ]
+
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='resonances_donnees')
     reponse = models.ForeignKey(ReponseQDJ, on_delete=models.CASCADE, related_name='resonances')
     type = models.CharField(max_length=12, default='resonance')  # 'resonance' ou 'passe'
+    nuance = models.CharField(max_length=16, choices=NUANCES, default=NUANCE_RESONANCE)
+    mot = models.CharField(max_length=180, blank=True, default='')
     created = models.DateTimeField(default=timezone.now)
 
     class Meta:
@@ -481,7 +499,7 @@ class ResonanceMicroOuvert(models.Model):
         ordering = ['-created']
 
     def __str__(self):
-        return f"{self.user.username} {self.type} → {self.reponse_id}"
+        return f"{self.user.username} {self.type} ({self.nuance}) → {self.reponse_id}"
 
 
 def _jeton_invitation():
@@ -513,8 +531,63 @@ class Invitation(models.Model):
         chemin = f"/inscription/{self.jeton}/"
         return request.build_absolute_uri(chemin) if request is not None else chemin
 
+    def lien_cercle(self, request=None):
+        chemin = f"/inviter/cercle/{self.jeton}/"
+        return request.build_absolute_uri(chemin) if request is not None else chemin
+
     def __str__(self):
         return f"Invitation de {self.parrain.username} à {self.prenom}"
+
+
+class MotAccueilInvitation(models.Model):
+    """Mot, vocal ou courte vidéo déposé par un membre sur une invitation (« Ils t'attendaient »).
+
+    À l'arrivée de la personne invitée, chaque signature d'un pionnier se transforme
+    automatiquement en Vouch vivant sur son portrait (et notifie sa tribu).
+    """
+    invitation = models.ForeignKey(Invitation, on_delete=models.CASCADE, related_name='mots_accueil')
+    auteur = models.ForeignKey(User, on_delete=models.CASCADE, related_name='mots_accueil_laisses')
+    lien = models.CharField(max_length=80, blank=True, default='')
+    message = models.CharField(max_length=360, blank=True, default='')
+    audio = models.FileField(upload_to='accueil_invitations/audios/', storage=stockage_micro_ouvert, blank=True)
+    video = models.FileField(upload_to='accueil_invitations/videos/', storage=stockage_micro_ouvert, blank=True)
+    thumbnail = models.ImageField(upload_to='accueil_invitations/thumbs/', storage=stockage_micro_ouvert, blank=True)
+    mots_cles = models.JSONField(default=list, blank=True)
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = ('invitation', 'auteur')
+        ordering = ['created']
+
+    @property
+    def audio_url(self):
+        if not self.audio or not self.pk:
+            return ''
+        from django.urls import reverse
+        return reverse('cercle_accueil_media', kwargs={
+            'jeton': self.invitation.jeton, 'pk': self.pk, 'kind': 'audio',
+        })
+
+    @property
+    def video_url(self):
+        if not self.video or not self.pk:
+            return ''
+        from django.urls import reverse
+        return reverse('cercle_accueil_media', kwargs={
+            'jeton': self.invitation.jeton, 'pk': self.pk, 'kind': 'video',
+        })
+
+    @property
+    def thumbnail_url(self):
+        if not self.thumbnail or not self.pk:
+            return ''
+        from django.urls import reverse
+        return reverse('cercle_accueil_media', kwargs={
+            'jeton': self.invitation.jeton, 'pk': self.pk, 'kind': 'thumbnail',
+        })
+
+    def __str__(self):
+        return f"Cercle {self.auteur.username} → {self.invitation.prenom}"
 
 
 class OffreCulturelle(models.Model):

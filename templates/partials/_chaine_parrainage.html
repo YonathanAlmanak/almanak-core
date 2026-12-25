@@ -13,8 +13,11 @@
       </div>
       {% if not n.inscrit and n.lien %}
       <div class="ch-actions">
+        {% if n.lien_cercle %}
+          <button type="button" class="iv-copier" data-copier-url="{{ n.lien_cercle }}">🤝 Cercle d'accueil{% if n.nb_mots_cercle %} ({{ n.nb_mots_cercle }}){% endif %}</button>
+        {% endif %}
         <button type="button" class="iv-partager" data-partager-url="{{ n.lien }}" data-partager-nom="{{ n.nom }}" hidden>Partager</button>
-        <button type="button" class="iv-copier" data-copier-url="{{ n.lien }}">Copier le lien</button>
+        <button type="button" class="iv-copier" data-copier-url="{{ n.lien }}">💌 Copier l'invitation</button>
       </div>
       {% endif %}
     </div>

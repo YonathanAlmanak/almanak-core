@@ -400,6 +400,35 @@ def servir_media_vouch(request, vouch, kind):
     )
 
 
+def servir_media_cercle_accueil(request, mot, kind):
+    """Diffuse un média du Cercle d'accueil uniquement si le jeton est actif ou pour un acteur légitime."""
+    if kind not in TYPES_MEDIAS:
+        raise Http404
+    inv = mot.invitation
+    user = request.user
+    est_acteur = (
+        user is not None
+        and getattr(user, "is_authenticated", False)
+        and (
+            user.pk in (mot.auteur_id, inv.parrain_id, inv.utilisee_par_id)
+            or getattr(user, "is_staff", False)
+        )
+    )
+    if inv.utilisee_par_id and not est_acteur:
+        raise Http404
+    champ = getattr(mot, kind, None)
+    nom_relatif = getattr(champ, "name", "") if champ else ""
+    if not nom_relatif:
+        raise Http404
+    return servir_fichier_prive(
+        request,
+        nom_relatif,
+        kind,
+        est_public=False,
+        autoriser_fallback_legacy=False,
+    )
+
+
 # ── Cycle de vie transactionnel des médias privés (Vague 3.2 / CONS-03) ──────
 
 

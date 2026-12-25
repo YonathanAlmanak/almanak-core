@@ -95,11 +95,16 @@
 
   {% if nouvelle_inv and not nouvelle_inv.utilisee_par %}
   <div class="iv-nouveau" role="status">
-    <p>Lien prêt pour <strong>{{ nouvelle_inv.prenom }}</strong>{% if nouvelle_inv.village %} — {{ nouvelle_inv.village }}{% endif %} :</p>
+    <p>Invitation prête pour <strong>{{ nouvelle_inv.prenom }}</strong>{% if nouvelle_inv.village %} — {{ nouvelle_inv.village }}{% endif %} :</p>
+    <p style="font-size:.84rem;color:var(--ink-soft);margin:0 0 .65rem;">💡 Astuce : fais d'abord signer 2 ou 3 proches dans son <strong>Cercle d'accueil</strong> pour qu'il/elle voie sa tribu avant même d'entrer !</p>
+    <div class="iv-lien-box" style="margin-bottom:.65rem;">
+      <button type="button" class="iv-partager" style="background:#8a5a18;" data-copier-url="{{ nouvelle_inv.lien_cercle_courant }}">🤝 Copier le lien du Cercle d'accueil</button>
+      <a href="{{ nouvelle_inv.lien_cercle_courant }}" class="iv-copier" style="display:inline-flex;align-items:center;text-decoration:none;">Ouvrir le cercle →</a>
+    </div>
     <div class="iv-lien-box">
       <input type="text" readonly value="{{ nouvelle_inv.lien_courant }}" id="lien-nouveau" aria-label="Lien d'invitation">
       <button type="button" class="iv-partager" data-partager-url="{{ nouvelle_inv.lien_courant }}" data-partager-nom="{{ nouvelle_inv.prenom }}" hidden>Partager</button>
-      <button type="button" class="iv-copier" data-copier-url="{{ nouvelle_inv.lien_courant }}">Copier le lien</button>
+      <button type="button" class="iv-copier" data-copier-url="{{ nouvelle_inv.lien_courant }}">💌 Copier l'invitation</button>
     </div>
   </div>
   {% endif %}
