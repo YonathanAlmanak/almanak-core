@@ -581,21 +581,46 @@ def profil_public(request, username):
             .select_related("user")
             .order_by("-id")[:4]
         )
-    # Vouches (garants + témoignages)
-    vouches = Vouch.objects.filter(cible=pionnier).select_related("source__profile")[:8]
-    vouches_avec_message = Vouch.objects.filter(
-        cible=pionnier
-    ).exclude(message="").select_related("source__profile")[:5]
-    nb_vouches = Vouch.objects.filter(cible=pionnier).count()
+    # Vouches (garants + témoignages vivants : écrit, vocal, vidéo, mots-clés)
+    from .toile import (
+        LIENS_RECONNAISSANCE,
+        QUALITES_RECONNAISSANCE,
+        cle_mot_cle,
+        decouper_passions_profil,
+    )
+    vouches_qs = Vouch.objects.filter(cible=pionnier, source__is_active=True).select_related("source__profile")
+    vouches = list(vouches_qs[:12])
+    nb_vouches = vouches_qs.count()
+    temoignages_qs = vouches_qs.filter(
+        Q(message__gt="") | Q(audio__gt="") | Q(video__gt="") | ~Q(mots_cles=[])
+    )
+    if not est_moi:
+        temoignages_qs = temoignages_qs.filter(masque_par_cible=False)
+    vouches_temoignages = list(temoignages_qs[:16])
+    vouches_avec_message = [v for v in vouches_temoignages if not v.masque_par_cible][:8]
     # Mots de fête épinglés par la personne elle-même (Q817)
     from .models import VoeuFete
     mots_de_fete = (VoeuFete.objects.filter(cible=pionnier, epingle=True, source__is_active=True)
                     .select_related("source__profile").order_by("-annee", "-created")[:6])
-    j_ai_vouche = (
-        request.user.is_authenticated
-        and not est_moi
-        and Vouch.objects.filter(source=request.user, cible=pionnier).exists()
-    )
+    mon_vouch = None
+    est_pionnier_visiteur = False
+    mes_passions_cles = set()
+    if request.user.is_authenticated:
+        profil_visiteur = _profil(request.user)
+        est_pionnier_visiteur = not profil_visiteur.is_collaborateur()
+        mes_passions_cles = {
+            cle_mot_cle(t) for t in decouper_passions_profil(profil_visiteur, inclure_specialites=False, max_items=30)
+        }
+        if not est_moi:
+            mon_vouch = Vouch.objects.filter(source=request.user, cible=pionnier).first()
+    j_ai_vouche = mon_vouch is not None
+    progression = profil_obj.progression_vouch()
+    progression["anneaux_remplis"] = range(min(progression["nb"], progression["seuil"]))
+    progression["anneaux_vides"] = range(max(0, progression["seuil"] - progression["nb"]))
+    passions_avec_etat = [
+        {"label": t, "partagee": cle_mot_cle(t) in mes_passions_cles}
+        for t in passions_tags
+    ]
     # Réponses QDJ publiées (toutes, pour la section Questions du jour)
     reponses_qdj = (
         ReponseQDJ.objects
@@ -686,6 +711,14 @@ def profil_public(request, username):
         "meme_village": meme_village,
         "vouches": vouches,
         "vouches_avec_message": vouches_avec_message,
+        "vouches_temoignages": vouches_temoignages,
+        "mon_vouch": mon_vouch,
+        "est_pionnier_visiteur": est_pionnier_visiteur,
+        "progression_vouch": progression,
+        "qualites_reconnaissance": QUALITES_RECONNAISSANCE,
+        "liens_reconnaissance": LIENS_RECONNAISSANCE,
+        "passions_avec_etat": passions_avec_etat,
+        "prenom_public": profil_obj.nom_artiste or pionnier.first_name or pionnier.username,
         "mots_de_fete": mots_de_fete,
         "nb_vouches": nb_vouches,
         "j_ai_vouche": j_ai_vouche,
@@ -830,32 +863,186 @@ def api_notifs_lues(request):
 @login_required
 @require_http_methods(["POST"])
 def api_vouch(request, username):
-    cible = get_object_or_404(User, username=username)
+    """Un pionnier reconnaît un membre (garant) et peut lui laisser un témoignage écrit, vocal ou vidéo."""
+    from .toile import parser_mots_cles
+
+    profil_source = _profil(request.user)
+    if profil_source.is_collaborateur():
+        return JsonResponse(
+            {"erreur": "Le vouch et les témoignages de garant sont réservés aux pionniers."},
+            status=403,
+        )
+    cible = get_object_or_404(User, username=username, is_active=True)
     if cible == request.user:
         return JsonResponse({"erreur": "Tu ne peux pas te voucher toi-même."}, status=400)
-    vouch, created = Vouch.objects.get_or_create(source=request.user, cible=cible)
-    if created:
-        # Notifier la cible
-        profil_source = _profil(request.user)
-        nom = profil_source.nom_artiste or request.user.first_name or request.user.username
-        village = f" de {profil_source.village}" if profil_source.village else ""
-        texte = f"{nom}{village} a confirmé sa confiance en toi."
-        lien = f"/p/{request.user.username}/"
-        Notification.objects.create(
-            user=cible, type=Notification.NOUVEAU_PIONNIER,
-            texte=texte, lien=lien,
-        )
+
+    # Lire champs depuis JSON ou FormData
+    payload = {}
+    if request.content_type and "application/json" in request.content_type:
+        try:
+            payload = json.loads(request.body.decode("utf-8") or "{}")
+        except (ValueError, UnicodeDecodeError):
+            payload = {}
+    else:
+        payload = request.POST
+
+    lien = str(payload.get("lien") or "").strip()[:80]
+    message = str(payload.get("message") or "").strip()[:360]
+    if "mots_cles" in payload:
+        mots_cles = parser_mots_cles(payload.get("mots_cles"), max_items=5)
+    elif hasattr(request.POST, "getlist") and request.POST.getlist("mots_cles"):
+        mots_cles = parser_mots_cles(request.POST.getlist("mots_cles"), max_items=5)
+    else:
+        mots_cles = None
+
+    fichier_video = request.FILES.get("video")
+    fichier_audio = request.FILES.get("audio")
+    fichier_thumb = request.FILES.get("thumbnail")
+
+    video_propre = None
+    audio_propre = None
+    thumb_propre = None
+    try:
+        if fichier_video:
+            video_propre, err_v = medias.preparer_video(fichier_video)
+            if err_v:
+                return JsonResponse({"erreur": err_v}, status=400)
+        if fichier_audio:
+            audio_propre, err_a = medias.preparer_audio(fichier_audio)
+            if err_a:
+                return JsonResponse({"erreur": err_a}, status=400)
+        if fichier_thumb:
+            thumb_propre = medias.vignette_propre(fichier_thumb)
+
+        vouch, created = Vouch.objects.get_or_create(source=request.user, cible=cible)
+        avait_temoignage = vouch.a_temoignage()
+        champs_maj = []
+
+        if "lien" in payload:
+            vouch.lien = lien
+            champs_maj.append("lien")
+        if "message" in payload:
+            vouch.message = message
+            champs_maj.append("message")
+        if mots_cles is not None:
+            vouch.mots_cles = mots_cles
+            champs_maj.append("mots_cles")
+        if video_propre is not None:
+            vouch.video.save(video_propre.name, video_propre, save=False)
+            champs_maj.append("video")
+            if vouch.audio:
+                vouch.audio = ""
+                champs_maj.append("audio")
+        elif audio_propre is not None:
+            vouch.audio.save(audio_propre.name, audio_propre, save=False)
+            champs_maj.append("audio")
+            if vouch.video:
+                vouch.video = ""
+                champs_maj.append("video")
+        if thumb_propre is not None:
+            vouch.thumbnail.save(thumb_propre.name, thumb_propre, save=False)
+            champs_maj.append("thumbnail")
+
+        if champs_maj:
+            vouch.save(update_fields=list(dict.fromkeys(champs_maj)))
+    finally:
+        if video_propre is not None:
+            video_propre.nettoyer()
+        if audio_propre is not None:
+            audio_propre.nettoyer()
+
     nb = Vouch.objects.filter(cible=cible).count()
-    return JsonResponse({"ok": True, "cree": created, "nb_vouches": nb})
+    seuil = UserProfile.SEUIL_VOUCHES_INITIATION
+    nom = profil_source.nom_artiste or request.user.first_name or request.user.username
+    village = f" de {profil_source.village}" if profil_source.village else ""
+
+    if created or (not avait_temoignage and vouch.a_temoignage()):
+        if vouch.video:
+            nature = "une courte vidéo de reconnaissance"
+        elif vouch.audio:
+            nature = "un témoignage vocal"
+        elif vouch.message:
+            nature = "un mot de confiance"
+        else:
+            nature = ""
+        if nature:
+            texte = f"{nom}{village} te reconnaît et t'a laissé {nature} sur ton portrait !"
+            lien_notif = f"/p/{cible.username}/#reconnaissances"
+        else:
+            texte = f"{nom}{village} a confirmé sa confiance en toi ({nb}/{seuil} garants)."
+            lien_notif = f"/p/{request.user.username}/"
+        Notification.objects.create(
+            user=cible,
+            type=Notification.NOUVEAU_PIONNIER,
+            texte=texte[:255],
+            lien=lien_notif,
+        )
+
+    if created and nb == seuil:
+        Notification.objects.create(
+            user=cible,
+            type=Notification.INITIATION,
+            texte=f"🎉 Bravo ! Tu as réuni {seuil} garants de confiance : te voilà Membre en règle du Néovillage !",
+            lien=f"/p/{cible.username}/#reconnaissances",
+        )
+
+    return JsonResponse({
+        "ok": True,
+        "cree": created,
+        "vouch_id": vouch.pk,
+        "nb_vouches": nb,
+        "seuil_vouches": seuil,
+        "en_regle": nb >= seuil,
+        "lien": vouch.lien,
+        "message": vouch.message,
+        "mots_cles": vouch.mots_cles,
+        "audio_url": vouch.audio_url,
+        "video_url": vouch.video_url,
+        "thumbnail_url": vouch.thumbnail_url,
+    })
 
 
 @login_required
 @require_http_methods(["POST"])
 def api_unvouch(request, username):
+    if _profil(request.user).is_collaborateur():
+        return JsonResponse({"erreur": "Action réservée aux pionniers."}, status=403)
     cible = get_object_or_404(User, username=username)
     Vouch.objects.filter(source=request.user, cible=cible).delete()
     nb = Vouch.objects.filter(cible=cible).count()
     return JsonResponse({"ok": True, "nb_vouches": nb})
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_vouch_masquer(request, pk):
+    """Permet à la personne concernée de masquer ou réafficher un témoignage sur son portrait."""
+    vouch = get_object_or_404(Vouch, pk=pk)
+    if vouch.cible_id != request.user.pk:
+        return JsonResponse(
+            {"erreur": "Seule la personne concernée peut masquer ou réafficher ce témoignage."},
+            status=403,
+        )
+    valeur = None
+    if request.content_type and "application/json" in request.content_type:
+        try:
+            data = json.loads(request.body.decode("utf-8") or "{}")
+            if "masque" in data:
+                valeur = bool(data["masque"])
+        except (ValueError, UnicodeDecodeError):
+            pass
+    elif "masque" in request.POST:
+        valeur = request.POST.get("masque") in ("1", "true", "True", "oui")
+
+    vouch.masque_par_cible = (not vouch.masque_par_cible) if valeur is None else valeur
+    vouch.save(update_fields=["masque_par_cible"])
+    return JsonResponse({"ok": True, "masque": vouch.masque_par_cible})
+
+
+def vouch_media(request, pk, kind):
+    """Diffuse de façon sûre la vidéo, l'audio ou la vignette d'un témoignage Vouch."""
+    vouch = get_object_or_404(Vouch.objects.select_related("source", "cible"), pk=pk)
+    return medias_prives.servir_media_vouch(request, vouch, kind)
 
 
 @login_required
@@ -1097,35 +1284,131 @@ def api_envoyer_message(request, username):
 
 
 def pionniers(request):
+    from datetime import timedelta
+    from django.utils import timezone
+    from .inscription import nom_public_utilisateur
+    from .toile import (
+        decouper_passions_profil,
+        meilleure_photo_profil,
+        stats_tisseur_pionnier,
+        _vignettes_videos_par_user,
+    )
+
+    ids_attente_c1 = set(
+        JetonActivationProfil.objects.filter(utilise_le__isnull=True).values_list("user_id", flat=True)
+    )
     qs = (
         UserProfile.objects
-        .filter(onboarding_etape__gte=1)
+        .filter(user__is_active=True)
+        .exclude(user_id__in=ids_attente_c1)
+        .exclude(user__username__istartswith="profiltest")
         .select_related("user")
-        .order_by("-id")
+        .order_by("-user__date_joined", "-id")
     )
+    q_nom = request.GET.get("q", "").strip()
     q_specialite = request.GET.get("specialite", "").strip()
     q_village = request.GET.get("village", "").strip()
     q_enseigne = request.GET.get("enseigne", "").strip()
+    onglet = request.GET.get("onglet", "").strip().lower()
+    if onglet not in ("tous", "nouveaux"):
+        onglet = "tous"
 
+    if q_nom:
+        qs = qs.filter(
+            Q(nom_artiste__icontains=q_nom)
+            | Q(user__first_name__icontains=q_nom)
+            | Q(user__username__icontains=q_nom)
+            | Q(village__icontains=q_nom)
+            | Q(passions__icontains=q_nom)
+            | Q(specialites__icontains=q_nom)
+            | Q(bio_courte__icontains=q_nom)
+        )
     if q_specialite:
-        qs = qs.filter(specialites__icontains=q_specialite)
+        qs = qs.filter(Q(specialites__icontains=q_specialite) | Q(passions__icontains=q_specialite))
     if q_village:
         qs = qs.filter(village__icontains=q_village)
     if q_enseigne:
         qs = qs.filter(peut_enseigner__icontains=q_enseigne)
 
+    profils_liste = list(qs)
+    user_ids = [p.user_id for p in profils_liste]
+    garants_map = {}
+    if user_ids:
+        for cid in Vouch.objects.filter(cible_id__in=user_ids).values_list("cible_id", flat=True):
+            garants_map[cid] = garants_map.get(cid, 0) + 1
+
+    mes_vouches_ids = set()
+    est_pionnier = False
+    mon_profil = None
+    if request.user.is_authenticated:
+        mon_profil = _profil(request.user)
+        est_pionnier = not mon_profil.is_collaborateur()
+        mes_vouches_ids = set(
+            Vouch.objects.filter(source=request.user).values_list("cible_id", flat=True)
+        )
+
+    vignettes = _vignettes_videos_par_user(request, user_ids)
+    seuil_nouveau = timezone.now() - timedelta(days=30)
+    seuil_initiation = UserProfile.SEUIL_VOUCHES_INITIATION
+
+    cartes = []
+    nb_nouveaux_total = 0
+    for p in profils_liste:
+        u = p.user
+        nb_g = garants_map.get(u.pk, 0)
+        en_regle = (not p.is_collaborateur()) or (nb_g >= seuil_initiation)
+        est_nouveau = (u.date_joined >= seuil_nouveau) or (p.is_collaborateur() and nb_g < seuil_initiation)
+        if est_nouveau:
+            nb_nouveaux_total += 1
+        photo_url, a_vrai_visage = meilleure_photo_profil(request, p, vignette_video=vignettes.get(u.pk, ""))
+        nom = nom_public_utilisateur(u)
+        cartes.append({
+            "profil": p,
+            "user": u,
+            "nom": nom,
+            "initiale": (nom[:1] or "N").upper(),
+            "photo_url": photo_url,
+            "a_vrai_visage": a_vrai_visage,
+            "passions": decouper_passions_profil(p, inclure_specialites=True, max_items=4),
+            "nb_garants": nb_g,
+            "seuil_garants": seuil_initiation,
+            "anneaux_remplis": range(min(nb_g, seuil_initiation)),
+            "anneaux_vides": range(max(0, seuil_initiation - nb_g)),
+            "en_regle": en_regle,
+            "est_nouveau": est_nouveau,
+            "deja_reconnu": u.pk in mes_vouches_ids,
+            "est_moi": request.user.is_authenticated and u.pk == request.user.pk,
+        })
+
+    if onglet == "nouveaux":
+        cartes_affichees = [c for c in cartes if c["est_nouveau"]]
+        cartes_affichees.sort(key=lambda c: (0 if c["a_vrai_visage"] else 1, c["nb_garants"], -c["user"].pk))
+    else:
+        cartes_affichees = list(cartes)
+        cartes_affichees.sort(key=lambda c: (0 if c["a_vrai_visage"] else 1, -c["user"].pk))
+
     villages = (
         UserProfile.objects
-        .filter(onboarding_etape__gte=1)
+        .filter(user__is_active=True)
         .exclude(village="")
         .values_list("village", flat=True)
         .distinct()
         .order_by("village")
     )
 
+    tisseur = stats_tisseur_pionnier(request.user, request=request) if est_pionnier else None
+
     return render(request, "pionniers.html", {
-        "profils": qs,
+        "profils": [c["profil"] for c in cartes_affichees],
+        "cartes": cartes_affichees,
+        "nb_total": len(cartes),
+        "nb_nouveaux_total": nb_nouveaux_total,
+        "onglet": onglet,
         "est_connecte": request.user.is_authenticated,
+        "est_pionnier": est_pionnier,
+        "mon_profil": mon_profil,
+        "tisseur": tisseur,
+        "q_nom": q_nom,
         "q_specialite": q_specialite,
         "q_village": q_village,
         "q_enseigne": q_enseigne,

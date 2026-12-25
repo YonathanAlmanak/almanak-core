@@ -1,227 +1,526 @@
 {% extends "base.html" %}
-{% block title %}Les pionniers — Almanak{% endblock %}
+{% block title %}Portraits &amp; Pionniers — Almanak{% endblock %}
 
 {% block extra_head %}
 <style>
   .page-entete {
-    padding: 2rem 0 1.5rem;
+    padding: 1.8rem 0 1.25rem;
     border-bottom: 1px solid var(--line);
-    margin-bottom: 2rem;
+    margin-bottom: 1.4rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1rem;
   }
   .page-titre {
     font-family: "Fraunces", Georgia, serif;
-    font-size: 1.9rem;
+    font-size: clamp(1.65rem, 3.2vw, 2.1rem);
     font-weight: 600;
-    margin: 0 0 .4rem;
+    margin: 0 0 .35rem;
     color: var(--ink);
   }
   .page-sous-titre {
-    font-size: .9rem;
+    font-size: .92rem;
     color: var(--ink-soft);
     margin: 0;
   }
+  .entete-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .55rem;
+  }
+  .btn-toile {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .52rem 1rem;
+    border-radius: 999px;
+    border: 1.5px solid #d7b777;
+    background: #fbf5e7;
+    color: #6b4810;
+    font-size: .86rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .btn-toile:hover { background: #f5e7c8; }
 
-  .pionniers-grille {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 1.2rem;
+  /* Bandeau Tisseur de toile (gamification douce pour pionniers) */
+  .tisseur-card {
+    background: linear-gradient(135deg, #fbf7ee 0%, #f3ebd9 100%);
+    border: 1.5px solid #e1cb9e;
+    border-radius: 16px;
+    padding: 1.05rem 1.25rem;
+    margin-bottom: 1.35rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .tisseur-gauche { display: grid; gap: .35rem; flex: 1; min-width: 240px; }
+  .tisseur-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    font-size: .74rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: #8a5a18;
+  }
+  .tisseur-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .9rem;
+    font-size: .88rem;
+    color: var(--ink);
+  }
+  .tisseur-stats strong { color: var(--accent); font-weight: 700; }
+  .tisseur-mission {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    background: #fffdf8;
+    border: 1px solid #e4d4b0;
+    border-radius: 12px;
+    padding: .6rem .85rem;
+    max-width: 410px;
+  }
+  .tisseur-mission img, .tisseur-mission-init {
+    width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none;
+    border: 2px solid #e1a43b;
+  }
+  .tisseur-mission-init {
+    display: grid; place-items: center; background: var(--accent); color: #fff;
+    font-family: "Fraunces", serif; font-weight: 600; font-size: 1.1rem;
+  }
+  .tisseur-mission-txt { font-size: .83rem; line-height: 1.35; color: var(--ink); }
+  .tisseur-mission-txt span { display: block; color: var(--ink-soft); font-size: .76rem; }
+  .tisseur-mission-btn {
+    flex: none;
+    padding: .42rem .8rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: .78rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .tisseur-mission-btn:hover { background: #26402b; }
+
+  .photo-rappel {
+    background: #fff9ec;
+    border: 1px dashed #d7b269;
+    border-radius: 12px;
+    padding: .75rem 1rem;
+    margin-bottom: 1.2rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem;
+    font-size: .86rem;
+    color: #5e4416;
+  }
+  .photo-rappel a {
+    padding: .38rem .85rem; border-radius: 999px; background: #8a5a18; color: #fff;
+    font-size: .8rem; font-weight: 600; text-decoration: none;
   }
 
+  /* Onglets & recherche */
+  .onglets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-bottom: 1rem;
+  }
+  .onglet {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .48rem 1rem;
+    border-radius: 999px;
+    border: 1.2px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: .86rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .onglet.actif {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .onglet-badge {
+    font-size: .74rem;
+    padding: .08rem .44rem;
+    border-radius: 999px;
+    background: rgba(0,0,0,.08);
+  }
+  .onglet.actif .onglet-badge { background: rgba(255,255,255,.22); }
+
+  .filtres-barre {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .6rem;
+    margin-bottom: 1.35rem;
+    align-items: center;
+  }
+  .filtre-nom {
+    flex: 1 1 240px;
+    padding: .58rem .95rem;
+    border: 1.4px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: .92rem;
+    color: var(--ink);
+  }
+  .filtre-nom:focus, .filtre-petit:focus { outline: none; border-color: var(--accent); }
+  .filtre-petit {
+    padding: .55rem .85rem;
+    border: 1.2px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: .85rem;
+    color: var(--ink);
+    width: 165px;
+  }
+  .btn-filtrer {
+    padding: .56rem 1.15rem;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    font-size: .86rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-effacer {
+    padding: .5rem .85rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: .82rem;
+    color: var(--ink-soft);
+    text-decoration: none;
+  }
+
+  /* Grille de portraits vivants */
+  .pionniers-grille {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
+    gap: 1.25rem;
+  }
   .pionnier-carte {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: 16px;
     overflow: hidden;
-    text-decoration: none;
-    color: inherit;
-    display: block;
-    transition: box-shadow .15s, border-color .15s;
+    display: flex;
+    flex-direction: column;
+    transition: box-shadow .18s, transform .18s, border-color .18s;
   }
   .pionnier-carte:hover {
     border-color: var(--accent);
-    box-shadow: 0 2px 12px rgba(59, 93, 66, .1);
+    box-shadow: 0 8px 24px rgba(46, 74, 51, .11);
+    transform: translateY(-2px);
   }
-
-  .pionnier-banniere {
+  .pionnier-visuel-lien {
+    position: relative;
+    display: block;
+    aspect-ratio: 4 / 3;
+    background: linear-gradient(135deg, #efe6d6 0%, #dfcfb5 100%);
+    overflow: hidden;
+    text-decoration: none;
+  }
+  .pionnier-photo {
     width: 100%;
-    height: 80px;
+    height: 100%;
     object-fit: cover;
+    object-position: center 22%;
     display: block;
-    background: var(--accent-soft);
   }
-  .pionnier-banniere-defaut {
+  .pionnier-sans-photo {
     width: 100%;
-    height: 80px;
-    background: linear-gradient(135deg, var(--accent-soft) 0%, #d4e3d5 100%);
-    display: block;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    color: #5b4832;
+  }
+  .pionnier-sans-photo-cercle {
+    width: 68px; height: 68px; border-radius: 50%;
+    background: var(--accent); color: #fff;
+    display: grid; place-items: center;
+    font-family: "Fraunces", serif; font-size: 1.8rem; font-weight: 600;
+    border: 3px solid rgba(255,255,255,.7);
+  }
+  .pionnier-sans-photo-note { font-size: .72rem; opacity: .75; }
+  .pionnier-badge-top {
+    position: absolute;
+    top: .6rem;
+    left: .6rem;
+    padding: .2rem .6rem;
+    border-radius: 999px;
+    font-size: .71rem;
+    font-weight: 700;
+    backdrop-filter: blur(6px);
+  }
+  .pionnier-badge-top--nouveau { background: rgba(232, 169, 72, .94); color: #201507; }
+  .pionnier-badge-top--regle { background: rgba(46, 74, 51, .9); color: #fff; }
+  .pionnier-badge-top--vu {
+    left: auto; right: .6rem;
+    background: rgba(255, 252, 245, .92); color: var(--accent);
+    border: 1px solid rgba(46, 74, 51, .25);
   }
 
   .pionnier-corps {
-    padding: 1rem 1.1rem 1.1rem;
+    padding: .95rem 1.05rem 1.05rem;
     display: flex;
-    gap: .85rem;
-    align-items: flex-start;
+    flex-direction: column;
+    gap: .42rem;
+    flex: 1;
   }
-  .pionnier-avatar-wrap {
-    flex-shrink: 0;
-    margin-top: -2rem;
-  }
-  .pionnier-avatar {
-    width: 52px; height: 52px;
-    border-radius: 50%;
-    object-fit: cover;
-    border: 3px solid var(--surface);
-    background: var(--line);
-    display: block;
-  }
-  .pionnier-avatar-defaut {
-    width: 52px; height: 52px;
-    border-radius: 50%;
-    border: 3px solid var(--surface);
-    background: var(--accent);
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: "Fraunces", serif;
-    font-size: 1.3rem;
-    font-weight: 600;
-    flex-shrink: 0;
-    margin-top: -2rem;
-  }
-
-  .pionnier-info { flex: 1; min-width: 0; }
   .pionnier-nom {
+    font-family: "Fraunces", Georgia, serif;
     font-weight: 600;
-    font-size: .95rem;
-    margin: 0 0 .2rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 1.15rem;
+    line-height: 1.2;
+    margin: 0;
+    color: var(--ink);
+    text-decoration: none;
   }
+  .pionnier-nom:hover { color: var(--accent); }
   .pionnier-village {
-    font-size: .78rem;
+    font-size: .8rem;
     color: var(--ink-soft);
-    margin: 0 0 .4rem;
-  }
-  .pionnier-village::before {
-    content: '📍 ';
-    font-style: normal;
+    margin: 0;
   }
   .pionnier-bio {
     font-size: .82rem;
     color: var(--ink-soft);
-    margin: 0;
+    margin: .1rem 0 0;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
+  .pionnier-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .3rem;
+    margin-top: .2rem;
+  }
+  .pionnier-tag {
+    font-size: .72rem;
+    padding: .15rem .52rem;
+    border-radius: 999px;
+    background: #f5efe3;
+    border: 1px solid #e3d6be;
+    color: #5a452a;
+    text-decoration: none;
+  }
+  .pionnier-tag:hover { border-color: var(--accent); color: var(--accent); }
 
+  .pionnier-pied {
+    margin-top: auto;
+    padding-top: .65rem;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+  }
+  .anneaux-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    font-size: .74rem;
+    color: var(--ink-soft);
+  }
+  .anneau {
+    width: 8px; height: 8px; border-radius: 50%;
+    border: 1.5px solid #cfba92; display: inline-block;
+  }
+  .anneau--on { background: #e1a43b; border-color: #c2821a; }
+
+  .btn-reconnaitre-carte {
+    display: inline-flex;
+    align-items: center;
+    gap: .28rem;
+    padding: .34rem .74rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: .77rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .btn-reconnaitre-carte:hover { background: #26402b; }
+  .btn-voir-carte {
+    font-size: .79rem;
+    font-weight: 600;
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .compteur {
+    font-size: .8rem;
+    color: var(--ink-soft);
+    margin: 0 0 1rem;
+    font-weight: 500;
+  }
   .pionniers-vide {
     text-align: center;
     padding: 3rem 1rem;
     color: var(--ink-soft);
   }
-  .pionniers-vide p { font-size: 1rem; margin: 0 0 .5rem; }
-
-  .compteur {
-    font-size: .78rem;
-    color: var(--ink-soft);
-    margin-bottom: 1.2rem;
-    font-weight: 500;
-  }
-
-  .btn-rejoindre {
-    display: inline-block;
-    padding: .45rem 1.1rem;
-    background: var(--accent);
-    color: #fff;
-    border-radius: 7px;
-    font-size: .88rem;
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .btn-rejoindre:hover { background: #2f4c35; }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="page-entete">
-  <h1 class="page-titre">Les pionniers</h1>
-  <p class="page-sous-titre">Les bâtisseurs du réseau de confiance — les visages de nos villages.</p>
+  <div>
+    <h1 class="page-titre">Les visages du Néovillage</h1>
+    <p class="page-sous-titre">Retrouve qui tu connais, reconnais nos nouveaux arrivants et tisse la toile de confiance.</p>
+  </div>
+  <div class="entete-actions">
+    <a href="/toile/" class="btn-toile">🕸️ Explorer la toile &amp; passions</a>
+  </div>
 </div>
 
-<form method="get" action="/pionniers/" style="display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1.5rem;align-items:flex-end;">
-  <div style="display:flex;flex-direction:column;gap:.2rem;">
-    <label style="font-size:.72rem;font-weight:600;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.07em;">Spécialité</label>
-    <input type="text" name="specialite" value="{{ q_specialite }}"
-           placeholder="Guitare, menuiserie…"
-           style="padding:.45rem .75rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:.88rem;color:var(--ink);outline:none;width:170px;">
+{% if tisseur %}
+<section class="tisseur-card" aria-label="Ta progression de tisseur de toile">
+  <div class="tisseur-gauche">
+    <div class="tisseur-kicker">✦ {{ tisseur.palier }}</div>
+    <div class="tisseur-stats">
+      <span><strong>{{ tisseur.nb_reconnus }}</strong> voisin{{ tisseur.nb_reconnus|pluralize }} reconnu{{ tisseur.nb_reconnus|pluralize }}</span>
+      <span><strong>{{ tisseur.nb_temoignages }}</strong> témoignage{{ tisseur.nb_temoignages|pluralize }} offert{{ tisseur.nb_temoignages|pluralize }}</span>
+      <span><strong>{{ tisseur.nb_mots_cles }}</strong> mot{{ tisseur.nb_mots_cles|pluralize }}-clé{{ tisseur.nb_mots_cles|pluralize }} tissé{{ tisseur.nb_mots_cles|pluralize }}</span>
+      {% if tisseur.nb_a_accueillir %}
+      <span>· <strong>{{ tisseur.nb_a_accueillir }}</strong> nouveau{{ tisseur.nb_a_accueillir|pluralize:"x" }} visage{{ tisseur.nb_a_accueillir|pluralize }} à découvrir</span>
+      {% endif %}
+    </div>
   </div>
-  <div style="display:flex;flex-direction:column;gap:.2rem;">
-    <label style="font-size:.72rem;font-weight:600;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.07em;">Territoire</label>
-    <input type="text" name="village" value="{{ q_village }}"
-           placeholder="Sainte-Émélie…"
-           style="padding:.45rem .75rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:.88rem;color:var(--ink);outline:none;width:170px;">
+  {% if tisseur.prochain_visage %}
+  <div class="tisseur-mission">
+    {% if tisseur.prochain_visage.photo %}
+      <img src="{{ tisseur.prochain_visage.photo }}" alt="">
+    {% else %}
+      <div class="tisseur-mission-init">{{ tisseur.prochain_visage.nom|first|upper }}</div>
+    {% endif %}
+    <div class="tisseur-mission-txt">
+      <strong>{{ tisseur.prochain_visage.nom }}</strong>{% if tisseur.prochain_visage.village %} · {{ tisseur.prochain_visage.village }}{% endif %}
+      <span>{{ tisseur.prochain_visage.raison }} — tu reconnais ce visage ?</span>
+    </div>
+    <a href="{{ tisseur.prochain_visage.url }}" class="tisseur-mission-btn">✦ Reconnaître</a>
   </div>
-  <div style="display:flex;flex-direction:column;gap:.2rem;">
-    <label style="font-size:.72rem;font-weight:600;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.07em;">Peut enseigner</label>
-    <input type="text" name="enseigne" value="{{ q_enseigne }}"
-           placeholder="Écriture, jardinage…"
-           style="padding:.45rem .75rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:.88rem;color:var(--ink);outline:none;width:170px;">
-  </div>
-  <button type="submit"
-          style="padding:.45rem 1rem;background:var(--accent);color:#fff;border:none;border-radius:6px;font-size:.88rem;font-weight:600;cursor:pointer;height:36px;align-self:flex-end;">Filtrer</button>
-  {% if q_specialite or q_village or q_enseigne %}
-  <a href="/pionniers/" style="padding:.45rem .8rem;border:1px solid var(--line);border-radius:6px;font-size:.82rem;color:var(--ink-soft);text-decoration:none;height:36px;display:flex;align-items:center;align-self:flex-end;">✕ Effacer</a>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if est_connecte and mon_profil and not mon_profil.photo and not mon_profil.photo_action %}
+<div class="photo-rappel">
+  <span>📸 Ajoute une vraie photo de toi pour que tes voisins et amis puissent te reconnaître immédiatement dans la galerie !</span>
+  <a href="/p/{{ user.username }}/">Ajouter ma photo →</a>
+</div>
+{% endif %}
+
+<div class="onglets" role="tablist">
+  <a href="/pionniers/?onglet=tous{% if q_nom %}&q={{ q_nom|urlencode }}{% endif %}" class="onglet {% if onglet == 'tous' %}actif{% endif %}">
+    Tout le village <span class="onglet-badge">{{ nb_total }}</span>
+  </a>
+  <a href="/pionniers/?onglet=nouveaux{% if q_nom %}&q={{ q_nom|urlencode }}{% endif %}" class="onglet {% if onglet == 'nouveaux' %}actif{% endif %}">
+    ✨ Nouveaux arrivants à reconnaître <span class="onglet-badge">{{ nb_nouveaux_total }}</span>
+  </a>
+  <a href="/toile/" class="onglet">
+    🕸️ La toile &amp; mots-clés
+  </a>
+</div>
+
+<form method="get" action="/pionniers/" class="filtres-barre">
+  <input type="hidden" name="onglet" value="{{ onglet }}">
+  <input type="search" name="q" value="{{ q_nom }}" class="filtre-nom"
+         placeholder="Rechercher par nom, village ou passion…" aria-label="Rechercher un membre">
+  <input type="text" name="village" value="{{ q_village }}" class="filtre-petit"
+         placeholder="Territoire…" list="liste-villages">
+  <datalist id="liste-villages">
+    {% for v in villages %}<option value="{{ v }}">{% endfor %}
+  </datalist>
+  <input type="text" name="specialite" value="{{ q_specialite }}" class="filtre-petit"
+         placeholder="Passion / spécialité…">
+  <button type="submit" class="btn-filtrer">Chercher</button>
+  {% if q_nom or q_specialite or q_village or q_enseigne %}
+  <a href="/pionniers/?onglet={{ onglet }}" class="btn-effacer">✕ Effacer</a>
   {% endif %}
 </form>
 
-{% if profils %}
-  <p class="compteur">{{ profils|length }} pionnier{% if profils|length > 1 %}s{% endif %}{% if q_specialite or q_village or q_enseigne %} trouvé{% if profils|length > 1 %}s{% endif %}{% endif %}</p>
+{% if cartes %}
+  <p class="compteur">{{ cartes|length }} visage{% if cartes|length > 1 %}s{% endif %}{% if onglet == 'nouveaux' %} nouvellement arrivé{% if cartes|length > 1 %}s{% endif %}{% endif %}</p>
   <div class="pionniers-grille">
-    {% for p in profils %}
-    <a class="pionnier-carte" href="/p/{{ p.user.username }}/">
-
-      {% if p.photo_banniere %}
-        <img class="pionnier-banniere" src="{{ p.photo_banniere.url }}" alt="">
-      {% else %}
-        <div class="pionnier-banniere-defaut"></div>
-      {% endif %}
+    {% for c in cartes %}
+    <article class="pionnier-carte">
+      <a class="pionnier-visuel-lien" href="/p/{{ c.user.username }}/">
+        {% if c.a_vrai_visage %}
+          <img class="pionnier-photo" src="{{ c.photo_url }}" alt="Portrait de {{ c.nom }}" loading="lazy">
+        {% else %}
+          <div class="pionnier-sans-photo">
+            <div class="pionnier-sans-photo-cercle" aria-hidden="true">{{ c.initiale }}</div>
+            <span class="pionnier-sans-photo-note">Photo à venir</span>
+          </div>
+        {% endif %}
+        {% if c.est_nouveau and not c.en_regle %}
+          <span class="pionnier-badge-top pionnier-badge-top--nouveau">✨ Nouveau · {{ c.nb_garants }}/{{ c.seuil_garants }}</span>
+        {% elif c.en_regle and c.nb_garants >= c.seuil_garants %}
+          <span class="pionnier-badge-top pionnier-badge-top--regle">✦ Membre en règle</span>
+        {% endif %}
+        {% if c.deja_reconnu %}
+          <span class="pionnier-badge-top pionnier-badge-top--vu">✓ Reconnu</span>
+        {% endif %}
+      </a>
 
       <div class="pionnier-corps">
-        {% if p.photo %}
-          <img class="pionnier-avatar" src="{{ p.photo.url }}"
-               alt="Photo de {{ p.nom_artiste|default:p.user.username }}">
-        {% else %}
-          <div class="pionnier-avatar-defaut" aria-hidden="true">
-            {{ p.nom_artiste|default:p.user.first_name|default:p.user.username|first|upper }}
+        <a class="pionnier-nom" href="/p/{{ c.user.username }}/">{{ c.nom }}</a>
+        {% if c.profil.village %}
+          <p class="pionnier-village">📍 {{ c.profil.village }}</p>
+        {% endif %}
+        {% if c.profil.bio_courte %}
+          <p class="pionnier-bio">{{ c.profil.bio_courte }}</p>
+        {% endif %}
+        {% if c.passions %}
+          <div class="pionnier-tags">
+            {% for tag in c.passions %}
+              <a href="/toile/?mot={{ tag|urlencode }}" class="pionnier-tag">{{ tag }}</a>
+            {% endfor %}
           </div>
         {% endif %}
 
-        <div class="pionnier-info">
-          <p class="pionnier-nom">{{ p.nom_artiste|default:p.user.first_name|default:p.user.username }}</p>
-          {% if p.village %}
-            <p class="pionnier-village">{{ p.village }}</p>
-          {% endif %}
-          {% if p.bio_courte %}
-            <p class="pionnier-bio">{{ p.bio_courte }}</p>
+        <div class="pionnier-pied">
+          <span class="anneaux-wrap" title="Initiation membre en règle : {{ c.nb_garants }} sur {{ c.seuil_garants }} garants">
+            {% for _ in c.anneaux_remplis %}<i class="anneau anneau--on"></i>{% endfor %}{% for _ in c.anneaux_vides %}<i class="anneau"></i>{% endfor %}
+            <span>{{ c.nb_garants }}/{{ c.seuil_garants }}</span>
+          </span>
+          {% if est_pionnier and not c.est_moi and not c.deja_reconnu %}
+            <a href="/p/{{ c.user.username }}/#reconnaitre" class="btn-reconnaitre-carte">✦ Je reconnais</a>
+          {% else %}
+            <a href="/p/{{ c.user.username }}/" class="btn-voir-carte">Voir le portrait →</a>
           {% endif %}
         </div>
       </div>
-
-    </a>
+    </article>
     {% endfor %}
   </div>
-
 {% else %}
   <div class="pionniers-vide">
-    <p>Aucun pionnier inscrit pour l'instant.</p>
-    {% if not est_connecte %}
-      <a href="/rejoindre/" class="btn-rejoindre">Rejoindre le réseau</a>
+    <p>Aucun visage trouvé avec ces critères.</p>
+    {% if q_nom or q_specialite or q_village or q_enseigne %}
+      <a href="/pionniers/" class="btn-toile">Voir tout le village</a>
     {% endif %}
   </div>
 {% endif %}
-
 {% endblock %}

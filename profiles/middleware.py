@@ -4,6 +4,8 @@ Cloisonnement des collaborateurs (chantier collaborateur, 30/11/26).
 Fermé par défaut : un collaborateur ne voit que les pages de cette liste.
 Une page ajoutée plus tard à Almanak lui reste fermée tant qu'on ne l'ajoute pas ici.
 """
+import re
+
 from django.conf import settings
 from django.http import JsonResponse
 from django.shortcuts import redirect
@@ -33,6 +35,10 @@ CHEMINS_PERMIS = (
     "/micro-ouvert/media/",
     "/mur/media/",
     "/api/portraits/",
+    "/pionniers/",
+    "/toile/",
+    "/api/toile/",
+    "/api/passion/moi-aussi/",
     "/portrait/",
     "/api/portrait/",
     "/api/carte/",
@@ -57,10 +63,14 @@ CHEMINS_PERMIS = (
 SECTIONS_REGLAGES = ("agence", "carrousel", "motdepasse", "courriel")
 
 
+_RE_VOUCH_COLLAB = re.compile(r"^/api/vouch/\d+/(?:masquer|media/(?:audio|video|thumbnail))/$")
+
+
 def chemin_permis(chemin):
     return (
         chemin == "/"
         or chemin.startswith(CHEMINS_PERMIS)
+        or bool(_RE_VOUCH_COLLAB.match(chemin))
         # Laisser `/super-admin/` atteindre son décorateur dédié afin de renvoyer un vrai HTTP 403
         # explicite (avec bascule de compte) plutôt qu'une redirection 302 silencieuse vers `/profil/`.
         or chemin.startswith("/super-admin/")

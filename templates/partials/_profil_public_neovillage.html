@@ -5,6 +5,15 @@
     display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between;
     font-size: .86rem;
   }
+  .nv-pub-tags { display: flex; flex-wrap: wrap; gap: .45rem; }
+  .nv-pub-tag {
+    display: inline-flex; align-items: center; gap: .32rem;
+    padding: .34rem .8rem; border-radius: 999px;
+    border: 1.2px solid #d9cbb0; background: #fbf6eb; color: #564225;
+    font: 600 .8rem/1.1 inherit; text-decoration: none; cursor: pointer;
+  }
+  .nv-pub-tag:hover, .nv-pub-tag.partagee { background: #2e4a33; border-color: #2e4a33; color: #fff; }
+  .nv-pub-passion-retour { margin: .2rem 0 0; font-size: .82rem; color: var(--ink-soft); }
   .nv-pub-retour a { color: var(--accent); font-weight: 600; text-decoration: none; }
   .nv-pub-hero {
     background: #1c2a1f; color: #f4f0e4; border-radius: 18px; padding: 1.35rem 1.25rem;
@@ -62,8 +71,9 @@
 
 <div class="nv-pub-wrap">
   <div class="nv-pub-retour">
-    <a href="/carte/{% if profil.consent_carte %}?membre={{ pionnier.username|urlencode }}{% endif %}">← Carte du néovillage</a>
-    <a href="/questions/">Micro Ouvert →</a>
+    <a href="/pionniers/">← Portraits &amp; nouveaux arrivants</a>
+    <a href="/toile/">🕸️ La toile</a>
+    <a href="/carte/{% if profil.consent_carte %}?membre={{ pionnier.username|urlencode }}{% endif %}">Carte →</a>
   </div>
 
   <section class="nv-pub-hero">
@@ -98,6 +108,26 @@
     <p class="nv-pub-bio">{{ profil.bio_courte }}</p>
   </section>
   {% endif %}
+
+  {% if passions_avec_etat %}
+  <section class="nv-pub-carte" aria-label="Passions et élans">
+    <h2>Passions &amp; élans</h2>
+    <div class="nv-pub-tags">
+      {% for item in passions_avec_etat %}
+        {% if est_connecte and not est_moi %}
+          <button type="button" class="nv-pub-tag {% if item.partagee %}partagee{% endif %}" data-moi-aussi="{{ item.label }}" data-cible="{{ pionnier.username }}">
+            {% if item.partagee %}✓ {{ item.label }}{% else %}{{ item.label }} · ✦ Moi aussi{% endif %}
+          </button>
+        {% else %}
+          <a href="/toile/?mot={{ item.label|urlencode }}" class="nv-pub-tag">{{ item.label }}</a>
+        {% endif %}
+      {% endfor %}
+    </div>
+    <p class="nv-pub-passion-retour" id="vr-passion-retour"></p>
+  </section>
+  {% endif %}
+
+  {% include "partials/_vouch_et_reconnaissances.html" %}
 
   {% include "partials/_mur_personnel.html" %}
 

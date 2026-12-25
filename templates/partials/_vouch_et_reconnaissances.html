@@ -1,0 +1,595 @@
+{# Composant autonome : Initiation 6 garants, Studio de reconnaissance pionnier (vidéo/vocal/écrit + mots-clés) et Témoignages de confiance #}
+<style>
+  .vr-wrap { display: grid; gap: 1rem; margin: 1.2rem 0 1.6rem; }
+  .vr-card {
+    background: var(--surface, #fff);
+    border: 1px solid var(--line, #e2d8c8);
+    border-radius: 16px;
+    padding: 1.15rem 1.2rem;
+    display: grid;
+    gap: .85rem;
+  }
+  .vr-card--or {
+    background: linear-gradient(135deg, #fdf8ec 0%, #f6edd8 100%);
+    border: 1.5px solid #e0c790;
+  }
+  .vr-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem;
+  }
+  .vr-titre {
+    margin: 0; font-family: "Fraunces", Georgia, serif;
+    font-size: 1.12rem; font-weight: 600; color: var(--ink);
+  }
+  .vr-sous { margin: 0; font-size: .84rem; color: var(--ink-soft); line-height: 1.45; }
+
+  /* Jauge initiation 6 garants */
+  .vr-jauge { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+  .vr-anneaux { display: inline-flex; align-items: center; gap: .32rem; }
+  .vr-anneau {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid #d1b885; background: transparent; display: inline-block;
+  }
+  .vr-anneau--on { background: #e1a43b; border-color: #b77916; box-shadow: 0 0 0 2px rgba(225,164,59,.2); }
+  .vr-badge-regle {
+    display: inline-flex; align-items: center; gap: .3rem;
+    padding: .24rem .72rem; border-radius: 999px;
+    background: #2e4a33; color: #fff; font-size: .76rem; font-weight: 700;
+  }
+  .vr-garants-av { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+  .vr-av-sm {
+    width: 30px; height: 30px; border-radius: 50%; object-fit: cover;
+    border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.12);
+  }
+  .vr-av-sm--init {
+    background: var(--accent, #2e4a33); color: #fff; display: grid; place-items: center;
+    font-family: "Fraunces", serif; font-size: .78rem; font-weight: 600; text-decoration: none;
+  }
+
+  /* Studio reconnaissance pionnier */
+  .vr-toggle-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+    padding: .62rem 1.2rem; border-radius: 999px; border: 0;
+    background: var(--accent, #2e4a33); color: #fff;
+    font: 600 .9rem/1 inherit; cursor: pointer;
+  }
+  .vr-toggle-btn:hover { opacity: .92; }
+  .vr-btn-sec {
+    display: inline-flex; align-items: center; gap: .35rem;
+    padding: .46rem .9rem; border-radius: 999px; border: 1.2px solid var(--line);
+    background: var(--surface); color: var(--ink); font: 600 .82rem/1 inherit; cursor: pointer;
+  }
+  .vr-btn-sec:hover { border-color: var(--accent); color: var(--accent); }
+  .vr-btn-danger { color: #a8422b; border-color: #e4bbb1; }
+
+  .vr-studio { display: none; gap: .85rem; padding-top: .3rem; }
+  .vr-studio.ouvert { display: grid; }
+  .vr-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; }
+  .vr-mode-btn {
+    padding: .55rem .5rem; border-radius: 12px; border: 1.4px solid var(--line);
+    background: var(--surface); color: var(--ink); font: 600 .82rem/1.2 inherit;
+    cursor: pointer; text-align: center;
+  }
+  .vr-mode-btn.actif { border-color: var(--accent); background: #eef4ef; color: var(--accent); }
+
+  .vr-capture {
+    background: #172119; color: #f6f1e6; border-radius: 14px; padding: .9rem;
+    display: grid; gap: .65rem; text-align: center;
+  }
+  .vr-capture video { width: 100%; max-height: 290px; border-radius: 10px; background: #0e140f; }
+  .vr-capture audio { width: 100%; }
+  .vr-capture-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; align-items: center; }
+  .vr-rec-btn {
+    padding: .52rem 1.05rem; border-radius: 999px; border: 0;
+    background: #c4472c; color: #fff; font: 700 .85rem/1 inherit; cursor: pointer;
+  }
+  .vr-rec-btn.stop { background: #e1a43b; color: #1b1307; }
+  .vr-chrono { font-variant-numeric: tabular-nums; font-weight: 700; font-size: .88rem; color: #f2cf84; }
+  .vr-file-fallback { font-size: .78rem; color: rgba(246,241,230,.82); }
+  .vr-file-fallback label { text-decoration: underline; cursor: pointer; color: #f2cf84; }
+
+  .vr-label { display: block; font-size: .76rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); margin-bottom: .32rem; }
+  .vr-input, .vr-textarea {
+    width: 100%; box-sizing: border-box; padding: .6rem .82rem; border-radius: 10px;
+    border: 1.3px solid var(--line); background: var(--surface); color: var(--ink);
+    font: inherit; font-size: .9rem;
+  }
+  .vr-textarea { min-height: 74px; resize: vertical; }
+  .vr-input:focus, .vr-textarea:focus { outline: none; border-color: var(--accent); }
+
+  .vr-chips { display: flex; flex-wrap: wrap; gap: .38rem; }
+  .vr-chip {
+    padding: .3rem .72rem; border-radius: 999px; border: 1.2px solid #dccba9;
+    background: #fffdf8; color: #544126; font: 600 .78rem/1.1 inherit; cursor: pointer;
+  }
+  .vr-chip.actif { background: var(--accent, #2e4a33); border-color: var(--accent, #2e4a33); color: #fff; }
+  .vr-msg-etat { font-size: .84rem; font-weight: 600; min-height: 1.1rem; }
+
+  /* Cartes témoignages */
+  .vr-tem-liste { display: grid; gap: .85rem; }
+  .vr-tem {
+    background: #fdf9f0; border: 1px solid #e8d9b8; border-left: 4px solid #e1a43b;
+    border-radius: 12px; padding: .95rem 1.05rem; display: grid; gap: .6rem;
+  }
+  .vr-tem--masque { opacity: .62; border-left-color: #b5a898; background: #f4f1ec; }
+  .vr-tem-top { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+  .vr-tem-auteur { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+  .vr-tem-auteur a { font-weight: 700; color: var(--ink); text-decoration: none; font-size: .9rem; }
+  .vr-tem-auteur a:hover { text-decoration: underline; }
+  .vr-tem-meta { font-size: .76rem; color: var(--ink-soft); }
+  .vr-tem-lien {
+    display: inline-block; padding: .12rem .52rem; border-radius: 999px;
+    background: #f2e6cb; color: #6c4c14; font-size: .72rem; font-weight: 600; margin-left: .25rem;
+  }
+  .vr-tem-texte {
+    margin: 0; font-family: "Fraunces", Georgia, serif; font-style: italic;
+    font-size: .98rem; line-height: 1.55; color: var(--ink);
+  }
+  .vr-tem-video { width: 100%; max-height: 360px; border-radius: 10px; background: #14110d; display: block; }
+  .vr-tem-audio { width: 100%; }
+  .vr-tem-tags { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .vr-tem-tag {
+    font-size: .73rem; font-weight: 600; padding: .18rem .58rem; border-radius: 999px;
+    background: #eef4ef; color: #2a4a30; border: 1px solid #c6dac8; text-decoration: none;
+  }
+  .vr-tem-tag:hover { background: #2a4a30; color: #fff; }
+  .vr-masquer-btn {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft);
+    border-radius: 999px; padding: .24rem .68rem; font-size: .74rem; font-weight: 600; cursor: pointer;
+  }
+  .vr-masquer-btn:hover { border-color: #a8422b; color: #a8422b; }
+</style>
+
+<div class="vr-wrap" id="reconnaitre">
+  <!-- 1. Jauge d'initiation 6 garants + garants de confiance -->
+  <section class="vr-card vr-card--or" aria-label="Cercle de confiance et initiation">
+    <div class="vr-head">
+      <div>
+        <h2 class="vr-titre">Cercle de confiance</h2>
+        {% if progression_vouch.nb >= progression_vouch.seuil %}
+          <p class="vr-sous"><strong>{{ prenom_public }}</strong> a réuni ses {{ progression_vouch.seuil }} garants : membre en règle du Néovillage.</p>
+        {% else %}
+          <p class="vr-sous">Initiation membre en règle : <strong>{{ progression_vouch.nb }} / {{ progression_vouch.seuil }} garants</strong> — encore {{ progression_vouch.restants }} pionnier{{ progression_vouch.restants|pluralize }} qui reconnaissent {{ prenom_public }}.</p>
+        {% endif %}
+      </div>
+      {% if progression_vouch.nb >= progression_vouch.seuil %}
+        <span class="vr-badge-regle">✦ Membre en règle</span>
+      {% endif %}
+    </div>
+
+    <div class="vr-jauge">
+      <div class="vr-anneaux" id="vr-anneaux" title="{{ progression_vouch.nb }} sur {{ progression_vouch.seuil }} garants">
+        {% for _ in progression_vouch.anneaux_remplis %}<i class="vr-anneau vr-anneau--on"></i>{% endfor %}{% for _ in progression_vouch.anneaux_vides %}<i class="vr-anneau"></i>{% endfor %}
+      </div>
+      {% if vouches %}
+      <div class="vr-garants-av">
+        {% for v in vouches %}{% with vp=v.source.profile %}
+        <a href="/p/{{ v.source.username }}/" title="Reconnu par {{ vp.nom_artiste|default:v.source.first_name|default:v.source.username }}">
+          {% if vp.photo %}
+            <img class="vr-av-sm" src="{{ vp.photo.url }}" alt="">
+          {% else %}
+            <span class="vr-av-sm vr-av-sm--init">{{ vp.nom_artiste|default:v.source.first_name|default:v.source.username|first|upper }}</span>
+          {% endif %}
+        </a>
+        {% endwith %}{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    {% if est_pionnier_visiteur and not est_moi %}
+    <div style="display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;padding-top:.2rem;">
+      <button type="button" class="vr-toggle-btn" id="vr-ouvrir-studio">
+        {% if j_ai_vouche %}✎ Modifier mon témoignage pour {{ prenom_public }}{% else %}✦ Je reconnais {{ prenom_public }} (vouch + témoignage){% endif %}
+      </button>
+      {% if j_ai_vouche %}
+      <button type="button" class="vr-btn-sec vr-btn-danger" id="vr-retirer-vouch">Retirer mon vouch</button>
+      {% endif %}
+    </div>
+
+    <!-- Studio de reconnaissance pionnier (Vidéo / Vocal / Écrit + Mots-clés) -->
+    <form class="vr-studio" id="vr-studio-form" enctype="multipart/form-data">
+      <div class="vr-modes" role="tablist">
+        <button type="button" class="vr-mode-btn actif" data-vr-mode="texte">✍️ Mot écrit</button>
+        <button type="button" class="vr-mode-btn" data-vr-mode="vocal">🎙 Vocal</button>
+        <button type="button" class="vr-mode-btn" data-vr-mode="video">🎬 Vidéo 20-30 s</button>
+      </div>
+
+      <!-- Zone capture audio/vidéo -->
+      <div class="vr-capture" id="vr-capture-box" style="display:none;">
+        <video id="vr-preview-video" playsinline muted style="display:none;"></video>
+        <video id="vr-playback-video" controls playsinline style="display:none;"></video>
+        <audio id="vr-playback-audio" controls style="display:none;"></audio>
+        <div class="vr-capture-actions">
+          <button type="button" class="vr-rec-btn" id="vr-rec-btn">● Démarrer</button>
+          <span class="vr-chrono" id="vr-chrono">0:00 / 0:30</span>
+          <button type="button" class="vr-btn-sec" id="vr-reset-media" style="display:none;">↺ Recommencer</button>
+        </div>
+        <div class="vr-file-fallback">
+          Ou <label for="vr-file-input">choisir un fichier depuis ton appareil</label>
+          <input type="file" id="vr-file-input" style="display:none;">
+        </div>
+      </div>
+
+      <div>
+        <label class="vr-label" for="vr-lien">Comment tu connais {{ prenom_public }} ?</label>
+        <div class="vr-chips" style="margin-bottom:.4rem;">
+          {% for sugg in liens_reconnaissance %}
+          <button type="button" class="vr-chip vr-lien-chip" data-val="{{ sugg }}">{{ sugg }}</button>
+          {% endfor %}
+        </div>
+        <input type="text" id="vr-lien" name="lien" class="vr-input" maxlength="80"
+               value="{{ mon_vouch.lien|default:'' }}"
+               placeholder="Ex. : Voisin à Sainte-Émélie, croisé au café, ami de longue date…">
+      </div>
+
+      <div>
+        <label class="vr-label" for="vr-message">Ce que tu apprécies ou connais chez {{ prenom_public }}</label>
+        <textarea id="vr-message" name="message" class="vr-textarea" maxlength="360"
+                  placeholder="Un mot vrai, concret, chaleureux — qui aide le village à découvrir {{ prenom_public }}…">{{ mon_vouch.message|default:'' }}</textarea>
+      </div>
+
+      <div>
+        <label class="vr-label">Passions &amp; qualités que tu reconnais (jusqu'à 5 mots-clés pour tisser la toile)</label>
+        <div class="vr-chips" id="vr-mots-chips">
+          {% for tag in passions_tags %}
+          <button type="button" class="vr-chip vr-mk-chip" data-mk="{{ tag }}">✦ {{ tag }}</button>
+          {% endfor %}
+          {% for q in qualites_reconnaissance %}
+          <button type="button" class="vr-chip vr-mk-chip" data-mk="{{ q }}">{{ q }}</button>
+          {% endfor %}
+        </div>
+        <div style="display:flex;gap:.45rem;margin-top:.45rem;">
+          <input type="text" id="vr-mk-libre" class="vr-input" maxlength="34" placeholder="+ Ajouter un autre mot-clé (ex. Menuiserie, Musique…)">
+          <button type="button" class="vr-btn-sec" id="vr-mk-ajouter">Ajouter</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;">
+        <button type="submit" class="vr-toggle-btn" id="vr-submit-btn">✦ Confirmer ma reconnaissance</button>
+        <button type="button" class="vr-btn-sec" id="vr-fermer-studio">Annuler</button>
+        <span class="vr-msg-etat" id="vr-msg-etat"></span>
+      </div>
+    </form>
+    {% endif %}
+  </section>
+
+  <!-- 2. Témoignages de confiance sur le portrait -->
+  {% if vouches_temoignages %}
+  <section class="vr-card" id="reconnaissances" aria-label="Témoignages de confiance">
+    <div class="vr-head">
+      <h2 class="vr-titre">Ce qu'on dit de {{ prenom_public }}</h2>
+      <a href="/toile/" style="font-size:.82rem;color:var(--accent);font-weight:600;text-decoration:none;">🕸️ Voir sur la toile →</a>
+    </div>
+    <div class="vr-tem-liste">
+      {% for v in vouches_temoignages %}
+      <article class="vr-tem {% if v.masque_par_cible %}vr-tem--masque{% endif %}" data-vouch-card="{{ v.pk }}">
+        <div class="vr-tem-top">
+          <div class="vr-tem-auteur">
+            {% if v.source.profile.photo %}
+              <img class="vr-av-sm" src="{{ v.source.profile.photo.url }}" alt="">
+            {% else %}
+              <span class="vr-av-sm vr-av-sm--init">{{ v.source.profile.nom_artiste|default:v.source.first_name|default:v.source.username|first|upper }}</span>
+            {% endif %}
+            <div>
+              <a href="/p/{{ v.source.username }}/">{{ v.source.profile.nom_artiste|default:v.source.first_name|default:v.source.username }}</a>
+              {% if v.lien %}<span class="vr-tem-lien">{{ v.lien }}</span>{% endif %}
+              <div class="vr-tem-meta">{% if v.source.profile.village %}{{ v.source.profile.village }} · {% endif %}{{ v.created|date:"j M Y" }}</div>
+            </div>
+          </div>
+          {% if est_moi %}
+          <button type="button" class="vr-masquer-btn" data-masquer-vouch="{{ v.pk }}" data-masque="{{ v.masque_par_cible|yesno:'1,0' }}">
+            {% if v.masque_par_cible %}Réafficher sur mon portrait{% else %}Masquer{% endif %}
+          </button>
+          {% endif %}
+        </div>
+
+        {% if v.video %}
+          <video class="vr-tem-video" controls playsinline preload="metadata" src="{{ v.video_url }}" {% if v.thumbnail %}poster="{{ v.thumbnail_url }}"{% endif %}></video>
+        {% elif v.audio %}
+          <audio class="vr-tem-audio" controls preload="metadata" src="{{ v.audio_url }}"></audio>
+        {% endif %}
+        {% if v.message %}
+          <p class="vr-tem-texte">« {{ v.message }} »</p>
+        {% endif %}
+        {% if v.mots_cles %}
+        <div class="vr-tem-tags">
+          {% for mk in v.mots_cles %}
+            <a href="/toile/?mot={{ mk|urlencode }}" class="vr-tem-tag">✦ {{ mk }}</a>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+
+{% if mon_vouch and mon_vouch.mots_cles %}{{ mon_vouch.mots_cles|json_script:"vr-mots-init" }}{% endif %}
+<script>
+(function () {
+  function csrf() {
+    return (document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith('csrftoken=')) || '').split('=')[1] || '';
+  }
+
+  // Bouton 1 clic Masquer / Réafficher pour le propriétaire du portrait
+  document.querySelectorAll('[data-masquer-vouch]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const pk = btn.dataset.masquerVouch;
+      const cibleMasque = btn.dataset.masque !== '1';
+      btn.disabled = true;
+      try {
+        const r = await fetch('/api/vouch/' + pk + '/masquer/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
+          body: JSON.stringify({ masque: cibleMasque })
+        });
+        const d = await r.json();
+        if (d.ok) {
+          btn.dataset.masque = d.masque ? '1' : '0';
+          btn.textContent = d.masque ? 'Réafficher sur mon portrait' : 'Masquer';
+          const card = document.querySelector('[data-vouch-card="' + pk + '"]');
+          if (card) card.classList.toggle('vr-tem--masque', d.masque);
+        }
+      } finally { btn.disabled = false; }
+    });
+  });
+
+  // Boutons « ✦ Moi aussi ! » sur les passions
+  document.querySelectorAll('[data-moi-aussi]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const passion = btn.dataset.moiAussi;
+      const cible = btn.dataset.cible || '';
+      btn.disabled = true;
+      try {
+        const r = await fetch('/api/passion/moi-aussi/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
+          body: JSON.stringify({ passion, cible })
+        });
+        const d = await r.json();
+        if (d.ok) {
+          btn.classList.add('partagee');
+          btn.textContent = '✓ ' + d.passion + ' (' + d.nb_voisins + ')';
+          const zone = document.getElementById('vr-passion-retour');
+          if (zone) {
+            zone.textContent = '';
+            zone.appendChild(document.createTextNode('✦ Passion « ' + d.passion + ' » reliée ! '));
+            const a = document.createElement('a');
+            a.href = d.lien_toile;
+            a.style.cssText = 'color:var(--accent);font-weight:600;';
+            a.textContent = 'Voir les ' + d.nb_voisins + ' voisin(s) sur la toile →';
+            zone.appendChild(a);
+          }
+        }
+      } finally { btn.disabled = false; }
+    });
+  });
+
+  // Studio de reconnaissance pionnier
+  const form = document.getElementById('vr-studio-form');
+  const openBtn = document.getElementById('vr-ouvrir-studio');
+  if (!form || !openBtn) return;
+
+  const closeBtn = document.getElementById('vr-fermer-studio');
+  const unvouchBtn = document.getElementById('vr-retirer-vouch');
+  const msgEtat = document.getElementById('vr-msg-etat');
+  const captureBox = document.getElementById('vr-capture-box');
+  const prevVid = document.getElementById('vr-preview-video');
+  const playVid = document.getElementById('vr-playback-video');
+  const playAud = document.getElementById('vr-playback-audio');
+  const recBtn = document.getElementById('vr-rec-btn');
+  const resetBtn = document.getElementById('vr-reset-media');
+  const chronoEl = document.getElementById('vr-chrono');
+  const fileInput = document.getElementById('vr-file-input');
+
+  let mode = 'texte';
+  let stream = null;
+  let recorder = null;
+  let chunks = [];
+  let mediaBlob = null;
+  let thumbBlob = null;
+  let timer = null;
+  let secondes = 0;
+  let motsInit = [];
+  const motsEl = document.getElementById('vr-mots-init');
+  if (motsEl) {
+    try { motsInit = JSON.parse(motsEl.textContent || '[]'); } catch (_) { motsInit = []; }
+  }
+  const motsChoisis = new Set(Array.isArray(motsInit) ? motsInit : []);
+
+  function syncMotsUI() {
+    const norms = new Set(Array.from(motsChoisis).map(s => s.toLowerCase()));
+    document.querySelectorAll('.vr-mk-chip').forEach(ch => {
+      ch.classList.toggle('actif', norms.has(ch.dataset.mk.toLowerCase()));
+    });
+  }
+  syncMotsUI();
+
+  function ouvrirStudio() {
+    form.classList.add('ouvert');
+    form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  openBtn.addEventListener('click', () => form.classList.toggle('ouvert'));
+  if (closeBtn) closeBtn.addEventListener('click', () => { stopStream(); form.classList.remove('ouvert'); });
+  if (window.location.hash === '#reconnaitre') ouvrirStudio();
+
+  // Puces lien rapide
+  document.querySelectorAll('.vr-lien-chip').forEach(ch => {
+    ch.addEventListener('click', () => {
+      document.getElementById('vr-lien').value = ch.dataset.val;
+    });
+  });
+
+  // Puces mots-clés
+  document.querySelectorAll('.vr-mk-chip').forEach(ch => {
+    ch.addEventListener('click', () => {
+      const val = ch.dataset.mk;
+      if (motsChoisis.has(val)) motsChoisis.delete(val);
+      else if (motsChoisis.size < 5) motsChoisis.add(val);
+      syncMotsUI();
+    });
+  });
+  const btnAddMk = document.getElementById('vr-mk-ajouter');
+  const inpMk = document.getElementById('vr-mk-libre');
+  if (btnAddMk && inpMk) {
+    btnAddMk.addEventListener('click', () => {
+      const v = inpMk.value.trim();
+      if (!v || motsChoisis.size >= 5) return;
+      motsChoisis.add(v);
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'vr-chip vr-mk-chip actif'; b.dataset.mk = v; b.textContent = v;
+      b.addEventListener('click', () => { motsChoisis.delete(v); b.remove(); });
+      document.getElementById('vr-mots-chips').appendChild(b);
+      inpMk.value = '';
+    });
+  }
+
+  function stopStream() {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (recorder && recorder.state !== 'inactive') { try { recorder.stop(); } catch (_) {} }
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  }
+
+  function resetMedia() {
+    stopStream();
+    mediaBlob = null; thumbBlob = null; chunks = []; secondes = 0;
+    chronoEl.textContent = mode === 'video' ? '0:00 / 0:30' : '0:00 / 1:00';
+    prevVid.style.display = 'none'; prevVid.srcObject = null;
+    playVid.style.display = 'none'; playVid.src = '';
+    playAud.style.display = 'none'; playAud.src = '';
+    resetBtn.style.display = 'none';
+    recBtn.classList.remove('stop');
+    recBtn.textContent = mode === 'video' ? '● Enregistrer une vidéo' : '● Enregistrer un vocal';
+    fileInput.value = '';
+  }
+
+  document.querySelectorAll('[data-vr-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      mode = btn.dataset.vrMode;
+      document.querySelectorAll('[data-vr-mode]').forEach(b => b.classList.toggle('actif', b === btn));
+      resetMedia();
+      if (mode === 'texte') {
+        captureBox.style.display = 'none';
+      } else {
+        captureBox.style.display = 'grid';
+        fileInput.accept = mode === 'video' ? 'video/*' : 'audio/*';
+      }
+    });
+  });
+
+  function capturerVignette() {
+    if (!prevVid.videoWidth || !prevVid.videoHeight) return;
+    const c = document.createElement('canvas');
+    c.width = Math.min(640, prevVid.videoWidth);
+    c.height = Math.round(c.width * prevVid.videoHeight / prevVid.videoWidth);
+    c.getContext('2d').drawImage(prevVid, 0, 0, c.width, c.height);
+    c.toBlob(b => { if (b) thumbBlob = b; }, 'image/jpeg', 0.8);
+  }
+
+  recBtn.addEventListener('click', async () => {
+    if (recorder && recorder.state === 'recording') {
+      recorder.stop();
+      return;
+    }
+    try {
+      const constraints = mode === 'video'
+        ? { video: { facingMode: 'user', width: { ideal: 720 } }, audio: true }
+        : { audio: true };
+      stream = await navigator.mediaDevices.getUserMedia(constraints);
+      if (mode === 'video') {
+        prevVid.srcObject = stream;
+        prevVid.style.display = 'block';
+        await prevVid.play().catch(() => {});
+      }
+      const mime = mode === 'video'
+        ? (MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm')
+        : (MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm');
+      chunks = [];
+      recorder = new MediaRecorder(stream, MediaRecorder.isTypeSupported(mime) ? { mimeType: mime } : undefined);
+      recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      recorder.onstop = () => {
+        if (mode === 'video') capturerVignette();
+        mediaBlob = new Blob(chunks, { type: recorder.mimeType || (mode === 'video' ? 'video/webm' : 'audio/webm') });
+        const url = URL.createObjectURL(mediaBlob);
+        if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+        prevVid.style.display = 'none';
+        if (mode === 'video') { playVid.src = url; playVid.style.display = 'block'; }
+        else { playAud.src = url; playAud.style.display = 'block'; }
+        resetBtn.style.display = 'inline-flex';
+        recBtn.classList.remove('stop');
+        recBtn.textContent = '✓ Enregistré';
+        if (timer) { clearInterval(timer); timer = null; }
+      };
+      recorder.start();
+      secondes = 0;
+      const maxS = mode === 'video' ? 30 : 60;
+      recBtn.classList.add('stop');
+      recBtn.textContent = '■ Arrêter';
+      timer = setInterval(() => {
+        secondes += 1;
+        const mm = Math.floor(secondes / 60);
+        const ss = String(secondes % 60).padStart(2, '0');
+        chronoEl.textContent = mm + ':' + ss + (mode === 'video' ? ' / 0:30' : ' / 1:00');
+        if (secondes >= maxS && recorder && recorder.state === 'recording') recorder.stop();
+      }, 1000);
+    } catch (err) {
+      msgEtat.textContent = 'Caméra ou micro inaccessible : tu peux choisir un fichier ci-dessus ou écrire un mot.';
+    }
+  });
+
+  resetBtn.addEventListener('click', resetMedia);
+  fileInput.addEventListener('change', () => {
+    if (!fileInput.files[0]) return;
+    mediaBlob = fileInput.files[0];
+    const url = URL.createObjectURL(mediaBlob);
+    if (mode === 'video') { playVid.src = url; playVid.style.display = 'block'; }
+    else { playAud.src = url; playAud.style.display = 'block'; }
+    resetBtn.style.display = 'inline-flex';
+  });
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const submitBtn = document.getElementById('vr-submit-btn');
+    submitBtn.disabled = true;
+    msgEtat.textContent = 'Envoi en cours…';
+    const fd = new FormData();
+    fd.append('lien', document.getElementById('vr-lien').value.trim());
+    fd.append('message', document.getElementById('vr-message').value.trim());
+    fd.append('mots_cles', JSON.stringify(Array.from(motsChoisis)));
+    if (mediaBlob) {
+      const nom = mediaBlob.name || (mode === 'video' ? 'reconnaissance.webm' : 'reconnaissance.webm');
+      fd.append(mode === 'video' ? 'video' : 'audio', mediaBlob, nom);
+      if (thumbBlob) fd.append('thumbnail', thumbBlob, 'thumb.jpg');
+    }
+    try {
+      const r = await fetch('/api/vouch/{{ pionnier.username|urlencode }}/', {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrf() },
+        body: fd
+      });
+      const d = await r.json();
+      if (d.ok) {
+        msgEtat.textContent = '✦ Merci ! Ta reconnaissance tisse la toile (' + d.nb_vouches + '/' + d.seuil_vouches + ' garants).';
+        setTimeout(() => window.location.reload(), 650);
+      } else {
+        msgEtat.textContent = d.erreur || 'Impossible d\'enregistrer pour le moment.';
+        submitBtn.disabled = false;
+      }
+    } catch (_) {
+      msgEtat.textContent = 'Erreur réseau, réessaie dans un instant.';
+      submitBtn.disabled = false;
+    }
+  });
+
+  if (unvouchBtn) {
+    unvouchBtn.addEventListener('click', async () => {
+      if (!confirm('Retirer ton vouch et ton témoignage pour {{ prenom_public|escapejs }} ?')) return;
+      const r = await fetch('/api/unvouch/{{ pionnier.username|urlencode }}/', {
+        method: 'POST', headers: { 'X-CSRFToken': csrf() }
+      });
+      const d = await r.json();
+      if (d.ok) window.location.reload();
+    });
+  }
+})();
+</script>

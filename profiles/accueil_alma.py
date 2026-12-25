@@ -32,7 +32,8 @@ from config.geocodage import (
 from config.modele_voute import fichiers as fichiers_modele_voute
 
 from .inscription import nom_public_utilisateur
-from .models import JetonActivationProfil, ReponseQDJ, UserProfile
+from .models import JetonActivationProfil, ReponseQDJ, UserProfile, Vouch
+from .toile import parser_mots_cles
 
 logger = logging.getLogger(__name__)
 
@@ -772,6 +773,16 @@ def _trouver_affinites_publiques(user, profile: UserProfile, *, max_affinites: i
     if en_attente_ids:
         candidats_qs = candidats_qs.exclude(user_id__in=en_attente_ids)
 
+    # Mots-clés reconnus sur la toile via Vouch (non masqués)
+    mots_vouch_par_user: dict[int, list[str]] = {}
+    for v_cible_id, v_mots in (
+        Vouch.objects.filter(masque_par_cible=False, cible__is_active=True, source__is_active=True)
+        .exclude(cible=user)
+        .values_list("cible_id", "mots_cles")
+    ):
+        for mk in parser_mots_cles(v_mots, max_items=5):
+            mots_vouch_par_user.setdefault(v_cible_id, []).append(mk)
+
     evalues: list[dict] = []
     for cand in candidats_qs[:200]:
         u_cand = cand.user
@@ -780,6 +791,10 @@ def _trouver_affinites_publiques(user, profile: UserProfile, *, max_affinites: i
             continue
 
         etiquettes = _extraire_etiquettes_publiques(cand)
+        for mk in mots_vouch_par_user.get(u_cand.pk, []):
+            toks_mk = _extraire_tokens_interets(mk)
+            if toks_mk:
+                etiquettes.append((mk, toks_mk))
         bio_tokens = _extraire_tokens_interets(cand.bio_courte or "")
         micro_info = micro_par_user.get(u_cand.pk, {"nb": 0, "tokens": set()})
         nb_micro = micro_info["nb"]
