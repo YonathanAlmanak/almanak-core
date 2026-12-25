@@ -800,13 +800,22 @@
       {% endif %}
 
       <!-- B. Mon univers -->
-      {% if passions_tags or profil.passions %}
+      {% if passions_avec_etat or profil.passions %}
       <div class="portrait-section">
-        <span class="portrait-section-label">Mon univers</span>
-        {% if passions_tags %}
+        <span class="portrait-section-label">Mon univers · clique « ✦ Moi aussi » pour te reconnaître</span>
+        {% if passions_avec_etat %}
         <div class="univers-tags">
-          {% for tag in passions_tags %}<span class="univers-tag">{{ tag }}</span>{% endfor %}
+          {% for item in passions_avec_etat %}
+            {% if est_connecte and not est_moi %}
+              <button type="button" class="univers-tag {% if item.partagee %}partagee{% endif %}" style="cursor:pointer;" data-moi-aussi="{{ item.label }}" data-cible="{{ pionnier.username }}">
+                {% if item.partagee %}✓ {{ item.label }}{% else %}{{ item.label }} · ✦ Moi aussi{% endif %}
+              </button>
+            {% else %}
+              <a href="/toile/?mot={{ item.label|urlencode }}" class="univers-tag" style="text-decoration:none;">{{ item.label }}</a>
+            {% endif %}
+          {% endfor %}
         </div>
+        <p id="vr-passion-retour" style="font-size:.82rem;color:var(--ink-soft);margin:.45rem 0 0;"></p>
         {% else %}
         <p>{{ profil.passions }}</p>
         {% endif %}
@@ -874,28 +883,8 @@
       </div>
       {% endif %}
 
-      <!-- H. Témoignages -->
-      {% if vouches_avec_message %}
-      <div class="portrait-section">
-        <span class="portrait-section-label">Ce qu'on dit de {{ profil.nom_artiste|default:pionnier.first_name|default:"lui" }}</span>
-        <div class="temoignage-liste">
-          {% for v in vouches_avec_message %}
-          <blockquote class="temoignage-bloc">
-            <p class="temoignage-texte">« {{ v.message }} »</p>
-            <div class="temoignage-auteur">
-              {% if v.source.profile.photo %}
-                <img src="{{ v.source.profile.photo.url }}" alt="">
-              {% else %}
-                <div class="temoignage-auteur-defaut">{{ v.source.profile.nom_artiste|default:v.source.first_name|default:v.source.username|first|upper }}</div>
-              {% endif %}
-              <a href="/p/{{ v.source.username }}/" style="color:inherit;text-decoration:none;font-weight:600;">{{ v.source.profile.nom_artiste|default:v.source.first_name|default:v.source.username }}</a>
-              {% if v.source.profile.village %}· {{ v.source.profile.village }}{% endif %}
-            </div>
-          </blockquote>
-          {% endfor %}
-        </div>
-      </div>
-      {% endif %}
+      <!-- H. Cercle de confiance, initiation 6 garants & Témoignages vivants -->
+      {% include "partials/_vouch_et_reconnaissances.html" %}
 
       <!-- H bis. Mots de fête épinglés par la personne (Q817) -->
       {% if mots_de_fete %}
@@ -1004,10 +993,10 @@
             {% if talk_dm %}
             <a href="/appel/{{ pionnier.username }}/" class="btn-portrait-secondaire">📞 Appel vidéo</a>
             {% endif %}
-            {% if not user_profile.is_collaborateur %}
-            <button class="btn-vouch {% if j_ai_vouche %}btn-vouch--actif{% endif %}" id="btn-vouch" onclick="toggleVouch()">
-              <span id="vouch-texte">{% if j_ai_vouche %}✓ Tu as vouchi{% else %}✦ Vouch{% endif %}</span>
-            </button>
+            {% if est_pionnier_visiteur %}
+            <a class="btn-vouch {% if j_ai_vouche %}btn-vouch--actif{% endif %}" href="#reconnaitre" onclick="var f=document.getElementById('vr-studio-form');if(f)f.classList.add('ouvert');">
+              <span>{% if j_ai_vouche %}✓ Tu reconnais {{ prenom_public }}{% else %}✦ Je reconnais {{ prenom_public }}{% endif %}</span>
+            </a>
             {% endif %}
           {% endif %}
           <a href="/questions/?user={{ pionnier.username }}" class="btn-portrait-secondaire">✦ Micro ouvert</a>

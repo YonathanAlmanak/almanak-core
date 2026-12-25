@@ -37,7 +37,8 @@ from profiles.views import (
     pionniers, mixer, messages, conversation, api_envoyer_message,
     questions, repondre_qdj, merci_qdj,
     notifications, api_notifs_lues,
-    api_vouch, api_unvouch, api_fete, api_fete_epingler, api_fetes_du_jour,
+    api_vouch, api_unvouch, api_vouch_masquer, vouch_media,
+    api_fete, api_fete_epingler, api_fetes_du_jour,
     api_photo_upload, api_photo_action_upload, api_banniere_upload,
     api_carrousel_photo_upload, api_carrousel_photo_supprimer,
     api_voute_lire, api_voute_init, api_voute_brief, api_voute_debrief,
@@ -60,6 +61,7 @@ from profiles.inscription import inscription
 from profiles.activation_c1 import activer_profil
 from profiles.questions_village import mettre_question_en_vedette, poser_question_village
 from profiles.carte_neovillage import api_carte_neovillage, carte_neovillage
+from profiles.toile import api_passion_moi_aussi, api_toile, toile_page
 from profiles.alma_accueil import api_alma_accueil, api_alma_lead, api_alma_statut
 from profiles.portrait_relais import (
     api_portrait_admin,
@@ -655,6 +657,9 @@ urlpatterns = [
     path("accueil-alma/voute.zip", telecharger_voute_zip, name="accueil_alma_voute_zip"),
     path("api/alma/accueil-guide/", api_accueil_alma_etape, name="api_accueil_alma_etape"),
     path("pionniers/", pionniers, name="pionniers"),
+    path("toile/", toile_page, name="toile_page"),
+    path("api/toile/", api_toile, name="api_toile"),
+    path("api/passion/moi-aussi/", api_passion_moi_aussi, name="api_passion_moi_aussi"),
     path("mixer/", mixer, name="mixer"),
     path("messages/", messages, name="messages"),
     path("messages/<str:username>/", conversation, name="conversation"),
@@ -668,6 +673,8 @@ urlpatterns = [
     path("api/notifications/lues/", api_notifs_lues),
     path("api/vouch/<str:username>/", api_vouch, name="api_vouch"),
     path("api/unvouch/<str:username>/", api_unvouch, name="api_unvouch"),
+    path("api/vouch/<int:pk>/masquer/", api_vouch_masquer, name="api_vouch_masquer"),
+    path("api/vouch/<int:pk>/media/<str:kind>/", vouch_media, name="vouch_media"),
     path("api/fete/mot/<int:pk>/epingler/", api_fete_epingler, name="api_fete_epingler"),
     path("api/fete/<str:username>/", api_fete, name="api_fete"),
     path("api/fetes-du-jour/", api_fetes_du_jour, name="api_fetes_du_jour"),

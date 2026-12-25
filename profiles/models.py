@@ -118,6 +118,22 @@ class UserProfile(models.Model):
             remplis += 1
         return int(remplis / 13 * 100)
 
+    SEUIL_VOUCHES_INITIATION = 6
+
+    def progression_vouch(self):
+        """Progression vers le jalon d'initiation (6 garants de confiance = Membre en règle)."""
+        from profiles.models import Vouch
+        nb = Vouch.objects.filter(cible_id=self.user_id).count()
+        seuil = self.SEUIL_VOUCHES_INITIATION
+        en_regle = (not self.is_collaborateur()) or (nb >= seuil)
+        return {
+            'nb': nb,
+            'seuil': seuil,
+            'restants': max(0, seuil - nb),
+            'pourcent': min(100, int(nb / seuil * 100)),
+            'en_regle': en_regle,
+        }
+
     def hud(self, public=False):
         """Indicateurs de présence réelle pour le HUD du profil public.
         public=True : ni conversations privées, ni réponses gardées pour soi."""
@@ -128,7 +144,11 @@ class UserProfile(models.Model):
             qdj = qdj.filter(consent_profil=True)
         donnees = {
             'nb_garants': Vouch.objects.filter(cible=self.user).count(),
-            'nb_temoignages': Vouch.objects.filter(cible=self.user).exclude(message='').count(),
+            'nb_temoignages': Vouch.objects.filter(
+                cible=self.user, masque_par_cible=False,
+            ).filter(
+                Q(message__gt='') | Q(audio__gt='') | Q(video__gt='')
+            ).count(),
             'nb_qdj': qdj.count(),
             'nb_micro': ReponseQDJ.objects.filter(
                 user=self.user, publie=True, consent_profil=True
@@ -301,11 +321,15 @@ class Notification(models.Model):
     BABILLARD = 'babillard'
     MESSAGE = 'message'
     FETE = 'fete'
+    PASSION_COMMUNE = 'passion_commune'
+    INITIATION = 'initiation'
     TYPE_CHOICES = [
         (NOUVEAU_PIONNIER, 'Nouveau pionnier'),
         (BABILLARD, 'Babillard'),
         (MESSAGE, 'Message direct'),
         (FETE, 'Mot de fête'),
+        (PASSION_COMMUNE, 'Passion commune'),
+        (INITIATION, 'Initiation membre en règle'),
     ]
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notifications')
@@ -368,15 +392,58 @@ class Evenement(models.Model):
 
 
 class Vouch(models.Model):
-    """Un pionnier confirme sa confiance envers un autre (1 seul vouch par paire)."""
+    """Un pionnier confirme sa confiance envers un autre (1 seul vouch par paire).
+
+    Peut porter un témoignage vivant (écrit, vocal ou courte vidéo face caméra),
+    la façon dont on connaît la personne et les mots-clés/passions reconnus chez elle.
+    """
     source = models.ForeignKey(User, on_delete=models.CASCADE, related_name='vouches_donnes')
     cible = models.ForeignKey(User, on_delete=models.CASCADE, related_name='vouches_recus')
-    message = models.CharField(max_length=280, blank=True)
+    lien = models.CharField(max_length=80, blank=True, default='')
+    message = models.CharField(max_length=360, blank=True)
+    audio = models.FileField(upload_to='vouches/audios/', storage=stockage_micro_ouvert, blank=True)
+    video = models.FileField(upload_to='vouches/videos/', storage=stockage_micro_ouvert, blank=True)
+    thumbnail = models.ImageField(upload_to='vouches/thumbs/', storage=stockage_micro_ouvert, blank=True)
+    mots_cles = models.JSONField(default=list, blank=True)
+    masque_par_cible = models.BooleanField(default=False)
     created = models.DateTimeField(default=timezone.now)
 
     class Meta:
         unique_together = ('source', 'cible')
         ordering = ['-created']
+
+    def a_temoignage(self):
+        return bool(self.message or self.audio or self.video or self.mots_cles)
+
+    def type_temoignage(self):
+        if self.video:
+            return 'video'
+        if self.audio:
+            return 'audio'
+        if self.message:
+            return 'texte'
+        return ''
+
+    @property
+    def audio_url(self):
+        if not self.audio or not self.pk:
+            return ''
+        from django.urls import reverse
+        return reverse('vouch_media', kwargs={'pk': self.pk, 'kind': 'audio'})
+
+    @property
+    def video_url(self):
+        if not self.video or not self.pk:
+            return ''
+        from django.urls import reverse
+        return reverse('vouch_media', kwargs={'pk': self.pk, 'kind': 'video'})
+
+    @property
+    def thumbnail_url(self):
+        if not self.thumbnail or not self.pk:
+            return ''
+        from django.urls import reverse
+        return reverse('vouch_media', kwargs={'pk': self.pk, 'kind': 'thumbnail'})
 
     def __str__(self):
         return f"{self.source.username} → {self.cible.username}"

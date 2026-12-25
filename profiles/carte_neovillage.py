@@ -12,16 +12,19 @@ Architecture et garanties :
 - Le retrait du consentement (`consent_carte=False` ou retrait `neovillage-pub-v1`) dépublie
   immédiatement le point ou les vidéos (`Cache-Control: no-cache, no-store, must-revalidate`).
 """
+from datetime import timedelta
 from urllib.parse import quote
 
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
 from config.geocodage import resoudre_coordonnees_village
 
 from .inscription import identite_village, nom_public_utilisateur
 from .models import JetonActivationProfil, ReponseQDJ, UserProfile, Vouch
+from .toile import decouper_passions_profil, meilleure_photo_profil
 
 
 def avatar_svg_initiale(lettre):
@@ -74,9 +77,13 @@ def construire_points_carte(request):
     )
 
     user_ids = [p.user_id for p in profils]
-    ids_vouches = set(
-        Vouch.objects.filter(cible_id__in=user_ids).values_list("cible_id", flat=True).distinct()
-    ) if user_ids else set()
+    garants_par_user = {}
+    if user_ids:
+        for cid in Vouch.objects.filter(cible_id__in=user_ids).values_list("cible_id", flat=True):
+            garants_par_user[cid] = garants_par_user.get(cid, 0) + 1
+    ids_vouches = set(garants_par_user.keys())
+    seuil_nouveau = timezone.now() - timedelta(days=30)
+    seuil_initiation = UserProfile.SEUIL_VOUCHES_INITIATION
     reponses_par_user = {}
     if user_ids:
         for rep in (
@@ -125,18 +132,21 @@ def construire_points_carte(request):
                 "thumbnail_url": request.build_absolute_uri(rep.thumbnail.url) if rep.thumbnail else "",
             })
 
-        if p.photo:
-            photo_url = request.build_absolute_uri(p.photo.url)
-        elif vignette_video:
-            photo_url = vignette_video
-        else:
-            photo_url = avatar_svg_initiale(nom)
+        photo_reelle, a_vrai_visage = meilleure_photo_profil(
+            request, p, vignette_video=vignette_video
+        )
+        photo_url = photo_reelle if a_vrai_visage else avatar_svg_initiale(nom)
 
         citation = (p.bio_courte or "").strip()
         if not citation and contribs_json and contribs_json[0]["extrait"]:
             citation = contribs_json[0]["extrait"]
         if not citation:
             citation = f"Membre du néovillage à {p.village}."
+
+        nb_garants = garants_par_user.get(u.pk, 0)
+        en_regle = (not p.is_collaborateur()) or (nb_garants >= seuil_initiation)
+        est_nouveau = (u.date_joined >= seuil_nouveau) or (p.is_collaborateur() and nb_garants < seuil_initiation)
+        passions = decouper_passions_profil(p, inclure_specialites=True, max_items=4)
 
         chemin_fiche = f"/p/{u.username}/"
         points.append({
@@ -149,10 +159,16 @@ def construire_points_carte(request):
             "lien": request.build_absolute_uri(chemin_fiche),
             "lien_relatif": chemin_fiche,
             "photo": photo_url,
+            "a_vrai_visage": a_vrai_visage,
             "initiale": (nom[:1] or "N").upper(),
             "statut": "collaborateur" if p.is_collaborateur() else "pionnier",
             "est_en_vedette": bool(p.est_en_vedette),
             "accredite": (not p.is_collaborateur()) or (u.pk in ids_vouches),
+            "nb_garants": nb_garants,
+            "seuil_garants": seuil_initiation,
+            "en_regle": en_regle,
+            "est_nouveau": est_nouveau,
+            "passions": passions,
             "bouton": "▶ Voir la fiche & vidéo" if nb_videos else "Voir la fiche publique",
             "lat": lat,
             "lon": lon,

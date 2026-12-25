@@ -271,24 +271,20 @@ def _iterer_plage(chemin, debut, longueur):
             yield bloc
 
 
-def servir_media_micro_ouvert(request, rep, kind):
-    """Contrôle les permissions et diffuse un média Micro Ouvert (Nginx X-Accel ou Django Range)."""
-    if kind not in TYPES_MEDIAS:
+def servir_fichier_prive(request, nom_relatif, kind, *, est_public=True, autoriser_fallback_legacy=False):
+    """Résout et diffuse de façon sûre un média stocké sous MICRO_OUVERT_ROOT (X-Accel ou Range)."""
+    if kind not in TYPES_MEDIAS or not nom_relatif:
         raise Http404
 
-    if not peut_voir_media(request.user, rep):
-        raise Http404
+    if autoriser_fallback_legacy:
+        chemin_absolu, relatif_posix, source = _resoudre_media(nom_relatif)
+    else:
+        chemin_absolu, relatif_posix = resoudre_chemin_sur(settings.MICRO_OUVERT_ROOT, nom_relatif)
+        source = "prive" if chemin_absolu is not None else None
 
-    champ = getattr(rep, kind, None)
-    nom_relatif = getattr(champ, "name", "") if champ else ""
-    if not nom_relatif:
-        raise Http404
-
-    chemin_absolu, relatif_posix, source = _resoudre_media(nom_relatif)
     if chemin_absolu is None:
         raise Http404
 
-    est_public = _est_public_revocable(rep)
     content_type = _type_mime_sur(chemin_absolu, kind)
 
     # Mode Nginx X-Accel-Redirect (production OVH) : Nginx gère sendfile et HTTP Range nativement.
@@ -343,6 +339,65 @@ def servir_media_micro_ouvert(request, rep, kind):
     resp["Accept-Ranges"] = "bytes"
     _appliquer_entetes_securite(resp, est_public)
     return resp
+
+
+def servir_media_micro_ouvert(request, rep, kind):
+    """Contrôle les permissions et diffuse un média Micro Ouvert (Nginx X-Accel ou Django Range)."""
+    if kind not in TYPES_MEDIAS:
+        raise Http404
+
+    if not peut_voir_media(request.user, rep):
+        raise Http404
+
+    champ = getattr(rep, kind, None)
+    nom_relatif = getattr(champ, "name", "") if champ else ""
+    if not nom_relatif:
+        raise Http404
+
+    return servir_fichier_prive(
+        request,
+        nom_relatif,
+        kind,
+        est_public=_est_public_revocable(rep),
+        autoriser_fallback_legacy=True,
+    )
+
+
+def peut_voir_media_vouch(user, vouch):
+    """Un témoignage audio/vidéo de vouch est visible sur le portrait public de la cible,
+    sauf si la cible l'a masqué ou si l'un des comptes est inactif / en attente C1."""
+    est_acteur = (
+        user is not None
+        and getattr(user, "is_authenticated", False)
+        and (user.pk in (vouch.cible_id, vouch.source_id) or getattr(user, "is_staff", False))
+    )
+    if est_acteur:
+        return True
+    if not vouch.cible.is_active or not vouch.source.is_active:
+        return False
+    if vouch.masque_par_cible:
+        return False
+    from .models import JetonActivationProfil
+    if JetonActivationProfil.objects.filter(user_id=vouch.cible_id, utilise_le__isnull=True).exists():
+        return False
+    return True
+
+
+def servir_media_vouch(request, vouch, kind):
+    """Contrôle les permissions et diffuse un média (vidéo/audio/vignette) d'un Vouch."""
+    if kind not in TYPES_MEDIAS or not peut_voir_media_vouch(request.user, vouch):
+        raise Http404
+    champ = getattr(vouch, kind, None)
+    nom_relatif = getattr(champ, "name", "") if champ else ""
+    if not nom_relatif:
+        raise Http404
+    return servir_fichier_prive(
+        request,
+        nom_relatif,
+        kind,
+        est_public=not vouch.masque_par_cible,
+        autoriser_fallback_legacy=False,
+    )
 
 
 # ── Cycle de vie transactionnel des médias privés (Vague 3.2 / CONS-03) ──────
