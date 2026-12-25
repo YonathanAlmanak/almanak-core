@@ -32,6 +32,39 @@
       {% if parrain_mot %}<div style="margin-top:.25rem;font-style:italic;color:var(--ink);font-size:.86rem;">« {{ parrain_mot }} »</div>{% endif %}
     </div>
   </div>
+  {% if mots_cercle %}
+  <section style="margin:.75rem 0 1rem;padding:.95rem;border-radius:14px;background:#fdf8ec;border:1.5px solid #e1cb9e;text-align:left;display:grid;gap:.75rem;" aria-label="Ils t'attendaient">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;">
+      <strong style="font-family:'Fraunces',Georgia,serif;font-size:1.05rem;color:var(--ink);">✦ {{ invitation.prenom }}, ils t'attendaient !</strong>
+      <div style="display:flex;padding-left:8px;">
+        {% for mc in mots_cercle %}
+          {% if mc.auteur.profile.photo %}
+            <img src="{{ mc.auteur.profile.photo.url }}" alt="" style="width:32px;height:32px;margin-left:-8px;border-radius:50%;object-fit:cover;border:2px solid #fdf8ec;">
+          {% else %}
+            <span style="width:32px;height:32px;margin-left:-8px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:.78rem;font-weight:700;border:2px solid #fdf8ec;">{{ mc.auteur.profile.nom_artiste|default:mc.auteur.first_name|default:mc.auteur.username|first|upper }}</span>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    {% for mc in mots_cercle %}
+    <div style="background:#fffdf8;border:1px solid #e7d9bc;border-left:3px solid #e1a43b;border-radius:10px;padding:.7rem .8rem;display:grid;gap:.45rem;">
+      <div style="font-size:.8rem;color:var(--ink-soft);">
+        <strong style="color:var(--ink);">{{ mc.auteur.profile.nom_artiste|default:mc.auteur.first_name|default:mc.auteur.username }}</strong>
+        {% if mc.lien %} · {{ mc.lien }}{% endif %}
+        {% if mc.auteur.profile.village %} ({{ mc.auteur.profile.village }}){% endif %}
+      </div>
+      {% if mc.video %}
+        <video controls playsinline preload="metadata" src="{{ mc.video_url }}" {% if mc.thumbnail %}poster="{{ mc.thumbnail_url }}"{% endif %} style="width:100%;max-height:240px;border-radius:8px;background:#111;"></video>
+      {% elif mc.audio %}
+        <audio controls preload="metadata" src="{{ mc.audio_url }}" style="width:100%;"></audio>
+      {% endif %}
+      {% if mc.message %}
+        <p style="margin:0;font-family:'Fraunces',Georgia,serif;font-style:italic;font-size:.9rem;color:var(--ink);line-height:1.45;">« {{ mc.message }} »</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
   {% elif visages_village %}
   <div style="margin:0 0 1.15rem;padding:.8rem .9rem;border-radius:12px;background:var(--bg);border:1px solid var(--line);text-align:center;">
     <div style="display:flex;justify-content:center;align-items:center;padding-left:10px;margin-bottom:.5rem;" aria-label="Membres déjà présents au village">

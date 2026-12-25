@@ -942,13 +942,32 @@ def _trouver_affinites_publiques(user, profile: UserProfile, *, max_affinites: i
     return resultats
 
 
+def _extraire_phrase_etincelle(profile: UserProfile) -> str:
+    """Repère une phrase-étincelle authentique dans ce que le membre vient de partager."""
+    for brut in (profile.offre_culturelle, profile.bio_courte):
+        texte = " ".join((brut or "").split()).strip()
+        if len(texte) < 18:
+            continue
+        phrases = [p.strip(" -–—") for p in re.split(r"(?<=[.!?])\s+", texte) if len(p.strip()) >= 18]
+        for ph in phrases:
+            if len(ph) <= 135:
+                return ph
+        return texte[:130].rsplit(" ", 1)[0] + "…"
+    return ""
+
+
 def _construire_cloture_alma(user, profile: UserProfile, affinites: list[dict]) -> str:
-    """Message chaleureux de fin de fiche : invite au Parvis + Micro Ouvert + affinités niveau 1."""
+    """Message chaleureux de fin de fiche : célèbre la phrase-étincelle + Parvis + Micro Ouvert + affinités."""
     prenom = nom_public_utilisateur(user)
+    etincelle = _extraire_phrase_etincelle(profile)
+    morceau_etincelle = (
+        f" J'adore ta façon de dire « {etincelle} » — ça mériterait tellement d'être entendu au Micro Ouvert !"
+        if etincelle else ""
+    )
     base = (
-        f"Bravo {prenom}, ta fiche et les bases de ta voûte sont prêtes ! "
+        f"Bravo {prenom}, ta fiche et les bases de ta voûte sont prêtes !{morceau_etincelle} "
         "Pour la suite, je te suggère de passer dire bonjour dans le Salon de discussion (Le Parvis) "
-        "et d'aller faire un tour au Micro Ouvert pour découvrir les voix du village."
+        "et d'aller faire un tour au Micro Ouvert pour partager ta première voix au village."
     )
     if affinites:
         pistes = " ".join(a["phrase"] for a in affinites if a.get("phrase"))

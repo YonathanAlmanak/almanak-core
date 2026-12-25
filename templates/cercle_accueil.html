@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+{% block title %}Cercle d'accueil pour {{ invitation.prenom }} — Almanak{% endblock %}
+
+{% block extra_head %}
+<style>
+  .ca { max-width: 640px; margin: 0 auto; display: grid; gap: 1.15rem; padding-bottom: 2.5rem; }
+  .ca-hero {
+    background: linear-gradient(135deg, #1d3021 0%, #2b4730 100%);
+    color: #f6f0e4; border-radius: 18px; padding: 1.4rem 1.35rem; display: grid; gap: .45rem;
+  }
+  .ca-kicker { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: #f2cf84; }
+  .ca-hero h1 { margin: 0; font-family: "Fraunces", Georgia, serif; font-size: clamp(1.45rem, 5vw, 1.9rem); line-height: 1.18; }
+  .ca-hero p { margin: 0; font-size: .92rem; color: rgba(246,240,228,.88); line-height: 1.5; }
+
+  .ca-card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    padding: 1.2rem; display: grid; gap: .9rem;
+  }
+  .ca-card h2 { margin: 0; font-family: "Fraunces", Georgia, serif; font-size: 1.12rem; color: var(--ink); }
+  .ca-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; }
+  .ca-mode {
+    padding: .55rem .45rem; border-radius: 12px; border: 1.4px solid var(--line);
+    background: var(--bg); color: var(--ink); font: 600 .83rem/1.2 inherit; cursor: pointer;
+  }
+  .ca-mode.actif { border-color: var(--accent); background: #eef4ef; color: var(--accent); }
+  .ca-capture {
+    background: #172119; color: #f6f0e4; border-radius: 14px; padding: .9rem;
+    display: grid; gap: .65rem; text-align: center;
+  }
+  .ca-capture video { width: 100%; max-height: 290px; border-radius: 10px; background: #0e140f; }
+  .ca-capture audio { width: 100%; }
+  .ca-rec-btn {
+    padding: .52rem 1.05rem; border-radius: 999px; border: 0;
+    background: #c4472c; color: #fff; font: 700 .85rem/1 inherit; cursor: pointer;
+  }
+  .ca-rec-btn.stop { background: #e1a43b; color: #1b1307; }
+  .ca-label { display: block; font-size: .76rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); margin-bottom: .3rem; }
+  .ca-input, .ca-textarea {
+    width: 100%; box-sizing: border-box; padding: .6rem .82rem; border-radius: 10px;
+    border: 1.3px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: .92rem;
+  }
+  .ca-textarea { min-height: 82px; resize: vertical; }
+  .ca-chips { display: flex; flex-wrap: wrap; gap: .38rem; }
+  .ca-chip {
+    padding: .28rem .7rem; border-radius: 999px; border: 1.2px solid #dccba9;
+    background: #fffdf8; color: #544126; font: 600 .78rem/1.1 inherit; cursor: pointer;
+  }
+  .ca-chip.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .ca-btn {
+    min-height: 46px; padding: 0 1.3rem; border-radius: 999px; border: 0;
+    background: var(--accent); color: #fff; font: 600 .95rem/1 inherit; cursor: pointer;
+  }
+  .ca-err { padding: .75rem .9rem; border-radius: 10px; background: #fdece8; color: #9c301c; font-size: .88rem; font-weight: 600; }
+
+  .ca-tem {
+    background: #fdf9f0; border: 1px solid #e8d9b8; border-left: 4px solid #e1a43b;
+    border-radius: 12px; padding: .9rem 1rem; display: grid; gap: .55rem;
+  }
+  .ca-tem-head { display: flex; align-items: center; gap: .55rem; font-size: .88rem; }
+  .ca-av { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 2px solid #fff; }
+  .ca-av--init { background: var(--accent); color: #fff; display: grid; place-items: center; font-family: "Fraunces", serif; font-weight: 600; }
+  .ca-tem-txt { margin: 0; font-family: "Fraunces", Georgia, serif; font-style: italic; font-size: .96rem; line-height: 1.5; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ca">
+  <div style="font-size:.86rem;"><a href="/inviter/" style="color:var(--accent);font-weight:600;text-decoration:none;">← Retour aux invitations</a></div>
+
+  <section class="ca-hero">
+    <span class="ca-kicker">🤝 Cercle d'accueil · « Ils t'attendaient »</span>
+    <h1>Accueillons {{ invitation.prenom }}{% if invitation.village %} ({{ invitation.village }}){% endif %}</h1>
+    <p><strong>{{ parrain_nom }}</strong> prépare une invitation pour {{ invitation.prenom }}. Laisse un mot, un court vocal ou 20 secondes face caméra pour que {{ invitation.prenom }} voie sa tribu avant même d'entrer au village.</p>
+  </section>
+
+  {% if deja_arrive %}
+  <section class="ca-card">
+    <h2>{{ invitation.prenom }} vient déjà d'arriver au village ✦</h2>
+    <p style="margin:0;color:var(--ink-soft);">Tu peux lui laisser directement un témoignage vidéo, vocal ou écrit sur son portrait.</p>
+    <div><a href="{{ lien_portrait }}" class="ca-btn" style="display:inline-flex;align-items:center;text-decoration:none;">Aller reconnaître {{ invitation.prenom }} →</a></div>
+  </section>
+  {% else %}
+
+  {% if erreur %}<div class="ca-err" role="alert">{{ erreur }}</div>{% endif %}
+
+  <section class="ca-card">
+    <h2>{% if mon_mot %}Modifier ton accueil pour {{ invitation.prenom }}{% else %}Laisser ton accueil pour {{ invitation.prenom }}{% endif %}</h2>
+    <form method="post" enctype="multipart/form-data" id="ca-form" style="display:grid;gap:.85rem;">
+      {% csrf_token %}
+      <input type="hidden" name="mots_cles" id="ca-mots-hidden" value="">
+
+      <div class="ca-modes">
+        <button type="button" class="ca-mode actif" data-ca-mode="texte">✍️ Mot écrit</button>
+        <button type="button" class="ca-mode" data-ca-mode="vocal">🎙 Vocal</button>
+        <button type="button" class="ca-mode" data-ca-mode="video">🎬 Vidéo 20-30 s</button>
+      </div>
+
+      <div class="ca-capture" id="ca-capture" style="display:none;">
+        <video id="ca-prev" playsinline muted style="display:none;"></video>
+        <video id="ca-play-v" controls playsinline style="display:none;"></video>
+        <audio id="ca-play-a" controls style="display:none;"></audio>
+        <div style="display:flex;gap:.55rem;justify-content:center;align-items:center;flex-wrap:wrap;">
+          <button type="button" class="ca-rec-btn" id="ca-rec">● Démarrer</button>
+          <span id="ca-chrono" style="color:#f2cf84;font-weight:700;font-size:.86rem;">0:00 / 0:30</span>
+          <button type="button" class="ca-chip" id="ca-reset" style="display:none;">↺ Recommencer</button>
+        </div>
+        <div style="font-size:.78rem;color:rgba(246,240,228,.82);">
+          Ou choisir un fichier :
+          <input type="file" id="ca-file-v" name="video" accept="video/*" style="display:none;">
+          <input type="file" id="ca-file-a" name="audio" accept="audio/*" style="display:none;">
+          <input type="file" id="ca-file-t" name="thumbnail" accept="image/*" style="display:none;">
+          <label id="ca-file-lbl" for="ca-file-a" style="color:#f2cf84;text-decoration:underline;cursor:pointer;">parcourir</label>
+        </div>
+      </div>
+
+      <div>
+        <label class="ca-label" for="ca-lien">Comment tu connais {{ invitation.prenom }} ?</label>
+        <div class="ca-chips" style="margin-bottom:.4rem;">
+          {% for sugg in liens_reconnaissance %}
+          <button type="button" class="ca-chip ca-lien-chip" data-val="{{ sugg }}">{{ sugg }}</button>
+          {% endfor %}
+        </div>
+        <input type="text" id="ca-lien" name="lien" class="ca-input" maxlength="80"
+               value="{{ mon_mot.lien|default:'' }}" placeholder="Ex. : Amie de longue date, voisin à Sainte-Émélie…">
+      </div>
+
+      <div>
+        <label class="ca-label" for="ca-msg">Qu'est-ce que tu apprécies chez {{ invitation.prenom }} ?</label>
+        <textarea id="ca-msg" name="message" class="ca-textarea" maxlength="360"
+                  placeholder="Dis-lui pourquoi tu es heureux·se de l'accueillir ici…">{{ mon_mot.message|default:'' }}</textarea>
+      </div>
+
+      <div>
+        <label class="ca-label">Qualités ou passions que tu reconnais (facultatif)</label>
+        <div class="ca-chips">
+          {% for q in qualites_reconnaissance %}
+          <button type="button" class="ca-chip ca-mk" data-mk="{{ q }}">{{ q }}</button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <button type="submit" class="ca-btn">✦ Déposer dans son cercle d'accueil</button>
+    </form>
+  </section>
+
+  {% if mots_existants %}
+  <section class="ca-card">
+    <h2>Ils attendent déjà {{ invitation.prenom }} ({{ mots_existants|length }})</h2>
+    {% for m in mots_existants %}
+    <article class="ca-tem">
+      <div class="ca-tem-head">
+        {% if m.auteur.profile.photo %}
+          <img class="ca-av" src="{{ m.auteur.profile.photo.url }}" alt="">
+        {% else %}
+          <span class="ca-av ca-av--init">{{ m.auteur.profile.nom_artiste|default:m.auteur.first_name|default:m.auteur.username|first|upper }}</span>
+        {% endif %}
+        <div>
+          <strong>{{ m.auteur.profile.nom_artiste|default:m.auteur.first_name|default:m.auteur.username }}</strong>
+          {% if m.lien %}<span style="margin-left:.35rem;font-size:.76rem;color:#6c4c14;">· {{ m.lien }}</span>{% endif %}
+        </div>
+      </div>
+      {% if m.video %}<video controls playsinline preload="metadata" src="{{ m.video_url }}" {% if m.thumbnail %}poster="{{ m.thumbnail_url }}"{% endif %} style="width:100%;max-height:320px;border-radius:10px;background:#111;"></video>{% elif m.audio %}<audio controls preload="metadata" src="{{ m.audio_url }}" style="width:100%;"></audio>{% endif %}
+      {% if m.message %}<p class="ca-tem-txt">« {{ m.message }} »</p>{% endif %}
+    </article>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if lien_inscription %}
+  <section class="ca-card" style="background:#fbf6ea;border-color:#e1cb9e;">
+    <h2>Prêt·e à envoyer son invitation à {{ invitation.prenom }} ?</h2>
+    <p style="margin:0;font-size:.88rem;color:var(--ink-soft);">Partage d'abord ce lien de cercle aux autres proches, puis envoie le lien personnel ci-dessous à {{ invitation.prenom }}.</p>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+      <button type="button" class="ca-chip" onclick="navigator.clipboard&&navigator.clipboard.writeText('{{ lien_cercle|escapejs }}');this.textContent='Lien du cercle copié ✓';">🤝 Copier lien du cercle</button>
+      <button type="button" class="ca-btn" style="min-height:38px;font-size:.86rem;" onclick="navigator.clipboard&&navigator.clipboard.writeText('{{ lien_inscription|escapejs }}');this.textContent='Lien d’invitation copié ✓';">💌 Copier l’invitation pour {{ invitation.prenom }}</button>
+    </div>
+  </section>
+  {% endif %}
+
+  {% endif %}
+</div>
+
+{% if mon_mot and mon_mot.mots_cles %}{{ mon_mot.mots_cles|json_script:"ca-mots-init" }}{% endif %}
+<script>
+(function () {
+  const form = document.getElementById('ca-form');
+  if (!form) return;
+  let motsInit = [];
+  const initEl = document.getElementById('ca-mots-init');
+  if (initEl) { try { motsInit = JSON.parse(initEl.textContent || '[]'); } catch (_) {} }
+  const choisis = new Set(Array.isArray(motsInit) ? motsInit : []);
+  const hiddenMots = document.getElementById('ca-mots-hidden');
+
+  function sync() {
+    hiddenMots.value = JSON.stringify(Array.from(choisis));
+    document.querySelectorAll('.ca-mk').forEach(b => b.classList.toggle('actif', choisis.has(b.dataset.mk)));
+  }
+  sync();
+  document.querySelectorAll('.ca-mk').forEach(b => b.addEventListener('click', () => {
+    if (choisis.has(b.dataset.mk)) choisis.delete(b.dataset.mk);
+    else if (choisis.size < 5) choisis.add(b.dataset.mk);
+    sync();
+  }));
+  document.querySelectorAll('.ca-lien-chip').forEach(b => b.addEventListener('click', () => {
+    document.getElementById('ca-lien').value = b.dataset.val;
+  }));
+
+  let mode = 'texte', stream = null, rec = null, chunks = [], timer = null, sec = 0;
+  const box = document.getElementById('ca-capture');
+  const prev = document.getElementById('ca-prev');
+  const playV = document.getElementById('ca-play-v');
+  const playA = document.getElementById('ca-play-a');
+  const recBtn = document.getElementById('ca-rec');
+  const resetBtn = document.getElementById('ca-reset');
+  const chrono = document.getElementById('ca-chrono');
+  const fileV = document.getElementById('ca-file-v');
+  const fileA = document.getElementById('ca-file-a');
+  const fileT = document.getElementById('ca-file-t');
+  const fileLbl = document.getElementById('ca-file-lbl');
+
+  function stop() {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (rec && rec.state !== 'inactive') { try { rec.stop(); } catch (_) {} }
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  }
+  function setFile(input, blob, name) {
+    try {
+      const dt = new DataTransfer();
+      dt.items.add(new File([blob], name, { type: blob.type || 'application/octet-stream' }));
+      input.files = dt.files;
+    } catch (_) {}
+  }
+  function reset() {
+    stop(); chunks = []; sec = 0;
+    chrono.textContent = mode === 'video' ? '0:00 / 0:30' : '0:00 / 1:00';
+    prev.style.display = 'none'; playV.style.display = 'none'; playA.style.display = 'none';
+    resetBtn.style.display = 'none'; recBtn.classList.remove('stop');
+    recBtn.textContent = mode === 'video' ? '● Enregistrer une vidéo' : '● Enregistrer un vocal';
+    fileV.value = ''; fileA.value = ''; fileT.value = '';
+  }
+
+  document.querySelectorAll('[data-ca-mode]').forEach(b => b.addEventListener('click', () => {
+    mode = b.dataset.caMode;
+    document.querySelectorAll('[data-ca-mode]').forEach(x => x.classList.toggle('actif', x === b));
+    reset();
+    box.style.display = mode === 'texte' ? 'none' : 'grid';
+    fileLbl.htmlFor = mode === 'video' ? 'ca-file-v' : 'ca-file-a';
+  }));
+  resetBtn.addEventListener('click', reset);
+
+  recBtn.addEventListener('click', async () => {
+    if (rec && rec.state === 'recording') { rec.stop(); return; }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(mode === 'video' ? { video: { facingMode: 'user' }, audio: true } : { audio: true });
+      if (mode === 'video') { prev.srcObject = stream; prev.style.display = 'block'; await prev.play().catch(() => {}); }
+      chunks = [];
+      rec = new MediaRecorder(stream);
+      rec.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      rec.onstop = () => {
+        if (mode === 'video' && prev.videoWidth) {
+          const c = document.createElement('canvas');
+          c.width = Math.min(640, prev.videoWidth);
+          c.height = Math.round(c.width * prev.videoHeight / prev.videoWidth);
+          c.getContext('2d').drawImage(prev, 0, 0, c.width, c.height);
+          c.toBlob(b => { if (b) setFile(fileT, b, 'thumb.jpg'); }, 'image/jpeg', 0.8);
+        }
+        const blob = new Blob(chunks, { type: rec.mimeType || (mode === 'video' ? 'video/webm' : 'audio/webm') });
+        const url = URL.createObjectURL(blob);
+        if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+        prev.style.display = 'none';
+        if (mode === 'video') { setFile(fileV, blob, 'cercle.webm'); playV.src = url; playV.style.display = 'block'; }
+        else { setFile(fileA, blob, 'cercle.webm'); playA.src = url; playA.style.display = 'block'; }
+        resetBtn.style.display = 'inline-block'; recBtn.classList.remove('stop'); recBtn.textContent = '✓ Enregistré';
+        if (timer) { clearInterval(timer); timer = null; }
+      };
+      rec.start(); sec = 0; recBtn.classList.add('stop'); recBtn.textContent = '■ Arrêter';
+      const maxS = mode === 'video' ? 30 : 60;
+      timer = setInterval(() => {
+        sec += 1;
+        chrono.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + (mode === 'video' ? ' / 0:30' : ' / 1:00');
+        if (sec >= maxS && rec && rec.state === 'recording') rec.stop();
+      }, 1000);
+    } catch (_) {}
+  });
+})();
+</script>
+{% endblock %}

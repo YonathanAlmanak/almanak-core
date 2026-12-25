@@ -222,6 +222,53 @@
   .mo-liste { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (hover: none) { .mo-vis-fleche { display: none; } }
+.mo-carte { position: relative; }
+.mo-badge-top {
+  position: absolute; top: .5rem; left: .5rem; z-index: 3;
+  padding: .18rem .58rem; border-radius: 999px; font-size: .7rem; font-weight: 700;
+  backdrop-filter: blur(6px);
+}
+.mo-badge-top--pepite { background: rgba(232, 169, 72, .95); color: #1b1206; }
+.mo-badge-top--nouveau { background: rgba(46, 74, 51, .92); color: #f6f0e4; }
+.mo-echos-bar {
+  display: flex; flex-wrap: wrap; gap: .38rem; align-items: center;
+  margin-top: .45rem; position: relative; z-index: 4;
+}
+.mo-nuance-btn {
+  padding: .34rem .72rem; border-radius: 999px; border: 1px solid rgba(255,255,255,.35);
+  background: rgba(20,17,13,.62); color: #fff; font: 600 .78rem/1.1 "Work Sans", sans-serif;
+  cursor: pointer; backdrop-filter: blur(4px);
+}
+.mo-nuance-btn[aria-pressed="true"] {
+  background: #e1a43b; border-color: #e1a43b; color: #1a1207;
+}
+.mo-pepite-btn {
+  padding: .32rem .66rem; border-radius: 999px; border: 1px dashed rgba(232,169,72,.75);
+  background: rgba(20,17,13,.62); color: #f5d896; font: 600 .76rem/1.1 "Work Sans", sans-serif;
+  cursor: pointer;
+}
+.mo-pepite-btn[aria-pressed="true"] { background: #e1a43b; color: #1a1207; border-style: solid; }
+.mo-mot-form {
+  display: flex; gap: .38rem; margin-top: .35rem; position: relative; z-index: 4;
+}
+.mo-mot-input {
+  flex: 1; min-width: 0; padding: .42rem .75rem; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.32); background: rgba(20,17,13,.7); color: #fff;
+  font: 500 .8rem/1.2 "Work Sans", sans-serif;
+}
+.mo-mot-input::placeholder { color: rgba(255,255,255,.68); }
+.mo-mot-send {
+  padding: .42rem .82rem; border-radius: 999px; border: 0;
+  background: #e1a43b; color: #1a1207; font: 700 .78rem/1 "Work Sans", sans-serif; cursor: pointer;
+}
+.mo-echos-liste {
+  display: grid; gap: .25rem; margin-top: .35rem; position: relative; z-index: 4;
+  font-size: .78rem; color: rgba(255,255,255,.92); text-align: left;
+}
+.mo-echo-item {
+  background: rgba(20,17,13,.58); padding: .3rem .62rem; border-radius: 10px;
+  border-left: 2px solid #e1a43b;
+}
 </style>
 {% endblock %}
 
@@ -410,6 +457,11 @@
   <div class="mo-mur">
     {% for rep in reponses %}{% with profil=rep.user.profile %}
     <button type="button" class="mo-carte" data-ouvrir="{{ rep.id }}" data-question="{{ rep.question_id }}" aria-label="Ouvrir la réponse de {{ rep.nom }}">
+      {% if rep.est_pepite %}
+        <span class="mo-badge-top mo-badge-top--pepite">✨ Pépite</span>
+      {% elif rep.nouvelle_voix %}
+        <span class="mo-badge-top mo-badge-top--nouveau">✦ Nouvelle voix</span>
+      {% endif %}
       {% if rep.video %}
       <span class="mo-tuile mo-tuile--video" style="{{ rep.affiche }}">
         {% if rep.thumbnail %}<img class="mo-tuile-media" src="{{ rep.thumbnail.url }}" alt="" loading="lazy">
@@ -482,13 +534,43 @@
         <audio src="{{ rep.audio.url }}" preload="none"></audio>
         <button type="button" class="mo-ecouter" data-lire aria-label="Écouter ou mettre en pause la réponse de {{ rep.nom }}">Écouter</button>
         {% endif %}
-        <footer class="mo-page-pied">
-          <a class="mo-auteur" href="/p/{{ rep.user.username|urlencode }}/">
-            {% if profil.photo %}<img src="{{ profil.photo.url }}" alt="" loading="lazy">{% else %}<span class="mo-tete-lettre" aria-hidden="true">{{ rep.nom|slice:":1"|upper }}</span>{% endif %}
-            <span class="mo-auteur-texte"><strong>{{ rep.nom }}</strong><small>{{ profil.village }}{% if not rep.consent_profil %} 🔒 Visible par toi seulement{% endif %}</small></span>
-          </a>
-          {% if rep.a_moi %}<a class="mo-repondre" href="/questions/repondre/?q={{ rep.question_id }}">Modifier</a>
-          {% elif user.is_authenticated %}<button type="button" class="mo-resonner" data-resonner="{{ rep.id }}" aria-pressed="{% if rep.resonne %}true{% else %}false{% endif %}">✦ Ça résonne</button>{% endif %}
+        <footer class="mo-page-pied" style="flex-direction:column;align-items:stretch;gap:.45rem;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;">
+            <a class="mo-auteur" href="/p/{{ rep.user.username|urlencode }}/">
+              {% if profil.photo %}<img src="{{ profil.photo.url }}" alt="" loading="lazy">{% else %}<span class="mo-tete-lettre" aria-hidden="true">{{ rep.nom|slice:":1"|upper }}</span>{% endif %}
+              <span class="mo-auteur-texte">
+                <strong>{{ rep.nom }}{% if rep.est_pepite %} ✨{% elif rep.nouvelle_voix %} ✦{% endif %}</strong>
+                <small>{{ profil.village }}{% if rep.nouvelle_voix %} · Nouvelle voix{% endif %}{% if not rep.consent_profil %} 🔒 Visible par toi seulement{% endif %}</small>
+              </span>
+            </a>
+            <div style="display:flex;gap:.35rem;align-items:center;">
+              {% if est_admin_question %}
+              <button type="button" class="mo-pepite-btn" data-pepite="{{ rep.id }}" aria-pressed="{% if rep.est_pepite %}true{% else %}false{% endif %}">✨ Pépite</button>
+              {% endif %}
+              {% if rep.a_moi %}<a class="mo-repondre" href="/questions/repondre/?q={{ rep.question_id }}">Modifier</a>{% endif %}
+            </div>
+          </div>
+
+          {% if user.is_authenticated and not rep.a_moi %}
+          <div class="mo-echos-bar" data-echo-groupe="{{ rep.id }}">
+            <button type="button" class="mo-nuance-btn mo-resonner" data-resonner="{{ rep.id }}" data-nuance="resonance" aria-pressed="{% if rep.resonne and rep.ma_nuance == 'resonance' %}true{% else %}false{% endif %}">✦ Ça résonne{% if rep.nuances.resonance %} ({{ rep.nuances.resonance }}){% endif %}</button>
+            <button type="button" class="mo-nuance-btn" data-echo-rep="{{ rep.id }}" data-nuance="sagesse" aria-pressed="{% if rep.ma_nuance == 'sagesse' %}true{% else %}false{% endif %}">🦉 Sagesse{% if rep.nuances.sagesse %} ({{ rep.nuances.sagesse }}){% endif %}</button>
+            <button type="button" class="mo-nuance-btn" data-echo-rep="{{ rep.id }}" data-nuance="humour" aria-pressed="{% if rep.ma_nuance == 'humour' %}true{% else %}false{% endif %}">😄 Humour{% if rep.nuances.humour %} ({{ rep.nuances.humour }}){% endif %}</button>
+            <button type="button" class="mo-nuance-btn" data-echo-rep="{{ rep.id }}" data-nuance="lumineux" aria-pressed="{% if rep.ma_nuance == 'lumineux' %}true{% else %}false{% endif %}">💡 Lumineux{% if rep.nuances.lumineux %} ({{ rep.nuances.lumineux }}){% endif %}</button>
+          </div>
+          <form class="mo-mot-form" data-echo-form="{{ rep.id }}">
+            <input type="text" class="mo-mot-input" maxlength="180" value="{{ rep.mon_mot }}" placeholder="Laisser un court mot à {{ rep.nom }}…" aria-label="Laisser un mot à {{ rep.nom }}">
+            <button type="submit" class="mo-mot-send">Envoyer</button>
+          </form>
+          {% endif %}
+
+          {% if rep.echos %}
+          <div class="mo-echos-liste">
+            {% for ec in rep.echos %}
+            <div class="mo-echo-item"><strong>{{ ec.auteur }}</strong> : « {{ ec.mot }} »</div>
+            {% endfor %}
+          </div>
+          {% endif %}
         </footer>
       </div>
     </article>
@@ -601,17 +683,75 @@
     var m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
     return m ? m[1] : '';
   }
-  vis.querySelectorAll('[data-resonner]').forEach(function (b) {
+  function envoyerEcho(repId, nuance, mot, retirer) {
+    return fetch('/api/micro-ouvert/reagir/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': jeton() },
+      body: JSON.stringify({
+        reponse_id: Number(repId),
+        action: retirer ? 'retirer' : 'resonance',
+        nuance: nuance || 'resonance',
+        mot: mot || ''
+      })
+    }).then(function (r) { if (!r.ok || r.redirected) throw new Error(); return r.json(); });
+  }
+
+  vis.querySelectorAll('[data-resonner], [data-echo-rep]').forEach(function (b) {
     b.addEventListener('click', function () {
+      var repId = b.dataset.resonner || b.dataset.echoRep;
+      var nuance = b.dataset.nuance || 'resonance';
       var avant = b.getAttribute('aria-pressed') === 'true';
-      b.setAttribute('aria-pressed', String(!avant));
+      var groupe = vis.querySelector('[data-echo-groupe="' + repId + '"]');
+      var form = vis.querySelector('[data-echo-form="' + repId + '"]');
+      var mot = form ? form.querySelector('.mo-mot-input').value.trim() : '';
+      if (groupe) {
+        groupe.querySelectorAll('[data-resonner], [data-echo-rep]').forEach(function (x) {
+          x.setAttribute('aria-pressed', String(!avant && x === b));
+        });
+      } else {
+        b.setAttribute('aria-pressed', String(!avant));
+      }
       b.disabled = true;
-      fetch('/api/micro-ouvert/reagir/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': jeton() },
-        body: JSON.stringify({ reponse_id: Number(b.dataset.resonner), action: avant ? 'retirer' : 'resonance' })
-      }).then(function (r) { if (!r.ok || r.redirected) throw new Error(); })
+      envoyerEcho(repId, nuance, mot, avant)
         .catch(function () { b.setAttribute('aria-pressed', String(avant)); })
+        .then(function () { b.disabled = false; });
+    });
+  });
+
+  vis.querySelectorAll('[data-echo-form]').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var repId = f.dataset.echoForm;
+      var inp = f.querySelector('.mo-mot-input');
+      var btn = f.querySelector('.mo-mot-send');
+      var mot = inp.value.trim();
+      if (!mot) return;
+      var groupe = vis.querySelector('[data-echo-groupe="' + repId + '"]');
+      var actif = groupe ? groupe.querySelector('[aria-pressed="true"]') : null;
+      var nuance = actif ? actif.dataset.nuance : 'resonance';
+      btn.disabled = true; btn.textContent = '…';
+      envoyerEcho(repId, nuance, mot, false)
+        .then(function () {
+          btn.textContent = 'Envoyé ✓';
+          if (groupe && !actif) {
+            var b0 = groupe.querySelector('[data-nuance="resonance"]');
+            if (b0) b0.setAttribute('aria-pressed', 'true');
+          }
+        })
+        .catch(function () { btn.textContent = 'Erreur'; })
+        .then(function () { setTimeout(function () { btn.disabled = false; btn.textContent = 'Envoyer'; }, 1400); });
+    });
+  });
+
+  vis.querySelectorAll('[data-pepite]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      b.disabled = true;
+      fetch('/api/micro-ouvert/' + b.dataset.pepite + '/pepite/', {
+        method: 'POST',
+        headers: { 'X-CSRFToken': jeton() }
+      }).then(function (r) { return r.json(); })
+        .then(function (d) { if (d.ok) b.setAttribute('aria-pressed', String(!!d.est_pepite)); })
+        .catch(function () {})
         .then(function () { b.disabled = false; });
     });
   });

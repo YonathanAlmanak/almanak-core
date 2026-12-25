@@ -6,6 +6,7 @@ Fonctionne :
 - sans code Bidoo et sans dépendance bloquante à Nextcloud.
 """
 import logging
+import os
 import re
 import secrets
 import unicodedata
@@ -276,12 +277,17 @@ def inscription(request, jeton=None):
         "consentement_publication": False,
     }
     visages_village, nb_villages, citation_accueil, citation_auteur = _visages_accueil_inscription()
+    mots_cercle = (
+        list(inv.mots_accueil.select_related("auteur", "auteur__profile").order_by("created"))
+        if inv is not None else []
+    )
     ctx = {
         "invitation": inv,
         "parrain_nom": parrain_nom,
         "parrain_village": parrain_village,
         "parrain_photo_url": parrain_photo_url,
         "parrain_mot": parrain_mot,
+        "mots_cercle": mots_cercle,
         "visages_village": visages_village,
         "nb_villages": nb_villages,
         "citation_accueil": citation_accueil,
@@ -355,6 +361,9 @@ def inscription(request, jeton=None):
         username = user.username
 
         if inv_verrou is not None:
+            from django.core.files.base import ContentFile
+            from .models import Vouch
+
             inv_verrou.utilisee_par = user
             inv_verrou.utilisee_le = timezone.now()
             inv_verrou.save(update_fields=["utilisee_par", "utilisee_le"])
@@ -364,6 +373,54 @@ def inscription(request, jeton=None):
                 texte=f"{prenom} a rejoint NeoVillage grâce à ton invitation !",
                 lien=f"/p/{username}/",
             )
+
+            # Convertir les signatures du Cercle d'accueil (« Ils t'attendaient ») en Vouch vivants
+            mots_a_convertir = list(inv_verrou.mots_accueil.select_related("auteur", "auteur__profile"))
+            auteurs_convertis = set()
+            for mot in mots_a_convertir:
+                if mot.auteur_id == user.pk:
+                    continue
+                auteurs_convertis.add(mot.auteur_id)
+                vouch, _ = Vouch.objects.get_or_create(
+                    source=mot.auteur,
+                    cible=user,
+                    defaults={
+                        "lien": mot.lien,
+                        "message": mot.message,
+                        "mots_cles": list(mot.mots_cles or []),
+                    },
+                )
+                for champ_media in ("audio", "video", "thumbnail"):
+                    f_src = getattr(mot, champ_media, None)
+                    if f_src and getattr(f_src, "name", ""):
+                        try:
+                            with f_src.open("rb") as fp:
+                                getattr(vouch, champ_media).save(
+                                    os.path.basename(f_src.name),
+                                    ContentFile(fp.read()),
+                                    save=False,
+                                )
+                        except Exception:
+                            logger.warning("Copie média cercle -> vouch impossible (%s)", champ_media)
+                vouch.save()
+                if mot.auteur_id != inv_verrou.parrain_id:
+                    Notification.objects.create(
+                        user=mot.auteur,
+                        type=Notification.CERCLE_ACCUEIL,
+                        texte=f"{prenom} vient d'entrer au Néovillage ! Va lui dire bonjour sur son portrait.",
+                        lien=f"/p/{username}/",
+                    )
+
+            # Si le parrain a laissé un mot d'accueil sans signer séparément le cercle, le convertir aussi
+            if inv_verrou.mot_accueil and inv_verrou.parrain_id not in auteurs_convertis:
+                Vouch.objects.get_or_create(
+                    source=inv_verrou.parrain,
+                    cible=user,
+                    defaults={
+                        "lien": "Parrain / marraine",
+                        "message": inv_verrou.mot_accueil,
+                    },
+                )
 
     _provisionner_nextcloud(user, profile, prenom, courriel,
                             parrain_nom=parrain_nom if inv else "",

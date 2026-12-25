@@ -28,11 +28,11 @@ from django.views.decorators.http import require_POST
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from . import images
+from . import images, medias, medias_prives
 from .decorators import role_required
 from .voute_depots import copier_en_arriere_plan
-from .models import (FichierDepot, Invitation, MessageSalon, Notification, OffreCulturelle, Salon,
-                     UserProfile)
+from .models import (FichierDepot, Invitation, MessageSalon, MotAccueilInvitation,
+                     Notification, OffreCulturelle, Salon, UserProfile)
 
 logger = logging.getLogger(__name__)
 
@@ -89,7 +89,11 @@ def construire_chaine_parrainage(racine_user, *, request=None, viewer=None, prof
             resultats.append(noeud)
 
         # 2) Invitations en attente (aucun doublon avec un utilisateur déjà inscrit)
-        en_attente = Invitation.objects.filter(parrain=user, utilisee_par__isnull=True).order_by("-created")
+        en_attente = (
+            Invitation.objects.filter(parrain=user, utilisee_par__isnull=True)
+            .prefetch_related("mots_accueil")
+            .order_by("-created")
+        )
         peut_voir_lien = viewer is not None and viewer.pk == user.pk
         for inv in en_attente:
             entree = {
@@ -101,6 +105,8 @@ def construire_chaine_parrainage(racine_user, *, request=None, viewer=None, prof
                 "inv_pk": inv.pk,
                 "created": inv.created,
                 "lien": inv.lien_inscription(request) if peut_voir_lien else "",
+                "lien_cercle": inv.lien_cercle(request) if peut_voir_lien else "",
+                "nb_mots_cercle": inv.mots_accueil.count(),
                 "enfants": [],
             }
             resultats.append(entree)
@@ -152,9 +158,12 @@ def inviter(request):
     invitations = list(
         Invitation.objects.filter(parrain=request.user)
         .select_related("utilisee_par", "utilisee_par__profile")
+        .prefetch_related("mots_accueil")
     )
     for inv in invitations:
         inv.lien_courant = inv.lien_inscription(request)
+        inv.lien_cercle_courant = inv.lien_cercle(request)
+        inv.nb_mots_cercle = inv.mots_accueil.count()
 
     nouveau = request.GET.get("nouveau")
     nouveau_pk = int(nouveau) if nouveau and nouveau.isdigit() else None
@@ -175,6 +184,112 @@ def inviter(request):
         "mon_parrain": mon_parrain,
         "chaine": chaine,
     })
+
+
+@login_required
+def cercle_accueil(request, jeton):
+    """Cercle d'accueil pré-inscription (« Ils t'attendaient ») : des proches co-signent une invitation."""
+    from .toile import LIENS_RECONNAISSANCE, QUALITES_RECONNAISSANCE, parser_mots_cles
+
+    inv = get_object_or_404(
+        Invitation.objects.select_related("parrain", "parrain__profile", "utilisee_par"),
+        jeton=jeton,
+    )
+    if inv.utilisee_par_id:
+        return render(request, "cercle_accueil.html", {
+            "invitation": inv,
+            "parrain_nom": _nom(inv.parrain),
+            "deja_arrive": True,
+            "lien_portrait": f"/p/{inv.utilisee_par.username}/#reconnaitre",
+        })
+
+    mon_mot = MotAccueilInvitation.objects.filter(invitation=inv, auteur=request.user).first()
+    erreur = ""
+
+    if request.method == "POST":
+        lien = (request.POST.get("lien") or "").strip()[:80]
+        message = (request.POST.get("message") or "").strip()[:360]
+        mots_cles = parser_mots_cles(request.POST.get("mots_cles"), max_items=5)
+        fichier_video = request.FILES.get("video")
+        fichier_audio = request.FILES.get("audio")
+        fichier_thumb = request.FILES.get("thumbnail")
+
+        if not (message or fichier_video or fichier_audio or (mon_mot and (mon_mot.video or mon_mot.audio))):
+            erreur = f"Laisse au moins un petit mot, un vocal ou une courte vidéo pour {inv.prenom}."
+        else:
+            video_propre = None
+            audio_propre = None
+            thumb_propre = None
+            try:
+                if fichier_video:
+                    video_propre, erreur = medias.preparer_video(fichier_video)
+                if not erreur and fichier_audio:
+                    audio_propre, erreur = medias.preparer_audio(fichier_audio)
+                if not erreur and fichier_thumb:
+                    thumb_propre = medias.vignette_propre(fichier_thumb)
+
+                if not erreur:
+                    mot_obj, cree = MotAccueilInvitation.objects.get_or_create(
+                        invitation=inv,
+                        auteur=request.user,
+                    )
+                    mot_obj.lien = lien
+                    mot_obj.message = message
+                    mot_obj.mots_cles = mots_cles
+                    if video_propre is not None:
+                        mot_obj.video.save(video_propre.name, video_propre, save=False)
+                        if mot_obj.audio:
+                            mot_obj.audio = ""
+                    elif audio_propre is not None:
+                        mot_obj.audio.save(audio_propre.name, audio_propre, save=False)
+                        if mot_obj.video:
+                            mot_obj.video = ""
+                    if thumb_propre is not None:
+                        mot_obj.thumbnail.save(thumb_propre.name, thumb_propre, save=False)
+                    mot_obj.save()
+
+                    if cree and request.user.pk != inv.parrain_id:
+                        Notification.objects.create(
+                            user=inv.parrain,
+                            type=Notification.CERCLE_ACCUEIL,
+                            texte=f"{_nom(request.user)} a rejoint le cercle d'accueil pour {inv.prenom} !",
+                            lien=f"/inviter/cercle/{inv.jeton}/",
+                        )
+                    flash.success(
+                        request,
+                        f"Merci ! Ton accueil attend {inv.prenom} sur son invitation ✦",
+                    )
+                    return redirect(f"/inviter/cercle/{inv.jeton}/")
+            finally:
+                if video_propre is not None:
+                    video_propre.nettoyer()
+                if audio_propre is not None:
+                    audio_propre.nettoyer()
+
+    mots_existants = list(
+        inv.mots_accueil.select_related("auteur", "auteur__profile").order_by("created")
+    )
+    return render(request, "cercle_accueil.html", {
+        "invitation": inv,
+        "parrain_nom": _nom(inv.parrain),
+        "mots_existants": mots_existants,
+        "mon_mot": mon_mot,
+        "erreur": erreur,
+        "lien_cercle": inv.lien_cercle(request),
+        "lien_inscription": inv.lien_inscription(request) if request.user.pk == inv.parrain_id else "",
+        "qualites_reconnaissance": QUALITES_RECONNAISSANCE,
+        "liens_reconnaissance": LIENS_RECONNAISSANCE,
+    })
+
+
+def cercle_accueil_media(request, jeton, pk, kind):
+    """Diffuse de façon sûre un média (audio/vidéo/vignette) du Cercle d'accueil."""
+    mot = get_object_or_404(
+        MotAccueilInvitation.objects.select_related("invitation", "auteur"),
+        pk=pk,
+        invitation__jeton=jeton,
+    )
+    return medias_prives.servir_media_cercle_accueil(request, mot, kind)
 
 
 def rejoindre_collaborateur(request, jeton):
