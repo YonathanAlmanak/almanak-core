@@ -856,6 +856,17 @@ class VouteDepotTest(TestCase):
             f.write_text("sans-secret", encoding="utf-8")
             self.assertEqual(lire_acces_bot(f), (None, None))
 
+    def test_lire_les_acces_du_robot_village(self):
+        from pathlib import Path
+        from config.nextcloud import lire_acces_village
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "acces"
+            self.assertEqual(lire_acces_village(f), (None, None))
+            f.write_text("robot-village:app-secret\n", encoding="utf-8")
+            self.assertEqual(lire_acces_village(f), ("robot-village", "app-secret"))
+            f.write_text("sans-secret", encoding="utf-8")
+            self.assertEqual(lire_acces_village(f), (None, None))
+
     def test_quatre_photos_oui_cinq_non(self):
         photos = lambda n: [SimpleUploadedFile(f"{i}.jpg", b"x") for i in range(n)]
         self.client.post("/depot/", {"texte": "Cinq", "fichiers": photos(5)})
