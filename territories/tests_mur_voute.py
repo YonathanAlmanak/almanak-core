@@ -6,7 +6,7 @@ Phase 2 (#2) : dossier 4-Ressources/Mur, commentaire retiré (soft-delete), cons
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from profiles.models import UserProfile
@@ -264,3 +264,33 @@ class MurVouteCommuneTests(TestCase):
         mur_voute.synchroniser(pub)
         conv = self._conversation(pub)
         self.assertIn("confiée", conv)
+
+
+@override_settings(NC_VOUTE_VILLAGE="neovillage")
+class VouteVillageCompteTests(TestCase):
+    """Le robot village utilise son propre compte quand il est disponible (avis du Grand Conseil, 29/12/26)."""
+
+    def test_village_utilise_robot_village_si_disponible(self):
+        with patch.object(mur_voute, "VILLAGE_USER", "robot-village"), \
+             patch.object(mur_voute, "_VILLAGE_AUTH", ("robot-village", "secret")):
+            v = mur_voute.VouteVillage()
+            self.assertEqual(v.nc_username, "robot-village")
+            self.assertEqual(v._auth, ("robot-village", "secret"))
+
+    def test_village_fallback_sur_almanak_bot(self):
+        with patch.object(mur_voute, "VILLAGE_USER", None), \
+             patch.object(mur_voute, "_VILLAGE_AUTH", None), \
+             patch.object(mur_voute, "VOUTE_USER", "almanak-bot"), \
+             patch.object(mur_voute, "_VOUTE_AUTH", ("almanak-bot", "old-secret")):
+            v = mur_voute.VouteVillage()
+            self.assertEqual(v.nc_username, "almanak-bot")
+            self.assertEqual(v._auth, ("almanak-bot", "old-secret"))
+
+    def test_village_sans_aucun_compte(self):
+        with patch.object(mur_voute, "VILLAGE_USER", None), \
+             patch.object(mur_voute, "_VILLAGE_AUTH", None), \
+             patch.object(mur_voute, "VOUTE_USER", None), \
+             patch.object(mur_voute, "_VOUTE_AUTH", None):
+            v = mur_voute.VouteVillage()
+            self.assertEqual(v.nc_username, "")
+            self.assertEqual(v.base_url, "")

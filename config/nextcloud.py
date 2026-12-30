@@ -26,20 +26,39 @@ _AUTH = (NC_USER, NC_APP_PASSWORD)
 # dans l'espace DAV de chaque utilisateur.
 NC_BOT_CREDS = Path("/opt/almanak/data/.nc_bot_creds")
 
+# Robot « village » (le facteur) : compte séparé, droits limités.
+# Lit les dossiers partagés, dépose dans Mur/ et Réseau/. Pas d'accès admin.
+# Avis du Grand Conseil 26-27/12/26, adopté le 29/12/26.
+NC_VILLAGE_CREDS = Path("/opt/almanak/data/.nc_village_creds")
 
-def lire_acces_bot(chemin=None):
-    """(compte, mot de passe) d'almanak-bot, ou (None, None)."""
+
+def _lire_creds(chemin, label="compte"):
+    """(compte, mot de passe) depuis un fichier « compte:secret », ou (None, None)."""
     try:
-        compte, sep, secret = (chemin or NC_BOT_CREDS).read_text(encoding="utf-8").strip().partition(":")
+        compte, sep, secret = chemin.read_text(encoding="utf-8").strip().partition(":")
     except (OSError, UnicodeDecodeError) as exc:
         if not isinstance(exc, FileNotFoundError):
-            logger.warning("Accès d'almanak-bot illisibles : %s", type(exc).__name__)
+            logger.warning("Accès %s illisibles : %s", label, type(exc).__name__)
         return None, None
     return (compte, secret) if compte and sep and secret else (None, None)
 
 
+def lire_acces_bot(chemin=None):
+    """(compte, mot de passe) d'almanak-bot, ou (None, None)."""
+    return _lire_creds(chemin or NC_BOT_CREDS, "almanak-bot")
+
+
+def lire_acces_village(chemin=None):
+    """(compte, mot de passe) du robot village, ou (None, None)."""
+    return _lire_creds(chemin or NC_VILLAGE_CREDS, "robot-village")
+
+
 VOUTE_USER, _voute_secret = lire_acces_bot()
 _VOUTE_AUTH = (VOUTE_USER, _voute_secret) if VOUTE_USER else None
+
+VILLAGE_USER, _village_secret = lire_acces_village()
+_VILLAGE_AUTH = (VILLAGE_USER, _village_secret) if VILLAGE_USER else None
+
 _OCS = {"OCS-APIRequest": "true", "Accept": "application/json"}
 
 

@@ -30,7 +30,8 @@ from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils import timezone
 
-from config.nextcloud import NC_MEMBRES_URL, VOUTE_USER, VouteAdapter, _VOUTE_AUTH
+from config.nextcloud import (NC_MEMBRES_URL, VOUTE_USER, VILLAGE_USER,
+                              VouteAdapter, _VOUTE_AUTH, _VILLAGE_AUTH)
 from profiles.models import UserProfile
 from profiles.voute_depots import assurer_voute, nom_sur
 
@@ -59,17 +60,22 @@ def mention_commentaire_retire(nom: str, dt) -> str:
 
 
 class VouteVillage(VouteAdapter):
-    """La voûte commune : le dossier que le compte du village partage avec almanak-bot.
+    """La voûte commune : le dossier que le compte du village partage.
 
-    Nextcloud ne laisse pas un compte écrire dans les fichiers d'un autre : almanak-bot écrit
-    donc dans le dossier partagé, tel qu'il apparaît dans son propre espace.
+    Depuis l'avis du Grand Conseil (29/12/26), un compte séparé « robot-village »
+    remplace almanak-bot pour les opérations du Mur. almanak-bot reste en fallback
+    tant que le compte du village n'est pas provisionné.
     """
 
     def __init__(self):
-        self.nc_username = VOUTE_USER or ""
+        if VILLAGE_USER and _VILLAGE_AUTH:
+            self.nc_username = VILLAGE_USER
+            self._auth = _VILLAGE_AUTH
+        else:
+            self.nc_username = VOUTE_USER or ""
+            self._auth = _VOUTE_AUTH
         self.est_externe = False
-        self.base_url = NC_MEMBRES_URL if (VOUTE_USER and settings.NC_VOUTE_VILLAGE) else ""
-        self._auth = _VOUTE_AUTH
+        self.base_url = NC_MEMBRES_URL if (self.nc_username and settings.NC_VOUTE_VILLAGE) else ""
 
 
 def dossier_village():
