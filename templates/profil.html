@@ -708,22 +708,30 @@
     </div>
     {% endif %}
 
-    <!-- Sur la Table -->
+    <!-- Sur la Table (clé dans l'appareil, 29/12/26) -->
     {% if 'sur-la-table' not in widgets_caches %}
-    <div class="tb-widget">
+    <div class="tb-widget" id="widget-sur-la-table">
       <h2>Sur la Table</h2>
-      {% if sur_la_table is None %}
-        <p class="nc-indispo">Nextcloud non configuré.</p>
-      {% elif sur_la_table %}
-        {% for carte in sur_la_table %}
-        <div class="nc-item">
-          <div class="nc-item-titre">{{ carte.title }}</div>
-          {% if carte.description %}<div class="nc-item-desc">{{ carte.description }}</div>{% endif %}
-        </div>
-        {% endfor %}
-      {% else %}
-        <p class="nc-vide">Aucune carte sur la table.</p>
-      {% endif %}
+      <div id="slt-contenu">
+        {% if sur_la_table is None %}
+          <p class="nc-indispo">Nextcloud non configuré.</p>
+        {% elif sur_la_table %}
+          {% for carte in sur_la_table %}
+          <div class="nc-item">
+            <div class="nc-item-titre">{{ carte.title }}</div>
+            {% if carte.description %}<div class="nc-item-desc">{{ carte.description }}</div>{% endif %}
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="nc-vide">Aucune carte sur la table.</p>
+        {% endif %}
+      </div>
+      <div id="slt-cle" style="margin-top:.6rem;font-size:.82rem;">
+        <button type="button" id="btn-connecter-voute" class="btn-outline" style="font-size:.78rem;padding:.3rem .7rem;">
+          Connecter ma voûte
+        </button>
+        <span id="slt-statut" style="color:var(--ink-soft);margin-left:.5rem;"></span>
+      </div>
     </div>
     {% endif %}
 
@@ -1782,6 +1790,192 @@ async function refreshTalk() {
   }
 
   chargerCalendrier();
+})();
+{% endif %}
+
+/* ── Login Flow v2 — clé dans l'appareil ── */
+{% if 'sur-la-table' not in widgets_caches %}
+(function() {
+  const NC_URL_DEFAUT = 'https://atelier.neovillage.org';
+  const CLE_STORAGE = 'almanak_nc_cle';
+
+  function getCle() {
+    try { return JSON.parse(localStorage.getItem(CLE_STORAGE)); } catch(e) { return null; }
+  }
+
+  function setCle(cle) {
+    try { localStorage.setItem(CLE_STORAGE, JSON.stringify(cle)); } catch(e) {}
+  }
+
+  function effacerCle() {
+    try { localStorage.removeItem(CLE_STORAGE); } catch(e) {}
+  }
+
+  function csrf() {
+    return document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith('csrftoken='))?.split('=')[1] || '';
+  }
+
+  const btn = document.getElementById('btn-connecter-voute');
+  const statut = document.getElementById('slt-statut');
+  const contenu = document.getElementById('slt-contenu');
+
+  function afficherStatut(txt, couleur) {
+    if (statut) { statut.textContent = txt; statut.style.color = couleur || 'var(--ink-soft)'; }
+  }
+
+  /* Charger les cartes Deck via le proxy */
+  async function chargerCartes(cle) {
+    if (!contenu) return;
+    contenu.innerHTML = '<p class="nc-vide" style="font-style:italic">Chargement depuis ta voûte…</p>';
+    try {
+      const r = await fetch('/api/nc/proxy/', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf()},
+        body: JSON.stringify({
+          nc_url: cle.server,
+          path: 'apps/deck/api/v1/boards',
+          loginName: cle.loginName,
+          appPassword: cle.appPassword,
+        }),
+      });
+      if (r.status === 401) {
+        effacerCle();
+        afficherStatut('Clé expirée — reconnecte.', '#a8471f');
+        contenu.innerHTML = '<p class="nc-indispo">Clé expirée.</p>';
+        btn.style.display = '';
+        return;
+      }
+      const data = await r.json();
+      if (data.erreur) {
+        contenu.innerHTML = '<p class="nc-indispo">' + data.erreur + '</p>';
+        return;
+      }
+      const boards = data.data || [];
+      const board = boards.find(b => {
+        const t = (b.title || '').toLowerCase();
+        return ['manac', 'almanak', 'neovillage'].some(kw => t.includes(kw));
+      }) || boards[0];
+      if (!board) { contenu.innerHTML = '<p class="nc-vide">Aucun tableau trouvé.</p>'; return; }
+
+      const r2 = await fetch('/api/nc/proxy/', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf()},
+        body: JSON.stringify({
+          nc_url: cle.server,
+          path: 'apps/deck/api/v1/boards/' + board.id + '/stacks',
+          loginName: cle.loginName,
+          appPassword: cle.appPassword,
+        }),
+      });
+      const d2 = await r2.json();
+      const stacks = d2.data || [];
+      const stack = stacks.find(s => (s.title || '').toLowerCase().includes('table'));
+      if (!stack) { contenu.innerHTML = '<p class="nc-vide">Aucune colonne « Sur la table ».</p>'; return; }
+
+      const cards = (stack.cards || []).slice(0, 8);
+      if (!cards.length) { contenu.innerHTML = '<p class="nc-vide">Aucune carte sur la table.</p>'; return; }
+
+      contenu.innerHTML = cards.map(c => {
+        const desc = (c.description || '').trim().slice(0, 120);
+        return '<div class="nc-item"><div class="nc-item-titre">' + esc(c.title || '') + '</div>'
+          + (desc ? '<div class="nc-item-desc">' + esc(desc) + '</div>' : '') + '</div>';
+      }).join('');
+      afficherStatut('Connecté · ' + cle.loginName, '#2a4a30');
+      btn.textContent = 'Déconnecter';
+      btn.style.display = '';
+    } catch(e) {
+      contenu.innerHTML = '<p class="nc-indispo">Erreur de chargement.</p>';
+    }
+  }
+
+  function esc(s) {
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  /* Lancer Login Flow v2 */
+  async function connecter() {
+    afficherStatut('Connexion en cours…', 'var(--accent)');
+    btn.disabled = true;
+
+    const r = await fetch('/api/nc/connecter/init/', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf()},
+      body: JSON.stringify({nc_url: NC_URL_DEFAUT}),
+    }).catch(() => null);
+
+    if (!r || !r.ok) {
+      afficherStatut('Échec — réessaie.', '#a8471f');
+      btn.disabled = false;
+      return;
+    }
+
+    const init = await r.json();
+    const popup = window.open(init.login, 'nc_login', 'width=600,height=700');
+
+    /* Sonder toutes les 2 secondes (max 10 min) */
+    let tentatives = 0;
+    const sondage = setInterval(async () => {
+      tentatives++;
+      if (tentatives > 300) {
+        clearInterval(sondage);
+        afficherStatut('Délai expiré.', '#a8471f');
+        btn.disabled = false;
+        return;
+      }
+      if (popup && popup.closed && tentatives > 3) {
+        clearInterval(sondage);
+        afficherStatut('Popup fermée.', 'var(--ink-soft)');
+        btn.disabled = false;
+        return;
+      }
+      const p = await fetch('/api/nc/connecter/poll/', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf()},
+        body: JSON.stringify({endpoint: init.poll.endpoint, token: init.poll.token}),
+      }).catch(() => null);
+      if (!p) return;
+      const data = await p.json();
+      if (data.en_attente) return;
+      clearInterval(sondage);
+      if (popup && !popup.closed) popup.close();
+
+      if (data.appPassword) {
+        const cle = {server: data.server, loginName: data.loginName, appPassword: data.appPassword};
+        setCle(cle);
+        afficherStatut('Connecté · ' + cle.loginName, '#2a4a30');
+        btn.textContent = 'Déconnecter';
+        btn.disabled = false;
+        chargerCartes(cle);
+      } else {
+        afficherStatut(data.erreur || 'Échec.', '#a8471f');
+        btn.disabled = false;
+      }
+    }, 2000);
+  }
+
+  /* Déconnecter */
+  function deconnecter() {
+    effacerCle();
+    afficherStatut('Déconnecté.', 'var(--ink-soft)');
+    btn.textContent = 'Connecter ma voûte';
+    contenu.innerHTML = '<p class="nc-vide">Voûte déconnectée.</p>';
+  }
+
+  if (btn) {
+    btn.addEventListener('click', () => {
+      if (getCle()) deconnecter();
+      else connecter();
+    });
+  }
+
+  /* Au chargement : si une clé existe, charger les cartes */
+  const cleExistante = getCle();
+  if (cleExistante) {
+    btn.textContent = 'Déconnecter';
+    chargerCartes(cleExistante);
+  }
 })();
 {% endif %}
 
