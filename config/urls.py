@@ -107,6 +107,7 @@ from territories.mur_views import (
     mur_reagir,
     super_admin_mur_action,
 )
+from profiles.nc_connecter import api_nc_connecter_init, api_nc_connecter_poll, api_nc_proxy
 from profiles.rituel import api_rituel, rituel_page
 from profiles.talk import creer_salon, proposer_appel, api_salons_talk
 from profiles.calendrier import (
@@ -701,6 +702,10 @@ urlpatterns = [
     # Rituel quotidien (Briefing du matin & Debrief du soir)
     path("rituel/", rituel_page, name="rituel"),
     path("api/rituel/", api_rituel, name="api_rituel"),
+    # API Login Flow v2 — clé dans l'appareil (29/12/26)
+    path("api/nc/connecter/init/", api_nc_connecter_init, name="api_nc_connecter_init"),
+    path("api/nc/connecter/poll/", api_nc_connecter_poll, name="api_nc_connecter_poll"),
+    path("api/nc/proxy/", api_nc_proxy, name="api_nc_proxy"),
     # API Voûte
     path("api/voute/", api_voute_lire),
     path("api/voute/init/", api_voute_init),
