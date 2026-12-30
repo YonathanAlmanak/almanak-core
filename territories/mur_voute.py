@@ -34,6 +34,7 @@ from config.nextcloud import (NC_MEMBRES_URL, VOUTE_USER, VILLAGE_USER,
                               VouteAdapter, _VOUTE_AUTH, _VILLAGE_AUTH)
 from profiles.models import UserProfile
 from profiles.voute_depots import assurer_voute, nom_sur
+from territories.permissions_voute import DOSSIERS_COMMUNAUTAIRES, GardeVoute, ROBOT_VILLAGE
 
 from .models import CommentaireMur, PublicationMur, SuiviMur
 
@@ -59,13 +60,19 @@ def mention_commentaire_retire(nom: str, dt) -> str:
     return f"Commentaire retiré par {nom}, le {date_courte(dt)}"
 
 
-class VouteVillage(VouteAdapter):
+class VouteVillage(GardeVoute, VouteAdapter):
     """La voûte commune : le dossier que le compte du village partage.
 
     Depuis l'avis du Grand Conseil (29/12/26), un compte séparé « robot-village »
     remplace almanak-bot pour les opérations du Mur. almanak-bot reste en fallback
     tant que le compte du village n'est pas provisionné.
+
+    Le garde-fou structurel (GardeVoute) bloque toute écriture ou suppression
+    hors des dossiers communautaires (Mur/).
     """
+
+    _robot = ROBOT_VILLAGE
+    _dossiers_permis = DOSSIERS_COMMUNAUTAIRES
 
     def __init__(self):
         if VILLAGE_USER and _VILLAGE_AUTH:
@@ -76,6 +83,14 @@ class VouteVillage(VouteAdapter):
             self._auth = _VOUTE_AUTH
         self.est_externe = False
         self.base_url = NC_MEMBRES_URL if (self.nc_username and settings.NC_VOUTE_VILLAGE) else ""
+
+    def ecrire(self, chemin_relatif, contenu):
+        self._verifier_chemin(chemin_relatif)
+        return super().ecrire(chemin_relatif, contenu)
+
+    def supprimer(self, chemin_relatif):
+        self._verifier_chemin(chemin_relatif)
+        return super().supprimer(chemin_relatif)
 
 
 def dossier_village():
