@@ -417,6 +417,69 @@ class ResonanceMur(models.Model):
         return f"Résonance {self.auteur.username} → #{self.publication_id}"
 
 
+class ConsentementRobot(models.Model):
+    """Consentement d'un pionnier pour qu'un robot accède à un dossier de sa voûte.
+
+    Table de permissions — avis du Grand Conseil, 29 décembre 2026 :
+    « Le serveur ne lit que ce que la personne a permis, dossier par dossier
+    et geste par geste. »
+
+    Le robot village n'a pas besoin de ce consentement : il n'accède qu'aux
+    dossiers communautaires partagés (Mur/, Réseau/), pas aux voûtes privées.
+    Ce modèle sert aux robots bibliothécaire et Alma.
+    """
+
+    ROBOT_BIBLIOTHECAIRE = "bibliothecaire"
+    ROBOT_ALMA = "alma"
+    ROBOTS = [
+        (ROBOT_BIBLIOTHECAIRE, "Robot bibliothécaire (en-têtes, sans IA)"),
+        (ROBOT_ALMA, "Robot Alma (IA, lecture des dossiers permis)"),
+    ]
+
+    ACTION_LIRE = "lire"
+    ACTION_ANALYSER = "analyser"
+    ACTION_RESUMER = "resumer"
+    ACTION_PARTAGER = "partager"
+    ACTION_PUBLIER = "publier"
+    ACTIONS = [
+        (ACTION_LIRE, "Lire"),
+        (ACTION_ANALYSER, "Analyser"),
+        (ACTION_RESUMER, "Résumer"),
+        (ACTION_PARTAGER, "Partager"),
+        (ACTION_PUBLIER, "Publier"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="consentements_robot",
+    )
+    robot = models.CharField(max_length=20, choices=ROBOTS, db_index=True)
+    dossier = models.CharField(
+        max_length=60,
+        help_text="Dossier de la voûte (ex. 4-Ressources, 5-Archives)",
+    )
+    action = models.CharField(max_length=20, choices=ACTIONS)
+    accorde = models.BooleanField(default=False)
+    cree_le = models.DateTimeField(auto_now_add=True)
+    modifie_le = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "robot", "dossier", "action"],
+                name="unique_consentement_robot",
+            ),
+        ]
+        ordering = ["user", "robot", "dossier", "action"]
+        verbose_name = "consentement robot (voûte)"
+        verbose_name_plural = "consentements robot (voûte)"
+
+    def __str__(self):
+        etat = "✓" if self.accorde else "✗"
+        return f"{etat} {self.user.username} → {self.robot} · {self.dossier} · {self.action}"
+
+
 class SuiviMur(models.Model):
     """Une personne suit une publication : elle reçoit une fiche de renvoi dans sa voûte.
 
